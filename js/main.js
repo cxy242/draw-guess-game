@@ -469,32 +469,23 @@ window.startWanWanApp = async function() {
 
 // ===== 主入口 =====
 document.addEventListener('DOMContentLoaded', async function() {
-  await loadWanWanAppIcon()
+  loadWanWanAppIcon().catch(function(e) { console.warn('[月月] 图标恢复失败', e) })
   registerWanWanServiceWorker()
 
-  // 绑定开屏点击
-  var loading = document.getElementById('loading')
-  if (loading) {
-    loading.addEventListener('click', function() {
-      if (_splashReady) _handleSplashStart()
-      else _splashTapped = true
-    })
-  }
+  // 开屏视频负责播放与点击；本入口只负责初始化数据。
 
   try {
     await waitForDB()
     await removeLegacyHostedServiceState()
-    if (window.WanWanMCP && window.WanWanMCP.handleOAuthCallback) {
-      await window.WanWanMCP.handleOAuthCallback()
-    }
   } catch(e) {
     console.error('[月月] 初始化失败:', e)
   } finally {
-    // DB加载完成，允许点击开屏立刻进入
-    var loading = document.getElementById('loading')
-    if (loading && window._enterApp) {
-      loading.addEventListener('click', window._enterApp)
-    }
+    window._openingAppReady = true
+    window.dispatchEvent(new Event('wanwan:opening-ready'))
+  }
+  // 外部 OAuth 回调不能阻塞开屏的跳过/进入按钮。
+  if (window.WanWanMCP && window.WanWanMCP.handleOAuthCallback) {
+    Promise.resolve().then(function() { return window.WanWanMCP.handleOAuthCallback() }).catch(function(e) { console.warn('[MCP] 回调未完成', e) })
   }
 
   // ===== 后台保活系统 =====

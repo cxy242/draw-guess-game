@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const people=[{id:11,type:'user',name:'本人'},{id:22,type:'user',name:'他人'},{id:7,type:'char',ownerUid:11,name:'月月'},{id:8,type:'char',ownerUid:22,name:'别人的角色'}];
+const db={characters:{get:async id=>people.find(p=>String(p.id)===String(id)),toArray:async()=>people,where:()=>({equals:()=>({toArray:async()=>people.filter(p=>p.type==='user')})})},npcCharacters:{toArray:async()=>[]}};
+const window={db,_wechatUid:null};const document={addEventListener:()=>{}};
+vm.runInNewContext(fs.readFileSync('js/runtime-core.js','utf8'),{window,db,document,console,navigator:{},Map,Promise,Date,localStorage:{length:0}});
+await assert.rejects(window.WanWanIdentity.currentUser(),/登录/);
+window._wechatUid='11';assert.equal((await window.WanWanIdentity.currentUser()).id,11);
+await assert.rejects(window.WanWanIdentity.currentUser({id:22}),/登录/);
+assert.equal((await window.WanWanIdentity.resolve({charId:7})).id,'7');
+assert.equal(await window.WanWanIdentity.resolve({charId:8,name:'别人的角色'}),null);
+window._wechatUid=null;await assert.rejects(window.WanWanIdentity.resolve({charId:7}),/登录/);
+console.log('PASS 未登录不默认选择唯一账号；背景任务与陌生账号角色不可串用');

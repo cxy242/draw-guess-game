@@ -2653,9 +2653,10 @@
   }
 
   async function checkSchedule(){
+    if(!window._wechatUid||(await getConfig('xinge:settings',{})).scheduleOn!==true)return;
     var user=await WanWanIdentity.currentUser();
     return WanWanRuntime.withLock('xinge-schedule:'+user.id,async function(){
-      var s=await getConfig('xinge:settings',{});if(!s.scheduleOn)return;
+      var s=await getConfig('xinge:settings',{});if(s.scheduleOn!==true)return;
       var key='xinge:lastRun:'+user.id;var last=await getConfig(key,null);
       var now=nowTs();var period=s.freq==='每天'?1:s.freq==='每月'?30:s.freq==='随机惊喜'?3:7;
       var anchorDay=last&&last.anchorDay||new Date(last&&last.scheduledFor||now).getDate();
@@ -2671,16 +2672,17 @@
       if(!last||!last.anchorDay)anchorDay=new Date(last&&last.scheduledFor||due).getDate();
       var count=0;
       while(due<=now&&count<10){
+        if((await getConfig('xinge:settings',{})).scheduleOn!==true||String(window._wechatUid)!==String(user.id))break;
         var pool=await getConfig('xinge:pool',{allow:{}});var sender=await pickScheduledSender(s,pool);
         if(!sender.allowIds.length)throw new Error('请先选择允许寄信的角色');
         var job='xinge:'+user.id+':'+due;
         var done=await WanWanRuntime.config('job:'+job,false);
         if(!done){var saved=await generateScheduledLetter(Object.assign({},s,{ownerUid:user.id}),sender,due);if(!saved)throw new Error('来信未保存，计划保留待重试');await WanWanRuntime.put('job:'+job,true);}
         await setConfig(key,{ts:now,scheduledFor:due,anchorDay:anchorDay});
-        s._rotateIndex=(Number(s._rotateIndex)||0)+1;await setConfig('xinge:settings',s);
+        var latestSettings=await getConfig('xinge:settings',{});latestSettings._rotateIndex=(Number(s._rotateIndex)||0)+1;await setConfig('xinge:settings',latestSettings);
         due=advanceSlot(due);count++;
       }
-    });
+    }).catch(async function(error){var latest=await getConfig('xinge:settings',{});latest.scheduleOn=false;latest.lastScheduleError=String(error.message||error);await setConfig('xinge:settings',latest);toast('定时来信失败，已暂停。检查 API 后可重新开启。');});
   }
 
   function pickScheduledSender(s, pool) {

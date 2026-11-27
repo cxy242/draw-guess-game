@@ -1,0 +1,1272 @@
+/* relmap-v4.css - 月月小手机「关系网」V4+ 完整样式系统 + 男女双基础默认头像 + 静谧光晕呼吸动效
+ * 基准坐标系：390x844 CSS px；真机安全区适配；触控 >= 44px；零简单方块敷衍图标；零坐标抖动
+ */
+
+:root {
+  --rel-bg: #eceef1;
+  --rel-bg-warm: #f6f3ed;
+  --rel-paper: #f0ebe1;
+  --rel-limestone: #d5cec0;
+  --rel-dusty-pink: #c8a6a2;
+  --rel-surface: #ffffff;
+  --rel-surface-soft: #faf8f5;
+  --rel-cream-card: #fdfbf7;
+  --rel-border: rgba(90, 105, 85, 0.20);
+  --rel-border-dashed: rgba(110, 125, 105, 0.35);
+  --rel-text: #2b3525;
+  --rel-text-2: #586550;
+  --rel-text-muted: #7e8a75;
+  --rel-accent: #4d6338;
+  --rel-accent-deep: #566b50;
+  --rel-accent-soft: rgba(77, 99, 56, 0.14);
+  --rel-accent-gold: #b59b65;
+  --rel-sage: #8b9782;
+  --rel-brown: #51483d;
+  --rel-shadow: rgba(45, 60, 40, 0.12);
+  --rel-shadow-card: 0 4px 14px rgba(45, 60, 40, 0.08);
+
+  /* 男女双基础默认头像（当 PC / NPC 未上传自定义头像或未创建 AI 头像时按性别自动套用） */
+  --rel-default-male-avatar: url('../assets/avatars/default_male.png');
+  --rel-default-female-avatar: url('../assets/avatars/default_female.png');
+
+  /* 四色圈层系统 (永久保留，不受主题配色影响) */
+  --rel-cat-family: #c46666;
+  --rel-cat-friend: #56809c;
+  --rel-cat-colleague: #5f8a58;
+  --rel-cat-stranger: #8c8c8c;
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-breath: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+/* ==================== 1. 静谧动效关键帧 (零位移抖动) ==================== */
+@keyframes relCoreBloom {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.25); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes relCoreBreathing {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 0 0 rgba(74, 99, 60, 0.30), 0 4px 14px rgba(35, 48, 28, 0.18);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 0 11px rgba(74, 99, 60, 0), 0 6px 20px rgba(35, 48, 28, 0.28);
+  }
+}
+
+@keyframes relRingUnfold {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes relNodeRadialExpand {
+  0%   { opacity: 0; transform: translate(calc(-50% + var(--start-dx, 0px)), calc(-50% + var(--start-dy, 0px))) scale(0.3); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes relNodeFloatingBreath {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 2px 6px rgba(45, 60, 35, 0.12));
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 0 12px rgba(74, 99, 60, 0.34));
+  }
+}
+
+@keyframes relEdgeGrow {
+  0%   { stroke-dashoffset: 260; opacity: 0; }
+  100% { stroke-dashoffset: 0; opacity: 0.85; }
+}
+
+@keyframes relEdgePulseFlow {
+  0%, 100% { opacity: 0.68; }
+  50%      { opacity: 0.96; }
+}
+
+@keyframes relCardFadeUp {
+  0%   { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes relBarFillGrow {
+  0% { width: 0% !important; }
+}
+
+@keyframes relWaxSealGlow {
+  0%, 100% { filter: drop-shadow(0 2px 5px rgba(45, 58, 35, 0.22)); }
+  50%      { filter: drop-shadow(0 4px 12px rgba(74, 99, 60, 0.42)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.rel-low-perf *, .rel-low-perf *::before, .rel-low-perf *::after {
+  animation: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ==================== 2. 容器与统一 390x844 舞台 ==================== */
+.rel-page-container,
+.rel-page-container * { box-sizing: border-box; }
+
+.rel-page-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--rel-bg-warm);
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+  color: var(--rel-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.rel-bsu-scroll-wrap {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e8e4d8;
+  display: flex;
+  justify-content: center;
+}
+
+.rel-bsu-stage {
+  position: relative;
+  width: 390px;
+  height: 844px;
+  margin: 0 auto;
+  overflow: hidden;
+  background-color: #e8e4d8;
+  flex-shrink: 0;
+}
+
+.rel-screen-bg {
+  position: absolute;
+  inset: 0;
+  width: 390px;
+  height: 844px;
+  background-size: 390px 844px;
+  background-repeat: no-repeat;
+  background-position: top center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ==================== 3. 顶部无框复古导航与撕边艺术字横幅 ==================== */
+.rel-bsu-topbar {
+  position: absolute;
+  left: 0;
+  top: 26px;
+  width: 390px;
+  height: 44px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.rel-bsu-icon-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #2f3a2b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rel-bsu-top-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.rel-bsu-top-brand .zh {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #2b3525;
+}
+
+.rel-bsu-top-brand .en {
+  font-size: 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: #586550;
+}
+
+/* 撕边旧纸主标题区（用于 P01-P12 对齐 B11-B22 顶部横幅） */
+.rel-hero-banner-overlay {
+  position: absolute;
+  left: 112px;
+  top: 108px;
+  width: 176px;
+  height: 66px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rel-hero-banner-overlay.is-left-shifted {
+  left: 92px;
+  width: 146px;
+}
+
+.rel-hero-banner-overlay .hero-zh {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #263020;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+
+.rel-hero-banner-overlay .hero-en {
+  font-size: 11.5px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: #5a6650;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+.rel-hero-subtitle-line {
+  position: absolute;
+  left: 44px;
+  top: 197px;
+  width: 312px;
+  height: 22px;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #46533f;
+  letter-spacing: 0.5px;
+  pointer-events: none;
+}
+
+.rel-hero-subtitle-line::before,
+.rel-hero-subtitle-line::after {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: rgba(70, 83, 63, 0.42);
+}
+
+/* P07 独立撕边纸条横幅（用于玫瑰背景等无预绘横幅页） */
+.rel-torn-paper-banner {
+  position: absolute;
+  left: 68px;
+  top: 76px;
+  width: 254px;
+  height: 68px;
+  background: linear-gradient(180deg, #f7f3e8 0%, #ebe4d4 100%);
+  border: 1px solid rgba(110, 120, 100, 0.25);
+  border-radius: 4px 10px 6px 8px;
+  box-shadow: 0 4px 12px rgba(45, 58, 35, 0.10);
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.rel-torn-paper-banner .hero-zh {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #2b3525;
+}
+
+.rel-torn-paper-banner .hero-en {
+  font-size: 11px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: #6b7565;
+  margin-top: 2px;
+}
+
+/* ==================== 4. 复古纸片内容区与手绘线性图标卡片 ==================== */
+.rel-stage-body {
+  position: absolute;
+  left: 38px;
+  top: 228px;
+  width: 334px;
+  height: 526px;
+  z-index: 15;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 2px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rel-stage-body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.rel-stage-body.is-wide {
+  left: 22px;
+  width: 346px;
+}
+
+.rel-paper-card {
+  position: relative;
+  background: linear-gradient(180deg, #f7f3e8 0%, #efe9da 100%);
+  border: 1px solid rgba(105, 118, 98, 0.26);
+  border-radius: 10px;
+  padding: 11px 12px;
+  box-shadow: 0 3px 10px rgba(45, 58, 35, 0.07);
+  animation: relCardFadeUp 320ms var(--ease-out-quart) backwards;
+}
+
+.rel-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid rgba(110, 125, 105, 0.20);
+}
+
+.rel-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--rel-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rel-ico {
+  width: 17px;
+  height: 17px;
+  stroke: #566b50;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.rel-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--rel-border);
+  background: rgba(253, 251, 247, 0.85);
+  color: var(--rel-text-2);
+}
+
+.rel-badge.is-family    { border-color: rgba(196, 102, 102, 0.45); color: #9c3d3d; background: rgba(196, 102, 102, 0.12); }
+.rel-badge.is-friend    { border-color: rgba(86, 128, 156, 0.45);  color: #365d78; background: rgba(86, 128, 156, 0.12); }
+.rel-badge.is-colleague { border-color: rgba(95, 138, 88, 0.45);   color: #3d6338; background: rgba(95, 138, 88, 0.12); }
+.rel-badge.is-stranger  { border-color: rgba(140, 140, 140, 0.45); color: #595959; background: rgba(140, 140, 140, 0.12); }
+
+.rel-btn {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(90, 105, 85, 0.28);
+  background: #f3eee2;
+  color: var(--rel-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.rel-btn-primary {
+  background: var(--rel-accent);
+  border-color: var(--rel-accent);
+  color: #fdfbf7;
+}
+
+.rel-btn-sm {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+}
+
+/* ==================== 5. 男女双基础默认头像与圆形/拍立得头像容器 ==================== */
+.rel-avatar-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #fdfbf7;
+  box-shadow: 0 2px 8px rgba(45, 60, 40, 0.18);
+  background-color: #d8dfd0;
+  background-size: cover;
+  background-position: center top;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.rel-avatar-circle.is-male-default {
+  background-image: var(--rel-default-male-avatar);
+}
+
+.rel-avatar-circle.is-female-default {
+  background-image: var(--rel-default-female-avatar);
+}
+
+.rel-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+/* ==================== 6. 动态关系族谱层 (P02 古典石廊版) ==================== */
+.rel-graph-stage {
+  position: relative;
+  width: 100%;
+  height: 430px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  border-radius: 14px;
+}
+
+.rel-graph-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  transform-origin: center center;
+}
+
+.rel-orbit-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: relRingUnfold 780ms var(--ease-spring) backwards;
+}
+
+.rel-orbit-ring.ring-1 { width: 124px; height: 124px; border: 1.2px dashed rgba(196, 102, 102, 0.48); }
+.rel-orbit-ring.ring-2 { width: 204px; height: 204px; border: 1.2px dashed rgba(86, 128, 156, 0.45); }
+.rel-orbit-ring.ring-3 { width: 280px; height: 280px; border: 1.2px dashed rgba(95, 138, 88, 0.44); }
+.rel-orbit-ring.ring-4 { width: 344px; height: 344px; border: 1.2px dashed rgba(140, 140, 140, 0.40); }
+
+.rel-graph-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rel-graph-edge {
+  stroke-dasharray: 260;
+  animation: relEdgeGrow 620ms var(--ease-out-quart) backwards, relEdgePulseFlow 4.2s var(--ease-breath) infinite;
+}
+
+.rel-graph-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  z-index: 5;
+  padding: 2px;
+  min-width: 46px;
+  min-height: 46px;
+}
+
+.rel-graph-node.is-center {
+  z-index: 8;
+  animation: relCoreBloom 520ms var(--ease-spring) backwards, relCoreBreathing 3.8s var(--ease-breath) infinite 550ms;
+}
+
+.rel-graph-node.is-outer {
+  animation: relNodeRadialExpand 560ms var(--ease-spring) backwards, relNodeFloatingBreath 4.5s var(--ease-breath) infinite 600ms;
+}
+
+.rel-node-avatar {
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fdfbf7;
+  box-shadow: 0 3px 10px rgba(45, 60, 40, 0.22);
+}
+
+.rel-graph-node.is-center .rel-node-avatar {
+  width: 64px;
+  height: 64px;
+  border: 3px solid var(--rel-accent);
+}
+
+.rel-graph-node.is-outer .rel-node-avatar {
+  width: 44px;
+  height: 44px;
+  border: 2.5px solid var(--rel-cat-friend);
+}
+
+.rel-node-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.rel-node-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--rel-text);
+  background: rgba(253, 251, 247, 0.92);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--rel-border);
+  max-width: 82px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== 7. 底部精致手绘线性图标导航栏 (5栏水彩笔触 & 4栏底线) ==================== */
+.rel-bsu-nav5-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 390px;
+  height: 62px;
+  background: #ede8da;
+  border-top: 1px solid rgba(110, 125, 105, 0.22);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 2px 6px;
+}
+
+.rel-nav5-btn {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: #4a5543;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.rel-nav5-btn.is-active {
+  color: #26331e;
+  font-weight: 700;
+}
+
+/* 激活态水彩鼠尾草绿笔触底衬 */
+.rel-nav5-btn.is-active::before {
+  content: "";
+  position: absolute;
+  inset: 3px 4px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(154, 172, 134, 0.58) 0%, rgba(164, 182, 144, 0.38) 72%, rgba(164, 182, 144, 0) 100%);
+  border-radius: 14px 10px 16px 12px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.rel-nav5-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.rel-bsu-nav4-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 390px;
+  height: 70px;
+  background: #ede8da;
+  border-top: 1px solid rgba(110, 125, 105, 0.22);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 4px 10px 8px;
+}
+
+.rel-nav4-btn {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: #4a5543;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.rel-nav4-btn.is-active {
+  color: #3b5229;
+  font-weight: 700;
+}
+
+.rel-nav4-btn.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  background: #465936;
+}
+
+.rel-nav-svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ==================== 8. 拍立得与透明贴图 S01-S10 ==================== */
+.rel-polaroid {
+  background: #fdfbf7;
+  border: 1px solid rgba(90, 105, 85, 0.22);
+  box-shadow: 0 4px 12px rgba(45, 58, 35, 0.14);
+  position: relative;
+}
+
+.rel-s01-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 64px;
+  height: 19px;
+  transform: translateX(-50%) rotate(2deg);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rel-s02-tape {
+  position: absolute;
+  top: -8px;
+  left: 22px;
+  width: 52px;
+  height: 17px;
+  transform: rotate(-4deg);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rel-s03-butterfly {
+  position: absolute;
+  bottom: -10px;
+  left: -12px;
+  width: 52px;
+  height: 44px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rel-s04-wrap {
+  width: 82px;
+  height: 108px;
+  position: relative;
+}
+
+.rel-s04-wrap .u-ava {
+  position: absolute;
+  left: 12px;
+  top: 16px;
+  width: 58px;
+  height: 76px;
+  border-radius: 50%;
+  object-fit: cover;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.rel-s04-wrap .s04-frame {
+  position: absolute;
+  inset: 0;
+  width: 82px;
+  height: 108px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.rel-s05-bow {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  width: 68px;
+  height: 52px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rel-s07-clip-p17b {
+  position: absolute;
+  top: -14px;
+  left: 20px;
+  width: 32px;
+  height: 54px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rel-s07-clip-p19 {
+  position: absolute;
+  top: -14px;
+  right: 6px;
+  width: 32px;
+  height: 54px;
+  transform: rotate(28deg);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rel-s08-camera {
+  position: absolute;
+  right: 10px;
+  bottom: 24px;
+  width: 132px;
+  height: 122px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rel-s09-wax {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  cursor: pointer;
+  animation: relWaxSealGlow 3.2s var(--ease-breath) infinite;
+}
+
+.rel-s10-check {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ==================== 9. 胶囊、进度条、开关、秘密遮罩与弹层 ==================== */
+.rel-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid rgba(90, 105, 85, 0.25);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--rel-text-2);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.rel-pill.is-active {
+  background: var(--rel-accent);
+  border-color: var(--rel-accent);
+  color: #fdfbf7;
+  font-weight: 700;
+}
+
+.rel-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(139, 151, 130, 0.24);
+  overflow: hidden;
+  flex: 1;
+}
+
+.rel-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b9782 0%, #4d6338 100%);
+  animation: relBarFillGrow 720ms var(--ease-out-quart);
+}
+
+.rel-switch {
+  position: relative;
+  width: 46px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #c7cdc2;
+  cursor: pointer;
+  transition: background 0.2s;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.rel-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  transition: transform 0.2s;
+}
+
+.rel-switch.is-on {
+  background: var(--rel-accent);
+}
+
+.rel-switch.is-on::after {
+  transform: translateX(22px);
+}
+
+.rel-switch.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.rel-secret-box {
+  position: relative;
+  min-height: 126px;
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(246, 243, 237, 0.92);
+  border: 1px dashed var(--rel-border-dashed);
+}
+
+.rel-secret-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: rgba(238, 233, 223, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  z-index: 4;
+  text-align: center;
+}
+
+.rel-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(35, 44, 30, 0.48);
+  backdrop-filter: blur(3px);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rel-modal-sheet {
+  width: 100%;
+  max-width: 358px;
+  max-height: 760px;
+  overflow-y: auto;
+  background: #fdfbf7;
+  border: 1px solid rgba(90, 105, 85, 0.28);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 12px 36px rgba(25, 36, 20, 0.28);
+  animation: relCardFadeUp 260ms var(--ease-out-quart);
+}
+
+.rel-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  background: rgba(43, 53, 37, 0.92);
+  color: #fdfbf7;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  z-index: 600;
+  pointer-events: none;
+  max-width: 340px;
+  text-align: center;
+}
+
+
+/* ==================== 8. 完整 BSU 组件与 SVG 线性图标样式补全 ==================== */
+.rel-bsu-stage {
+  background-size: 390px 844px !important;
+  background-repeat: no-repeat !important;
+  background-position: top center !important;
+}
+
+.rel-bsu-brand {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #2b3525;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.rel-hero-banner-title-zh,
+.rel-torn-title-zh {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  color: #263020;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.rel-hero-banner-title-en,
+.rel-torn-title-en {
+  font-size: 10.5px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: #5a6650;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.rel-bsu-card {
+  position: relative;
+  background: rgba(252, 249, 242, 0.92);
+  border: 1px solid rgba(120, 134, 110, 0.32);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 3px 10px rgba(40, 52, 32, 0.07);
+  backdrop-filter: blur(4px);
+}
+
+.rel-bsu-card-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #2b3525;
+  border-bottom: 1px dashed rgba(125, 140, 115, 0.32);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+
+.rel-bsu-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: #4d6338;
+  flex-shrink: 0;
+}
+
+.rel-bsu-card-icon svg {
+  width: 16px !important;
+  height: 16px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.75 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  display: block;
+}
+
+.rel-bsu-avatar-ring {
+  border-radius: 50%;
+  border: 2px solid #c5a66c;
+  background-color: #e5e0d3;
+  background-image: var(--rel-default-female-avatar);
+  background-size: cover;
+  background-position: center top;
+  box-shadow: 0 2px 7px rgba(40, 52, 32, 0.16);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rel-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.rel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(115, 130, 105, 0.36);
+  background: rgba(250, 247, 238, 0.9);
+  color: #42503b;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.rel-pill.active {
+  background: #4d6338;
+  color: #fdfbf7;
+  border-color: #3d512b;
+  box-shadow: 0 2px 6px rgba(61, 81, 43, 0.22);
+}
+
+.rel-bsu-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #3c502b;
+  background: linear-gradient(180deg, #587042 0%, #435830 100%);
+  color: #fdfbf7;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(45, 62, 32, 0.22);
+}
+
+.rel-bsu-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(135, 148, 125, 0.25);
+  overflow: hidden;
+}
+
+.rel-bsu-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b9a7e 0%, #4d6338 100%);
+}
+
+.rel-bsu-toggle {
+  position: relative;
+  width: 42px;
+  height: 22px;
+  border-radius: 999px;
+  background: #c5ccc0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.rel-bsu-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s;
+}
+
+.rel-bsu-toggle.on {
+  background: #4d6338;
+}
+
+.rel-bsu-toggle.on::after {
+  transform: translateX(20px);
+}
+
+.rel-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.rel-node.is-center {
+  z-index: 14;
+}
+
+/* 底部 5 栏与 4 栏 SVG 线性图标与高亮 */
+.rel-bsu-nav5-item,
+.rel-bsu-nav4-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  color: #54604d;
+  user-select: none;
+}
+
+.rel-bsu-nav5-icon,
+.rel-bsu-nav4-icon {
+  width: 21px;
+  height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+.rel-bsu-nav5-icon svg,
+.rel-bsu-nav4-icon svg {
+  width: 20px !important;
+  height: 20px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.75 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  display: block;
+}
+
+.rel-bsu-nav5-label,
+.rel-bsu-nav4-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  position: relative;
+  z-index: 2;
+}
+
+.rel-bsu-nav5-item.active {
+  color: #24331c;
+}
+
+.rel-bsu-nav5-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 4px 5px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(154, 174, 134, 0.58) 0%, rgba(164, 182, 144, 0.35) 70%, rgba(164, 182, 144, 0) 100%);
+  border-radius: 14px 10px 16px 12px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.rel-bsu-nav4-item.active {
+  color: #364d26;
+}
+
+.rel-bsu-nav4-item.active::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: #425931;
+}
+
+.rel-modal-mask {
+  position: absolute;
+  inset: 0;
+  width: 390px;
+  height: 844px;
+  background: rgba(28, 36, 24, 0.48);
+  backdrop-filter: blur(3px);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rel-input,
+.rel-select,
+.rel-textarea {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 135, 110, 0.42);
+  background: rgba(255, 253, 248, 0.94);
+  color: #2b3525;
+  font-family: inherit;
+  outline: none;
+}
+
+
+.rel-toast {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+.rel-toast.show {
+  opacity: 1 !important;
+  visibility: visible !important;
+}

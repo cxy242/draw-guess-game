@@ -4,6 +4,6 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/setup.js"
+    "test": "node scripts/check-project.cjs"
   }
 }

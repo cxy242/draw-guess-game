@@ -1,0 +1,14 @@
+.rel-v4-shell{position:fixed;inset:0;z-index:420;display:flex;flex-direction:column;background:#f1efe5;color:#344431;font-family:"Songti SC",serif}
+.rel-v4-header{height:calc(54px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#e8eee3;border-bottom:1px solid #aebca8}
+.rel-v4-header strong{font-size:12px;letter-spacing:.05em;text-align:center}
+.rel-v4-action{min-height:44px;border:1px solid #a1b19c;background:#f7f6ec;color:#344c37;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}
+.rel-v4-action.selected,.rel-v4-action[aria-current=page]{background:#d8e5d4;border-color:#658469}
+.rel-v4-directory{position:absolute;inset:calc(54px + env(safe-area-inset-top)) 0 0;background:#f4f5ed;z-index:3;overflow:auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px}
+.rel-v4-directory[hidden]{display:none}
+.rel-v4-main{overflow:auto;flex:1;background:linear-gradient(#f6f6efdd,#f6f6efec),url('../relmap-v4-assets/backgrounds/bg_classical_garden.jpg') center/cover fixed;padding:22px 16px calc(32px + env(safe-area-inset-bottom))}
+.rel-v4-heading{text-align:center;margin-bottom:18px}.rel-v4-heading small{font:10px sans-serif;letter-spacing:.17em;color:#7b8a71}.rel-v4-heading h1{font-size:25px;margin:8px 0}
+.rel-v4-controls{display:flex;gap:8px;margin:0 auto 16px;max-width:520px}.rel-v4-controls select{min-width:0;flex:1;min-height:44px;border:1px solid #aab8a4;background:#fffdf5;color:#344431;border-radius:5px;padding:7px}
+.rel-v4-body{max-width:520px;margin:auto}.rel-v4-card{background:#fffdf4e8;border:1px solid #bcc8b2;box-shadow:0 4px 12px #495b491c;margin:0 0 12px;padding:16px}.rel-v4-card h3{font-size:17px;margin:0 0 9px}.rel-v4-card p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin:0;color:#536151}
+.rel-v4-empty{color:#68796b}.rel-v4-body>.rel-v4-action{width:100%;margin:5px 0 12px;text-align:left}
+.rel-v4-editor{display:grid;gap:12px;background:#fffdf4;padding:16px;border:1px solid #bcc8b2}.rel-v4-editor label{display:grid;gap:5px}.rel-v4-editor input,.rel-v4-editor textarea{font:inherit;min-height:44px;padding:8px;border:1px solid #aab8a4;border-radius:3px;background:#fff}.rel-v4-editor textarea{min-height:88px}
+@media(max-width:350px){.rel-v4-header strong{font-size:10px}.rel-v4-header .rel-v4-action{padding:6px;font-size:12px}.rel-v4-directory{grid-template-columns:1fr}}

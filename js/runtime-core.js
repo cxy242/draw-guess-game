@@ -23,23 +23,26 @@
   }
   async function currentUser(hint) {
     await ready();
-    var users = await db.characters.where('type').equals('user').toArray();
-    var id = hint && (hint.id || hint.charId) || window._wechatUid;
-    var user = users.find(function (u) { return sid(u.id) === sid(id); });
-    if (!user && hint && (hint.phone || hint.identity && hint.identity.phone)) {
-      var phone = hint.phone || hint.identity.phone;
-      user = users.find(function (u) { return u.identity && u.identity.phone === phone; });
+    var active=sid(window._wechatUid),hintId=sid(hint && (hint.id || hint.charId));
+    if (!active || hintId && hintId !== active) throw new Error('请先登录当前微信账号');
+    var user=await db.characters.get(/^\d+$/.test(active)?Number(active):active);
+    if (!user || user.type !== 'user' || user.deleted || user.isDeleted || sid(window._wechatUid)!==active) throw new Error('微信账号已切换或失效');
+    if (hint && (hint.phone || hint.identity && hint.identity.phone)) {
+      var phone=hint.phone || hint.identity.phone;
+      if (!user.identity || user.identity.phone!==phone) throw new Error('微信账号身份不匹配');
     }
-    if (!user && users.length === 1) user = users[0];
-    if (!user) throw new Error('请先选择当前账号');
     return user;
   }
   async function resolvePerson(raw, allowUser) {
     await ready(); raw = raw || {};
-    var all = await db.characters.toArray();
+    var active=sid(window._wechatUid);
+    if (!active) throw new Error('请先登录当前微信账号');
+    var allRaw=await db.characters.toArray();
+    var all = allRaw.filter(function(c){return c && !c.deleted && !c.isDeleted && (c.type==='user'?sid(c.id)===active:c.ownerUid==null||sid(c.ownerUid)===active)});
     var id = raw.charId || raw.authorId || raw.uid || raw.id;
     var name = String(raw.from || raw.authorName || raw.name || '').trim();
     var normalizedId = sid(id).replace(/^char_/, '');
+    if (normalizedId && allRaw.some(function(c){return sid(c.id)===normalizedId}) && !all.some(function(c){return sid(c.id)===normalizedId})) return null;
     var byId = all.find(function (c) { return sid(c.id) === normalizedId; });
     var matches = all.filter(function (c) { return name && [c.name, c.nick, c.wechatName].some(function (n) { return n && String(n).trim() === name; }); });
     if(byId&&name&&matches.length===1&&sid(matches[0].id)!==sid(byId.id))return null;
@@ -47,7 +50,7 @@
     // Never turn an ambiguous archive identity, or the user, into a fake NPC.
     if (c && c.type === 'user' && !allowUser || !c && matches.length) return null;
     if (c) return { id: sid(c.id), name: c.nick || c.name, avatar: c.avatar || '', type: c.type, char: c, isNpc: false };
-    var npcs = db.npcCharacters ? await db.npcCharacters.toArray() : [];
+    var npcs = db.npcCharacters ? (await db.npcCharacters.toArray()).filter(function(n){return n && sid(n.ownerUid)===active}) : [];
     var npc = npcs.find(function (n) { return name && n.name === name; });
     return { id: npc ? 'npc_' + npc.id : 'npc_' + (name || '路人'), name: name || '路人', avatar: npc && npc.avatar || '', type: 'npc', isNpc: true };
   }
@@ -74,12 +77,12 @@
     if (!fresh || fresh.type === 'user') throw new Error('发帖角色不存在');
     char = fresh;
     var history = [];
-    if (db.xPosts) history = await db.xPosts.orderBy('createdAt').reverse().filter(function (p) { return sid(p.realAuthorId || p.authorId) === sid(char.id); }).limit(12).toArray();
+    if (db.xPosts) history = await db.xPosts.orderBy('createdAt').reverse().filter(function (p) { return sid(p.ownerUid) === sid(user.id) && sid(p.realAuthorId || p.authorId) === sid(char.id) && new Date(p.createdAt).getTime() <= slot; }).limit(12).toArray();
     var pastMoments=await db.moments.where('charId').equals(char.id).reverse().filter(function(p){return sid(p.ownerUid)===sid(user.id)&&p.createdAt<=slot}).limit(8).toArray();
     history=history.concat(pastMoments);
     var memories = window.WanWanMemory ? await WanWanMemory.getMemoryContext(null, char.id, user.id,
       [{ content: '该时段的生活、近况和偏好' }], { atTime: slot, readOnly: true }) : '';
-    var pool = (await db.characters.toArray()).map(function (p) { return { id: p.id, name: p.nick || p.name, type: p.type }; });
+    var pool = (await db.characters.toArray()).filter(function(p){return !p.ownerUid || sid(p.ownerUid) === sid(user.id)}).map(function (p) { return { id: p.id, name: p.nick || p.name, type: p.type }; });
     var time = window.TimeWorld ? TimeWorld.getFormattedNow(slot) : new Date(slot).toLocaleString('zh-CN');
     var prompt = '只扮演指定发帖角色，生成其在计划时刻会发的一条社交帖子与自然评论互动，熟人与路人可共同参与，生成约5条评论及适量作者回复。\n' +
       '角色ID：' + char.id + '\n完整人设：' + JSON.stringify({id:char.id,name:char.name,nick:char.nick,description:char.description,personality:char.personality,scenario:char.scenario,birthday:char.birthday,relations:char.relations}) + '\n计划时刻：' + time + '\n' +

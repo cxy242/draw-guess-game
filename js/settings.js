@@ -3664,6 +3664,7 @@ function showApiTestModal(title, ok, message, detail) {
 window.callAI = async function(messages, opts) {
   opts = opts || {}
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
+  if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)
   if (!opts.noApollo && window._APOLLO_PROTOCOL && String(opts.system || '').indexOf('APOLLO PROTOCOL') === -1) {
     opts.system = (opts.system || '') + '\n\n' + window._APOLLO_PROTOCOL
   }
@@ -3713,6 +3714,7 @@ window.callMcpAI = async function(messages, opts) {
 window.callGameAI = async function(messages, opts) {
   opts = opts || {}
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
+  if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)
   if (!opts.noApollo && window._APOLLO_PROTOCOL && String(opts.system || '').indexOf('APOLLO PROTOCOL') === -1) {
     opts.system = (opts.system || '') + '\n\n' + window._APOLLO_PROTOCOL
   }

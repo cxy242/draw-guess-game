@@ -471,7 +471,7 @@ function normalizeDayTimeValue(value, fallback = '00:00') {
 function normalizeChatActiveReplySettings(value) {
   const intervalMinutes = parseInt(value?.intervalMinutes, 10)
   return {
-    enabled: !!value?.enabled,
+    enabled: value?.enabled === true,
     intervalMinutes: Number.isFinite(intervalMinutes) ? Math.max(1, intervalMinutes) : CHAT_ACTIVE_REPLY_DEFAULT.intervalMinutes,
     dndEnabled: value?.dndEnabled !== undefined ? !!value.dndEnabled : CHAT_ACTIVE_REPLY_DEFAULT.dndEnabled,
     dndStart: normalizeDayTimeValue(value?.dndStart, CHAT_ACTIVE_REPLY_DEFAULT.dndStart),
@@ -6989,7 +6989,7 @@ async function runWechatActiveReplyCheck() {
       Promise.resolve(startPrivateAIReply(chat.id, chat.charId, {
         idleTriggerMode: lastMessage.role === 'assistant' ? 'followup' : 'auto_reply',
         idleMinutes: Math.max(1, Math.floor(idleMs / 60000))
-      })).finally(() => { setTimeout(() => { if (_activeReplyTriggeredFingerprints.get(chat.id) === fingerprint) _activeReplyTriggeredFingerprints.delete(chat.id) }, 60000) }).catch(err => console.warn('[wechat] 主动回复待重试',err))
+      })).catch(err => console.warn('[wechat] 此条消息的主动回复已停止重试',err))
     } catch (err) {
       console.warn('[wechat] 主动回复巡检失败:', err)
     }

@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname);
 const IMPRINT_BRIDGE = 'http://127.0.0.1:8001';
 
 const MIME = {
-  '.webp':'image/webp', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf',
+  '.webp':'image/webp', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf', '.glb':'model/gltf-binary',
   '.html': 'text/html',
   '.css': 'text/css',
   '.js': 'application/javascript',
@@ -20,6 +20,7 @@ const MIME = {
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.wav': 'audio/wav',
   '.flac': 'audio/flac',
   '.ico': 'image/x-icon',
@@ -157,7 +158,7 @@ const server = http.createServer((req, res) => {
   if(['/js/shili.js','/shili-app.html'].includes(requestPath)){res.writeHead(410,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end('旧版拾礼界面已停用，请从主界面的拾礼图标进入。');return;}
   let filePath=path.resolve(ROOT,'.'+(requestPath==='/'?'/index.html':requestPath));
   const relative=path.relative(ROOT,filePath);
-  if(relative.startsWith('..')||path.isAbsolute(relative)||relative.split(path.sep).some(p=>p.startsWith('.'))||['server.js','push_github.py'].includes(relative)||!['.html','.css','.js','.json','.png','.jpg','.jpeg','.gif','.svg','.mp3','.wav','.flac','.ico','.webp','.woff','.woff2','.ttf'].includes(path.extname(filePath))){res.writeHead(403);res.end('Forbidden');return;}
+  if(relative.startsWith('..')||path.isAbsolute(relative)||relative.split(path.sep).some(p=>p.startsWith('.'))||['server.js','push_github.py'].includes(relative)||!['.html','.css','.js','.json','.png','.jpg','.jpeg','.gif','.svg','.mp3','.mp4','.wav','.flac','.ico','.webp','.woff','.woff2','.ttf','.glb'].includes(path.extname(filePath))){res.writeHead(403);res.end('Forbidden');return;}
 
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     filePath = path.join(ROOT, 'index.html');
@@ -167,6 +168,27 @@ const server = http.createServer((req, res) => {
   const mime = MIME[ext] || 'application/octet-stream';
 
   try {
+    if (ext === '.mp4') {
+      const size = fs.statSync(filePath).size;
+      const range = req.headers.range;
+      const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      if (range) {
+        const parts = /^bytes=(\d*)-(\d*)$/.exec(range);
+        let start = parts && parts[1] ? Number(parts[1]) : 0;
+        let end = parts && parts[2] ? Number(parts[2]) : size - 1;
+        if (parts && !parts[1] && parts[2]) { start = Math.max(0, size - Number(parts[2])); end = size - 1; }
+        if (!parts || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {
+          res.writeHead(416, { 'Content-Range': 'bytes */' + size }); res.end(); return;
+        }
+        end = Math.min(end, size - 1);
+        res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+        fs.createReadStream(filePath, { start, end }).pipe(res);
+        return;
+      }
+      res.writeHead(200, { ...headers, 'Content-Length': size });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
     const data = fs.readFileSync(filePath);
     const noCache = ext === '.html' || ext === '.json' || ext === '.js' || ext === '.css';
     res.writeHead(200, {

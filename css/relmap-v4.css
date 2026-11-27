@@ -1,0 +1,446 @@
+/* relmap-v4.css - 月月小手机「关系网」V4+ 完整样式系统 + 全域高级感动态动效系统
+ * 严格遵照《开发交接书》(2026-11-10) 与视觉审查指南
+ * 基准坐标系：390x844 CSS px；真机安全区适配；触控 >= 44px；无假状态栏烘焙；零 emoji；
+ * 新增：动态关系族谱展开动效、常驻呼吸律动、流光粒子轨迹、拍立得悬浮与和纸卡片错峰入场。
+ */
+
+:root {
+  --rel-bg: #eceef1;
+  --rel-bg-warm: #f6f3ed;
+  --rel-surface: #ffffff;
+  --rel-surface-soft: #faf8f5;
+  --rel-cream-card: #fdfbf7;
+  --rel-border: rgba(90, 105, 85, 0.16);
+  --rel-border-dashed: rgba(110, 125, 105, 0.32);
+  --rel-text: #2b3525;
+  --rel-text-2: #586550;
+  --rel-text-muted: #7e8a75;
+  --rel-accent: #4d6338;
+  --rel-accent-soft: rgba(77, 99, 56, 0.14);
+  --rel-accent-gold: #b59b65;
+  --rel-sage: #8b9782;
+  --rel-shadow: rgba(45, 60, 40, 0.12);
+  --rel-shadow-card: 0 4px 16px rgba(45, 60, 40, 0.08);
+
+  /* 四色圈层系统 (永久保留，不受主题配色影响) */
+  --rel-cat-family: #c46666;
+  --rel-cat-friend: #56809c;
+  --rel-cat-colleague: #5f8a58;
+  --rel-cat-stranger: #8c8c8c;
+
+  /* 高级感缓动曲线 */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-breath: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+/* ==================== 1. 核心关键帧动画定义 (Keyframes) ==================== */
+
+/* (1) 族谱中心核心节点绽放 + 常驻光晕呼吸 */
+@keyframes relCoreBloom {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes relCoreBreathing {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 0 0 rgba(74, 99, 60, 0.32), 0 4px 14px rgba(35, 48, 28, 0.18);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.045);
+    box-shadow: 0 0 0 11px rgba(74, 99, 60, 0), 0 6px 20px rgba(35, 48, 28, 0.26);
+  }
+}
+
+/* (2) 四圈层同心轨道由内向外涟漪扩散 + 常驻呼吸缩放 */
+@keyframes relRingUnfold {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.15);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes relRingBreathing {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.022);
+    opacity: 0.96;
+  }
+}
+
+/* (3) 外围人物节点径向弹簧展开 + 错相悬浮微呼吸 */
+@keyframes relNodeRadialExpand {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--start-dx, 0px)), calc(-50% + var(--start-dy, 0px))) scale(0.2);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes relNodeFloatingBreath {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 2px 6px rgba(45, 60, 35, 0.12));
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 0 12px rgba(74, 99, 60, 0.34));
+  }
+}
+
+/* (4) 连线生长与呼吸脉动流光 */
+@keyframes relEdgeGrow {
+  0% {
+    stroke-dashoffset: 260;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+}
+
+@keyframes relEdgePulseFlow {
+  0%, 100% {
+    opacity: 0.68;
+    filter: drop-shadow(0 0 1px rgba(90, 115, 75, 0.15));
+  }
+  50% {
+    opacity: 0.96;
+    filter: drop-shadow(0 0 4px rgba(90, 115, 75, 0.42));
+  }
+}
+
+/* (5) 全局页面卡片阶梯淡入上浮 */
+@keyframes relCardFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* (6) 拍立得相框微风轻摆与蝴蝶翅膀轻颤 */
+@keyframes relPolaroidBreeze {
+  0%, 100% {
+    transform: rotate(var(--base-rot, -3deg)) translateY(0px);
+  }
+  50% {
+    transform: rotate(calc(var(--base-rot, -3deg) + 1.2deg)) translateY(-2px);
+  }
+}
+
+@keyframes relButterflyFlutter {
+  0%, 100% {
+    transform: rotate(-4deg) scale(1);
+  }
+  50% {
+    transform: rotate(2deg) scale(1.05, 0.96);
+  }
+}
+
+/* (7) 情感进度条液态充能与微光扫掠 */
+@keyframes relBarFillGrow {
+  0% {
+    width: 0% !important;
+  }
+}
+
+@keyframes relBarShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+/* (8) 火漆印章呼吸微光 */
+@keyframes relWaxSealGlow {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 2px 5px rgba(45, 58, 35, 0.22));
+  }
+  50% {
+    transform: scale(1.04);
+    filter: drop-shadow(0 4px 12px rgba(74, 99, 60, 0.42));
+  }
+}
+
+/* ==================== 2. 容器与基础布局 ==================== */
+
+.rel-page-container,
+.rel-page-container * {
+  box-sizing: border-box;
+}
+
+.rel-page-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--rel-bg-warm);
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+  color: var(--rel-text);
+}
+
+.rel-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px;
+  background: rgba(247, 244, 234, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--rel-border);
+  z-index: 30;
+  flex-shrink: 0;
+  min-height: 46px;
+}
+
+.rel-top-btn {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--rel-border);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--rel-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 180ms var(--ease-spring), background-color 180ms ease;
+}
+
+.rel-top-btn:active {
+  transform: scale(0.94);
+}
+
+.rel-main-viewport {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.rel-screen-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 320ms ease;
+}
+
+.rel-content-scroll {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  z-index: 10;
+  padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ==================== 3. 动态关系族谱专属动效样式 ==================== */
+
+.rel-graph-stage {
+  position: relative;
+  width: 100%;
+  height: 550px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.rel-orbit-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: relRingUnfold 780ms var(--ease-spring) backwards;
+}
+
+.rel-orbit-ring.ring-1 {
+  width: 108px;
+  height: 108px;
+  border: 1.5px dashed rgba(196, 102, 102, 0.72);
+  animation-delay: 80ms, 860ms;
+}
+.rel-orbit-ring.ring-2 {
+  width: 178px;
+  height: 178px;
+  border: 1.5px dashed rgba(86, 128, 156, 0.68);
+  animation-delay: 180ms, 1200ms;
+}
+.rel-orbit-ring.ring-3 {
+  width: 252px;
+  height: 252px;
+  border: 1.5px dashed rgba(95, 138, 88, 0.64);
+  animation-delay: 280ms, 1600ms;
+}
+.rel-orbit-ring.ring-4 {
+  width: 332px;
+  height: 332px;
+  border: 1.5px dashed rgba(140, 140, 140, 0.55);
+  animation-delay: 380ms, 2000ms;
+}
+
+.rel-graph-edge-line {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 0;
+  animation:
+    relEdgeGrow 820ms var(--ease-out-quart) backwards,
+    relEdgePulseFlow 3.8s var(--ease-breath) infinite;
+}
+
+.rel-graph-node-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  animation:
+    relCoreBloom 650ms var(--ease-spring) backwards,
+    relCoreBreathing 4.2s var(--ease-breath) 650ms infinite;
+}
+
+.rel-graph-node-orbit {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: filter 220ms ease;
+  animation:
+    relNodeRadialExpand 820ms var(--ease-spring) var(--expand-delay, 220ms) backwards,
+    relNodeFloatingBreath var(--breath-dur, 4.6s) var(--ease-breath) calc(var(--expand-delay, 220ms) + 820ms) infinite;
+}
+
+.rel-graph-node-orbit:hover,
+.rel-graph-node-orbit:active {
+  z-index: 28;
+  filter: brightness(1.05) drop-shadow(0 4px 10px rgba(45, 60, 35, 0.25));
+}
+
+/* ==================== 4. 其它页面高级感微交互与错峰动效 ==================== */
+
+.rel-card,
+.torn-card,
+.mem-card,
+.b-card,
+.i-card,
+.p-card,
+.m-card,
+.e-card,
+.s-card {
+  animation: relCardFadeUp 520ms var(--ease-out-quart) var(--card-delay, 60ms) backwards;
+  transition: transform 240ms var(--ease-spring), box-shadow 240ms ease;
+}
+
+.rel-card:active,
+.m-card:active {
+  transform: scale(0.988);
+}
+
+.mem-pol,
+.pol-card,
+.mini-pol,
+.left-pol,
+.right-pol {
+  /* 拍立得保持静止稳定，仅在悬停/点击时响应 */
+  transition: transform 280ms var(--ease-spring), box-shadow 280ms ease;
+}
+
+.pol-card:hover,
+.pol-card.is-selected {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 6px 16px rgba(55, 72, 42, 0.16);
+}
+
+.bfly-pin {
+  /* 贴纸保持静止稳定 */
+}
+
+.b-fill,
+.slider-fill {
+  position: relative;
+  overflow: hidden;
+  animation: relBarFillGrow 900ms var(--ease-out-quart) 180ms backwards;
+}
+
+.b-fill::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.28) 50%, rgba(255,255,255,0) 100%);
+  animation: relBarShimmer 3.6s ease-in-out infinite;
+}
+
+.check-badge,
+.wax-seal-gold {
+  animation: relWaxSealGlow 3.8s var(--ease-breath) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -569,8 +569,9 @@ ${lines}`
     charName = charName || '角色'
     userName = userName || '用户'
     var lines = messages.map(function(m) {
-      var speaker = m.role === 'assistant' ? charName : userName
-      return speaker + '：' + String(m.content || '').replace(/\s+/g, ' ').slice(0, 2000)
+      // 群像回复可能包含多位角色，不能把整段助手文本归给目标角色。
+      var speaker = m.speakerName || (m.role === 'user' ? userName : '群像叙述（发言人见原文）')
+      return speaker + '：' + String(m.content || '').slice(0, 4000)
     }).join('\n')
     return `你是一个线下见面记忆整理器。请根据下面的见面记录，提取适合长期保存的记忆。
 
@@ -680,11 +681,33 @@ ${lines}`
       return runSummaryUnlocked(chatId, charId, ownerUid, options)
     })
   }
+  async function unseenPublicXPosts(ownerUid, settings, through) {
+    if (!db.xPosts || !Number.isFinite(through)) return []
+    var keys = [String(ownerUid)]
+    if (/^\d+$/.test(String(ownerUid))) keys.push(Number(ownerUid))
+    var cursor = settings.lastSeenXPost || { time: 0, id: '' }
+    if (Number(cursor.time) > through) cursor = { time: 0, id: '' } // 虚拟时间回拨后的新时间线
+    var posts = await db.xPosts.where('ownerUid').anyOf(keys).toArray()
+    return posts.filter(function(p) {
+      var ts = new Date(p.createdAt).getTime()
+      var id = String(p.id || '')
+      return String(p.ownerUid) === String(ownerUid) && !p.isAnonymous &&
+        String(p.realAuthorId || p.authorId) === String(ownerUid) && id && String(p.content || '').trim() &&
+        Number.isFinite(ts) && ts <= through && (ts > Number(cursor.time || 0) || ts === Number(cursor.time || 0) && id > String(cursor.id || ''))
+    }).sort(function(a,b) { return new Date(a.createdAt)-new Date(b.createdAt) || String(a.id).localeCompare(String(b.id)) }).slice(0,12)
+  }
   async function runSummaryUnlocked(chatId, charId, ownerUid, options) {
     options = options || {}
     if (!window.callMemoryAI || !db.memories || !ownerUid || !chatId || !charId) {
       return { ok: false, skipped: true, reason: '记忆系统未就绪', memoryCount: 0, messageCount: 0 }
     }
+    var activeUid = String(window._wechatUid || '')
+    if (activeUid !== String(ownerUid)) throw new Error('当前微信账号与记忆任务不匹配')
+    var chat = await db.chats.get(Number(chatId) || chatId)
+    if (!chat || String(chat.ownerUid) !== String(ownerUid) || String(chat.charId) !== String(charId)) throw new Error('聊天与当前账号或角色不匹配')
+    var owner = await db.characters.get(Number(ownerUid) || ownerUid)
+    var actor = await db.characters.get(Number(charId) || charId)
+    if (!owner || owner.type !== 'user' || !actor || actor.type === 'user' || actor.ownerUid != null && String(actor.ownerUid) !== String(ownerUid)) throw new Error('记忆角色档案不属于当前账号')
     // 查找角色和用户的真实名字
     var charName = 'AI'
     var userName = '用户'
@@ -710,6 +733,7 @@ ${lines}`
     var toMsgId = Math.max.apply(null, fresh.map(function(m) { return Number(m.id) }))
     var sourceAt = isValidTimestamp(fresh[fresh.length - 1].createdAt) ? Number(fresh[fresh.length - 1].createdAt) : null
     var sourceStartTime = isValidTimestamp(fresh[0].createdAt) ? Number(fresh[0].createdAt) : null
+    var publicPosts = await unseenPublicXPosts(ownerUid, settings, sourceAt || window.WanWanRuntime.now())
 
     // 存储完整原文（用于重新总结）
     var originalText = fresh.map(function(m) {
@@ -719,6 +743,12 @@ ${lines}`
     }).join('\n')
 
     var prompt = buildSummaryPrompt(fresh, charName, userName)
+    if (publicPosts.length) {
+      var publicLines = publicPosts.map(function(p) { return '['+formatMemoryDateTime(new Date(p.createdAt).getTime())+'] '+userName+'公开发布 X 帖：'+String(p.content).slice(0,600) })
+      var publicContext = '\n\n【当前角色可见的已保存公开 X 帖；这不是发给角色的私聊，也不代表角色读过、评论过或改变关系】\n'+publicLines.join('\n')
+      prompt += publicContext+'\n如要记录帖子，只记述发布事实与内容；不要杜撰角色互动。'
+      originalText += publicContext
+    }
 
     // 自动重试逻辑：最多尝试2次
     var lastError = null
@@ -750,6 +780,7 @@ ${lines}`
 
     // 2次都失败 → 记录失败，不标记为已总结
     if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
+      if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
       await db.memoryRuns.add({
         ownerUid: ownerUid,
         charId: charId,
@@ -764,6 +795,7 @@ ${lines}`
         status: 'failed',
         failReason: lastError || '未知错误',
         originalText: originalText,
+        sourceXPostIds: publicPosts.map(function(p){return String(p.id)}),
         messageCount: fresh.length
       })
       // 不更新lastSummarizedMessageId → 下次会重新尝试
@@ -794,8 +826,26 @@ ${lines}`
       rows.push(row)
     }
     if (!rows.length) throw new Error('总结没有有效内容，原消息保留待重试')
-    await db.transaction('rw', db.memories, db.memoryRuns, db.config, async function() {
+    var postRows = []
+    await db.transaction('rw', db.memories, db.memoryRuns, db.config, db.xPosts, async function() {
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
+    for (var checkedPost of publicPosts) {
+      var livePost = await db.xPosts.get(checkedPost.id)
+      if (!livePost || livePost.isAnonymous || String(livePost.ownerUid)!==String(ownerUid) || String(livePost.content)!==String(checkedPost.content)) throw new Error('公开帖子已修改，请重新总结')
+    }
+    if (publicPosts.length) {
+      var existing = await db.memories.where('[ownerUid+charId]').equals([ownerUid,charId]).filter(function(m){return m.sourceType === 'x' && !!m.sourceId}).toArray()
+      var seen = new Set(existing.map(function(m){return String(m.sourceId)}))
+      for (var p of publicPosts) {
+        if (seen.has(String(p.id))) continue
+        var postedAt = new Date(p.createdAt).getTime()
+        var item = normalizeMemory({title:'公开 X 帖',content:formatMemoryDateTime(postedAt)+' '+userName+'公开发布 X 帖：'+String(p.content).slice(0,600),keywords:['X帖子'],importance:4},
+          {ownerUid:ownerUid,charId:charId,chatId:chatId,sourceAt:postedAt,createdAt:postedAt})
+        item.sourceType = 'x';item.sourceId = String(p.id);postRows.push(item);seen.add(String(p.id))
+      }
+    }
     var memoryIds = await db.memories.bulkAdd(rows, { allKeys: true })
+    if (postRows.length) memoryIds = memoryIds.concat(await db.memories.bulkAdd(postRows, { allKeys: true }))
     await db.memoryRuns.add({
       ownerUid: ownerUid,
       charId: charId,
@@ -806,18 +856,19 @@ ${lines}`
       sourceAt: sourceAt,
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       memoryIds: memoryIds,
-      memoryCount: rows.length,
+      memoryCount: rows.length + postRows.length,
       mode: options.force ? 'manual' : 'auto',
       status: 'success',
       originalText: originalText,
       messageCount: fresh.length
     })
-    await saveSettings(chatId, { lastSummarizedMessageId: toMsgId })
-    await db.config.delete('memoryLastError')
-    await db.config.put({ key: 'memoryLastSummaryAt', value: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()) })
+    var lastPost = publicPosts[publicPosts.length - 1]
+    await saveSettings(chatId, Object.assign({ lastSummarizedMessageId: toMsgId }, lastPost ? { lastSeenXPost: { time: new Date(lastPost.createdAt).getTime(), id: String(lastPost.id) } } : {}))
+    await db.config.delete('memoryLastError:' + ownerUid)
+    await db.config.put({ key: 'memoryLastSummaryAt:' + ownerUid, value: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()) })
     })
     rows.forEach(syncToImprintMemory)
-    return { ok: true, skipped: false, memoryCount: rows.length, messageCount: fresh.length, embeddingFailed: embeddingFailed }
+    return { ok: true, skipped: false, memoryCount: rows.length + postRows.length, messageCount: fresh.length, embeddingFailed: embeddingFailed }
   }
 
   async function summarizeIfNeeded(chatId, charId, ownerUid) {
@@ -830,7 +881,7 @@ ${lines}`
       return result
     } catch (e) {
       console.warn('[memory] 自动总结失败：', e)
-      await db.config.put({ key: 'memoryLastError', value: e.message || String(e) })
+      await db.config.put({ key: 'memoryLastError:' + ownerUid, value: e.message || String(e) })
       if (window.toast) window.toast('记忆总结异常：' + (e.message || '未知错误'))
       return { ok: false, skipped: false, error: e.message || String(e), memoryCount: 0, messageCount: 0, failed: true }
     }
@@ -845,24 +896,68 @@ ${lines}`
       return summarizeMeetingUnlocked(chatId, charId, ownerUid, sessionId, messages, endedAt, meta || {})
     })
   }
+  // 群像的 assistant 消息同时包含多人的内心、动作和台词。只有明确署名且
+  // 当时在场的片段才能进入目标角色的总结，避免把别人的心声写进该角色记忆。
+  async function ensembleEvidence(source, charId, ownerUid, endedAt) {
+    var people = await db.characters.toArray()
+    var names = new Map()
+    people.filter(function(c) { return c.type !== 'user' && (!c.ownerUid || String(c.ownerUid) === String(ownerUid)) }).forEach(function(c) {
+      var name = String(c.wechatName || c.nick || c.name || '').trim()
+      if (name) names.set(name, names.has(name) ? null : c)
+    })
+    var known = Array.from(names.keys()).sort(function(a,b) { return b.length - a.length })
+    var result = []
+    source.forEach(function(row) {
+      var present = row.presentCharIds || row.participantIds || []
+      if (String(row.ownerUid) !== String(ownerUid) || !present.some(function(id) { return String(id) === String(charId) })) return
+      var at = Number(row.createdAt)
+      if (!isValidTimestamp(at) || (isValidTimestamp(Number(endedAt)) && at > Number(endedAt))) return
+      if (row.role === 'user') {
+        result.push({role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at})
+        return
+      }
+      var speaker = null
+      String(row.content || '').split(/\r?\n/).forEach(function(line) {
+        line = line.trim()
+        if (!line) return
+        var heading = known.find(function(name) { return line === name || line.startsWith(name + '：') || line.startsWith(name + ':') })
+        if (heading) {
+          speaker = names.get(heading)
+          if (!speaker || !present.some(function(id) { return String(id) === String(speaker.id) })) speaker = null
+          line = line.slice(heading.length).replace(/^[：:]\s*/, '')
+        }
+        var tag = /^[（(](心|动|言)[）)]/.exec(line)
+        if (!speaker || !tag) { if (!heading) speaker = null; return }
+        if (tag[1] === '心' && String(speaker.id) !== String(charId)) return
+        result.push({role:'assistant', speakerName:getCharName(speaker), content:line.slice(0, 4000), createdAt:at})
+      })
+    })
+    return result.slice(0, 150)
+  }
   async function summarizeMeetingUnlocked(chatId, charId, ownerUid, sessionId, messages, endedAt, meta) {
     if (!window.callMemoryAI || !db.memories || !db.memoryRuns || !ownerUid || !chatId || !charId || !sessionId) {
       throw new Error('记忆系统未就绪')
     }
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('当前账号已切换')
+    var meetingChat = await db.chats.get(chatId)
+    if (!meetingChat || String(meetingChat.ownerUid) !== String(ownerUid) || String(meetingChat.charId) !== String(charId)) throw new Error('见面记录不属于当前账号和角色')
     // 查找角色和用户的真实名字
     var charName = 'AI'
     var userName = '用户'
     try {
       var char = await db.characters.get(charId)
-      if (char) charName = getCharName(char, 'AI')
+      if (!char || char.type === 'user' || (char.ownerUid && String(char.ownerUid) !== String(ownerUid))) throw new Error('角色不属于当前账号')
+      charName = getCharName(char, 'AI')
       var user = await db.characters.get(ownerUid)
       if (user) userName = getCharName(user, '用户')
-    } catch(e) {}
+    } catch(e) { throw e }
     var source = Array.isArray(messages) ? messages.filter(function(m) { return String(m.content || '').trim() }) : []
     if (!source.length) throw new Error('没有可总结的见面记录')
+    var promptSource = meta.sourceType === 'ensemble' ? await ensembleEvidence(source, charId, ownerUid, endedAt) : source
+    if (!promptSource.length) throw new Error('缺少当前角色可核对的在场发言，原文已保留')
 
     // 存储完整原文
-    var originalText = source.map(function(m) {
+    var originalText = promptSource.map(function(m) {
       var time = isValidTimestamp(m.createdAt) ? formatMemoryDateTime(Number(m.createdAt)) : ''
       var role = m.speakerName || (m.role === 'user' ? userName : charName)
       return '[' + time + '] ' + role + '：' + (m.content || '')
@@ -885,8 +980,8 @@ ${lines}`
     var settings = await getSettings(chatId)
     var fromMsgId = source[0].id || 0
     var toMsgId = source[source.length - 1].id || fromMsgId
-    var prompt = buildMeetingSummaryPrompt(source, charName, userName) + '\n目标角色：' + charName + '（ID ' + charId + '）。只记录该角色亲历、听见或明确获知的内容，区分他人与自己的言行。不得将其他角色的心声当成此人已知事实。'
-    if (meta.sourceType === 'ensemble') prompt += '\n这是群像中该角色在场期间的记录。按该角色独立视角整理，保留其他参与者姓名。'
+    var prompt = buildMeetingSummaryPrompt(promptSource, charName, userName) + '\n目标角色：' + charName + '（ID ' + charId + '）。只记录该角色亲历、听见或明确获知的内容，区分他人与自己的言行。不得将其他角色的心声当成此人已知事实。'
+    if (meta.sourceType === 'ensemble') prompt += '\n这是群像中该角色在场期间的可核对片段。未署名的叙述及别人的内心已排除，不得补造。'
 
     // 自动重试逻辑：最多尝试2次
     var lastError = null
@@ -906,6 +1001,7 @@ ${lines}`
 
     // 2次都失败 → 记录失败
     if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
+      if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
       await db.memoryRuns.add({
         ownerUid: ownerUid,
         charId: charId,
@@ -914,7 +1010,7 @@ ${lines}`
         toMsgId: toMsgId,
         sourceSessionId: sessionId,
         sourceEndedAt: Number(endedAt) || null,
-        sourceType: 'offlineMeet',
+        sourceType: meta.sourceType || 'offlineMeet',
         sourceAt: Number(endedAt) || null,
         createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
         memoryCount: 0,
@@ -938,7 +1034,7 @@ ${lines}`
       })
       if (!row) continue
       row.sourceSessionId = sessionId
-      row.sourceType = 'offlineMeet'
+      row.sourceType = meta.sourceType || 'offlineMeet'
       row.sourceEndedAt = Number(endedAt) || null
       if (settings.embeddingEnabled) {
         try { row.embedding = await createEmbedding(row.title + '\n' + row.content) }
@@ -952,6 +1048,7 @@ ${lines}`
     if (!rows.length) throw new Error('总结没有有效内容，见面记录保留待重试')
     rows.forEach(function(row) { row.sourceType = meta.sourceType || 'offlineMeet'; row.participants = meta.participants || []; row.sourceStartTime = source[0].createdAt || null; row.sourceEndTime = source[source.length - 1].createdAt || endedAt })
     await db.transaction('rw', db.memories, db.memoryRuns, db.config, async function() {
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
     var memoryIds = await db.memories.bulkAdd(rows, { allKeys: true })
     await db.memoryRuns.add({
       ownerUid: ownerUid,
@@ -961,7 +1058,7 @@ ${lines}`
       toMsgId: toMsgId,
       sourceSessionId: sessionId,
       sourceEndedAt: Number(endedAt) || null,
-      sourceType: 'offlineMeet',
+      sourceType: meta.sourceType || 'offlineMeet',
       sourceAt: Number(endedAt) || null,
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       memoryIds: memoryIds,
@@ -971,8 +1068,8 @@ ${lines}`
       originalText: originalText,
       messageCount: source.length
     })
-    await db.config.delete('memoryLastError')
-    await db.config.put({ key: 'memoryLastSummaryAt', value: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()) })
+    await db.config.delete('memoryLastError:' + ownerUid)
+    await db.config.put({ key: 'memoryLastSummaryAt:' + ownerUid, value: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()) })
     })
     rows.forEach(syncToImprintMemory)
     return { ok: true, skipped: false, memoryCount: rows.length, messageCount: source.length, embeddingFailed: embeddingFailed }
@@ -989,13 +1086,13 @@ ${lines}`
     options = options || {}
     var atTime = options.atTime == null ? window.WanWanRuntime.now() : options.atTime
     if (!db.memories || !ownerUid || !charId) return '' // [v6.2.2] chatId 可为 null（auto-moments 等跨模块调用），搜索本就不限 chatId
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('记忆读取期间账号已切换')
     var settings = await getSettings(chatId)
     if (!settings.enabled) return ''
     // 搜索该角色的所有记忆（不限chatId），让记忆跨聊天联通
     var rows = await db.memories.where('charId').equals(charId).filter(function(m) {
       return String(m.ownerUid) === String(ownerUid) && m.status !== 'archived' && Number(m.sourceAt || m.createdAt || 0) <= atTime && (!m.replacedAt || m.replacedAt > atTime)
     }).toArray()
-    if (!rows.length) return getStructuredEventContext(charId, ownerUid, atTime) + (window.WanWanMemory.getConversationProgress ? await window.WanWanMemory.getConversationProgress(charId,ownerUid,atTime) : '')
     var queryText = (recentMessages || []).map(function(m) { return typeof m === 'string' ? m : m.content || '' }).join(' ')
     var queryEmbedding = null
     if (settings.embeddingEnabled && rows.some(function(m) { return Array.isArray(m.embedding) })) {
@@ -1034,7 +1131,7 @@ ${lines}`
       }
     }
     if (!options.readOnly && sleepUpdates.length) await Promise.all(sleepUpdates)
-    if (!selected.length) return ''
+    // 即使尚未形成长期记忆，也要继续注入近期动态和结构化事件。
     // 按注入层级排序：第一层最前面，第四层最后面
     var orderedForInjection = selected.map(function(x, index) {
       return {
@@ -1078,14 +1175,16 @@ ${lines}`
     }).join('\n')
 
     // 追加回忆指引
-    result += '\n\n【回忆指引】当你在聊天中发现用户提到的内容与上面某条记忆相关时，在回复开头自然地提及，例如：刚刚想起来了，之前（时间段）你说过/做过... 这样用户知道你记得。'
+    if (result) result += '\n\n【回忆指引】当你在聊天中发现用户提到的内容与上面某条记忆相关时，在回复开头自然地提及，例如：刚刚想起来了，之前（时间段）你说过/做过... 这样用户知道你记得。'
 
     // 追加未总结的近期动态（X帖子+朋友圈）
     var recentActivity = []
     try {
-      // X帖子（从localStorage读取）
-      var xPosts = JSON.parse(localStorage.getItem('wanwan_x_posts') || '[]')
-      var charXPosts = xPosts.filter(function(p) { return String(p.authorId) === String(charId) && String(p.ownerUid) === String(ownerUid) && memorySourceTime(p.createdAt) <= atTime })
+      // 按当前账号索引读取，再用真实作者 ID 过滤；匿名帖的显示作者不是真实角色。
+      var ownerKeys = [String(ownerUid)]
+      if (/^\d+$/.test(String(ownerUid))) ownerKeys.push(Number(ownerUid))
+      var xPosts = db.xPosts ? await db.xPosts.where('ownerUid').anyOf(ownerKeys).toArray() : JSON.parse(localStorage.getItem('wanwan_x_posts') || '[]')
+      var charXPosts = xPosts.filter(function(p) { return String(p.realAuthorId || p.authorId) === String(charId) && String(p.ownerUid) === String(ownerUid) && memorySourceTime(p.createdAt) <= atTime })
         .sort(function(a, b) { return memorySourceTime(b.createdAt)-memorySourceTime(a.createdAt) })
         .slice(0, 3)
       charXPosts.forEach(function(p) {
@@ -1115,6 +1214,7 @@ ${lines}`
     if (eventCtx) result += eventCtx
     if(window.WanWanMemory.getConversationProgress) result += '\n'+await window.WanWanMemory.getConversationProgress(charId,ownerUid,atTime)
 
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('记忆读取期间账号已切换')
     return result
   }
 
@@ -1573,7 +1673,7 @@ ${lines}`
     var roleItems = await getMemoryRoleItems(state.ownerUid, chars, ownerRows)
     var owner = chars[state.ownerUid]
     var status = (await db.config.get('memoryEmbeddingStatus'))?.value || null
-    var lastSummary = (await db.config.get('memoryLastSummaryAt'))?.value || ''
+    var lastSummary = (await db.config.get('memoryLastSummaryAt:' + state.ownerUid))?.value || ''
     var memoryApi = window.loadMemoryApiConfig ? await window.loadMemoryApiConfig() : null
     var embeddingText = !status ? '未测试' : (status.ok ? '可用' : '不可用')
     var activeRole = state.charId ? chars[state.charId] : null
@@ -1987,17 +2087,8 @@ ${lines}`
       var cm = await db.characters.get(m.charId); if (cm) charName = getCharName(cm, 'AI')
       var um = await db.characters.get(m.ownerUid); if (um) userName = getCharName(um, '\u7528\u6237')
     } catch(e) {}
-    // 参与角色：原文出现过真名的在档角色（每人视角各生成一条记忆）
-    var partNames = []
-    try {
-      var allCharsScan = await db.characters.toArray()
-      allCharsScan.forEach(function(c) {
-        if (c.type==='user' || c.type==='online_friend' || c.id === m.ownerUid) return
-        var nm = getCharName(c, '')
-        if (nm && nm !== charName && String(matchingRun.originalText || '').indexOf(nm) >= 0) partNames.push(nm)
-      })
-    } catch(e) {}
-    if (partNames.indexOf(charName) < 0) partNames.unshift(charName)
+    // 单条重算只更新原角色；不能凭姓名扫描推断其他账号的参与者。
+    var partNames = [charName]
     var nameList = partNames.join('\u3001')
     var isOffline = m.sourceType === 'offlineMeet'
     var prompt = '\u8bf7\u6839\u636e\u4ee5\u4e0b' + (isOffline ? '\u7ebf\u4e0b\u89c1\u9762' : '\u804a\u5929') + '\u8bb0\u5f55\uff0c\u4e3a\u6bcf\u4f4d\u53c2\u4e0e\u89d2\u8272\u5404\u751f\u62101\u6761\u8bb0\u5fc6\uff08\u6bcf\u4e2a\u89d2\u8272\u4e00\u6761\uff0c\u5171' + partNames.length + '\u6761\uff09\u3002\n' +
@@ -2027,53 +2118,18 @@ ${lines}`
     }
 
     if(String(window._wechatUid)!==String(resummaryOwner)) throw Error('生成期间账号已切换');
-    // 每条按 charName 找档案ID；点击的那条更新，其他角色的新增（不捏假身份，找不到档案就并入本条）
-    var savedCount = 0
-    for (var i = 0; i < parsed.memories.length; i++) {
-      var nm = parsed.memories[i]
-      if (!nm || !String(nm.content || '').trim()) continue
-      var cid = m.charId
-      try {
-        if (nm.charName) {
-          var allChars = await db.characters.toArray()
-          var want = String(nm.charName).trim()
-          var hit = allChars.find(function(c) {
-            return c.type!=='user' && c.type!=='online_friend' && c.id !== m.ownerUid && (getCharName(c, '') === want || c.name === want || c.nick === want)
-          })
-          if (hit) cid = hit.id
-        }
-      } catch(e) {}
-      var fields = {
-        title: String(nm.title || m.title || '').trim().slice(0, 30) || '\u672a\u547d\u540d\u8bb0\u5fc6',
-        content: String(nm.content || m.content || '').trim(),
-        keywords: Array.isArray(nm.keywords) ? nm.keywords : m.keywords,
-        importance: nm.importance || m.importance,
-        charId: cid,
-        updatedAt: Date.now()
-      }
-      var targetId = null
-      if (cid === m.charId) {
-        targetId = memoryId
-      } else {
-        try {
-          var dup = await db.memories.where('chatId').equals(m.chatId).filter(function(x) {
-            return String(x.ownerUid)===String(m.ownerUid) && x.id !== memoryId && x.charId === cid && x.sourceMsgStartId === m.sourceMsgStartId && x.sourceMsgEndId === m.sourceMsgEndId
-          }).first()
-          if (dup) targetId = dup.id
-        } catch(e) {}
-      }
-      if (targetId) {
-        await db.memories.update(targetId, fields)
-      } else {
-        var row = Object.assign({}, m, fields)
-        delete row.id
-        row.createdAt = (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
-        row.realCreatedAt = Date.now()
-        await db.memories.add(row)
-      }
-      savedCount++
+    var target = parsed.memories.find(function(nm) { return nm && String(nm.content || '').trim() && (!nm.charName || String(nm.charName).trim() === charName) })
+    if (!target) throw new Error('AI未返回当前角色的记忆，原文已保留')
+    if (String(window._wechatUid) !== String(m.ownerUid)) throw new Error('生成期间账号已切换')
+    var fields = {
+      title: String(target.title || m.title || '').trim().slice(0, 30) || '未命名记忆',
+      content: String(target.content).trim(),
+      keywords: Array.isArray(target.keywords) ? target.keywords : m.keywords,
+      importance: target.importance || m.importance,
+      updatedAt: Date.now()
     }
-    if (!savedCount) { window.toast && window.toast('\u91cd\u65b0\u603b\u7ed3\u5931\u8d25'); return { ok: false } }
+    await db.memories.update(memoryId, fields)
+    var savedCount = 1
     window.toast && window.toast('\u91cd\u65b0\u603b\u7ed3\u6210\u529f\uff0c\u751f\u6210' + savedCount + '\u6761\u8bb0\u5fc6')
     return { ok: true, memoryCount: savedCount }
   }  // 重新总结（从失败记录的原文重新调用API）
@@ -2081,6 +2137,10 @@ ${lines}`
     var run = await db.memoryRuns.get(runId)
     if (run && String(run.ownerUid)!==String(window._wechatUid)) throw Error('总结记录不属于当前账号');
     if (!run || !run.originalText) { window.toast && window.toast('找不到原始记录'); return { ok: false } }
+    if(overwriteMemoryId){
+      var existingTarget=await db.memories.get(Number(overwriteMemoryId));
+      if(!existingTarget || String(existingTarget.ownerUid)!==String(run.ownerUid) || String(existingTarget.charId)!==String(run.charId)) throw Error('目标记忆不属于当前账号和角色');
+    }
 
     window.toast && window.toast('正在重新总结...')
 
@@ -2099,7 +2159,8 @@ ${lines}`
         '见面记录：\n' + run.originalText + '\n\n' +
         '返回JSON：{"memories":[{"title":"标题","content":"【当前状态】...\n【认知与变动】...\n【物品与伏笔】...\n【未完成的悬念】...\n【剧情总结】...","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
     } else {
-      prompt = '请总结以下对话，提取关键记忆信息。\n\n对话内容：\n' + run.originalText + '\n\n' +
+      prompt = (run.sourceType==='ensemble'?'只按当前角色的亲历视角总结群像记录，不把整段多人的叙述署名给当前角色，不把别人的经历写成当前角色亲历。角色ID：'+run.charId+'。\n\n':'')+
+        '请总结以下对话，提取关键记忆信息。\n\n对话内容：\n' + run.originalText + '\n\n' +
         '返回JSON格式：\n' +
         '{"memories":[{"title":"标题","content":"内容","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
     }
@@ -2120,6 +2181,7 @@ ${lines}`
       }
     }
 
+    if (String(window._wechatUid || '') !== String(run.ownerUid)) throw Error('生成期间账号已切换');
     if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
       // 更新失败记录
       await db.memoryRuns.update(runId, { failReason: lastError || '重新总结仍失败', updatedAt: Date.now() })
@@ -2140,15 +2202,44 @@ ${lines}`
       rows.push(row)
     }
     if (!rows.length) return { ok: false, reason: '总结内容为空' }
-    await db.transaction('rw', db.memories, db.memoryRuns, db.config, async function() {
+    await db.transaction('rw', db.memories, db.memoryRuns, db.config, db.xPosts, db.characters, async function() {
+      if(String(window._wechatUid || '')!==String(run.ownerUid)) throw Error('生成期间账号已切换');
+      if(overwriteMemoryId){
+        var target=await db.memories.get(Number(overwriteMemoryId));
+        if(!target || String(target.ownerUid)!==String(run.ownerUid) || String(target.charId)!==String(run.charId)) throw Error('目标记忆已失效');
+      }
       var memoryIds
       if (overwriteMemoryId) { await db.memories.update(Number(overwriteMemoryId), rows[0]); memoryIds = [Number(overwriteMemoryId)] }
       else memoryIds = await db.memories.bulkAdd(rows, { allKeys: true })
+      var restoredPosts=[];
+      if(db.xPosts && Array.isArray(run.sourceXPostIds) && run.sourceXPostIds.length){
+        var seenX=await db.memories.where('[ownerUid+charId]').equals([run.ownerUid,run.charId]).filter(function(m){return m.sourceType==='x' && !!m.sourceId}).toArray();
+        var knownX=new Set(seenX.map(function(m){return String(m.sourceId)}));
+        for(var postId of run.sourceXPostIds.slice(0,12)){
+          var xPost=await db.xPosts.get(postId),postedAt=xPost?new Date(xPost.createdAt).getTime():NaN;
+          if(!xPost || xPost.isAnonymous || String(xPost.ownerUid)!==String(run.ownerUid) || String(xPost.realAuthorId||xPost.authorId)!==String(run.ownerUid) || !Number.isFinite(postedAt) || postedAt>Number(run.sourceAt))continue;
+          restoredPosts.push({time:postedAt,id:String(postId)});
+          if(knownX.has(String(postId)))continue;
+          var postMemory=normalizeMemory({title:'公开 X 帖',content:formatMemoryDateTime(postedAt)+' '+String((await db.characters.get(Number(run.ownerUid)||run.ownerUid))?.name||'用户')+'公开发布 X 帖：'+String(xPost.content||'').slice(0,600),keywords:['X帖子'],importance:4},
+            {ownerUid:run.ownerUid,charId:run.charId,chatId:run.chatId,sourceAt:postedAt,createdAt:postedAt});
+          if(!postMemory)continue;
+          postMemory.sourceType='x';postMemory.sourceId=String(postId);
+          memoryIds.push(await db.memories.add(postMemory));knownX.add(String(postId));
+        }
+      }
       await db.memoryRuns.update(runId, { status: 'success', memoryIds: memoryIds, memoryCount: memoryIds.length, failReason: null, updatedAt: window.WanWanRuntime.now() })
       if (run.sourceType === 'wechat' || run.mode === 'auto' || run.mode === 'manual') {
         var settings = await getSettings(run.chatId)
-        await saveSettings(run.chatId, { lastSummarizedMessageId: Math.max(settings.lastSummarizedMessageId, Number(run.toMsgId) || 0) })
+        var patch={lastSummarizedMessageId:Math.max(settings.lastSummarizedMessageId, Number(run.toMsgId)||0)};
+        if(restoredPosts.length){
+          restoredPosts.sort(function(a,b){return a.time-b.time || a.id.localeCompare(b.id)});
+          var end=restoredPosts[restoredPosts.length-1],old=settings.lastSeenXPost||{time:0,id:''};
+          if(end.time>Number(old.time||0) || end.time===Number(old.time||0) && end.id>String(old.id||''))patch.lastSeenXPost=end;
+        }
+        await saveSettings(run.chatId,patch)
       }
+      await db.config.delete('memoryLastError:' + run.ownerUid)
+      await db.config.put({key:'memoryLastSummaryAt:' + run.ownerUid,value:window.WanWanRuntime.now()})
     })
     rows.forEach(syncToImprintMemory)
     return { ok: true, memoryCount: overwriteMemoryId ? 1 : rows.length }
@@ -2189,12 +2280,12 @@ ${lines}`
     var key = EVENT_LOG_KEY + (ownerUid || window._wechatUid || 'unassigned') + '_' + charId
     try {
       var events = JSON.parse(localStorage.getItem(key) || '[]')
-      return events.slice(-(limit || 50))
+      return limit ? events.slice(-limit) : events
     } catch(e) { return [] }
   }
 
   function getStructuredEventContext(charId, ownerUid, atTime) {
-    var events = getStructuredEvents(charId, 20, ownerUid).filter(function(e) { return !atTime || e.timestamp <= atTime })
+    var events = getStructuredEvents(charId, null, ownerUid).filter(function(e) { return atTime == null || e.timestamp <= atTime }).slice(-20)
     if (!events.length) return ''
     return '\n\n【近期事件日志（时间为记录时刻，事件中的昨天等以原文为准）】\n' + events.map(function(e) {
       return e.timeStr + ' ' + e.event + (e.location ? '，在' + e.location : '')

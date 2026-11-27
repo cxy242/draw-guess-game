@@ -162,7 +162,7 @@ function timeAgo(date) {
   try {
     var ts = date instanceof Date ? date.getTime() : new Date(date).getTime();
     if (isNaN(ts)) return '刚刚';
-    var diff = Date.now() - ts;
+    var diff = (window.TimeWorld ? TimeWorld.getNow() : Date.now()) - ts;
     if (diff < 0) return '刚刚';
     var mins = Math.floor(diff / 60000);
     if (mins < 1) return '刚刚';
@@ -326,6 +326,7 @@ function xToggleFollow(userId, targetId) {
 function xLoadSettings() {
   try {
     var s = JSON.parse(localStorage.getItem(X_SETTINGS_KEY));
+    if(s)s.autoPost=s.autoPost===true;
     return s || { theme: 'dark', autoPost: false, autoPostInterval: 240, commentCount: 5, enabledChars: [] };
   } catch(e) {
     return { theme: 'dark', autoPost: false, autoPostInterval: 240, commentCount: 5, enabledChars: [] };
@@ -1435,6 +1436,7 @@ async function publishXPost(user, content, isAnonymous) {
   try {
     var post = {
       id: xGenId(),
+      ownerUid: user.id,
       authorId: isAnonymous ? 'anon_' + xGenId() : String(user.id),
       authorName: isAnonymous ? '匿名用户' : getXUserName(user),
       authorHandle: isAnonymous ? '' : getXUserHandle(user),
@@ -2146,6 +2148,7 @@ function showXSettingsPage(user) {
       try {
         settings.autoPost = !settings.autoPost;
         xSaveSettings(settings);
+        startXAutoPostScheduler({id:window._wechatUid});
         this.classList.toggle('on', settings.autoPost);
       } catch(e) {}
     };
@@ -2431,21 +2434,27 @@ async function generatePostsForChar(chars,preference){
 var xAutoPostTimer=null;
 function startXAutoPostScheduler(user){
   if(xAutoPostTimer)clearInterval(xAutoPostTimer);
-  if(!xLoadSettings().autoPost)return;
-  xAutoPostCatchUp(user).catch(function(e){console.warn('[X] 补回待重试',e)});
-  xAutoPostTimer=setInterval(function(){xAutoPostCatchUp(user).catch(function(e){console.warn('[X] 补回待重试',e)})},60000);
+  xAutoPostTimer=null;
+  if(xLoadSettings().autoPost!==true)return;
+  function pause(error){if(xAutoPostTimer)clearInterval(xAutoPostTimer);xAutoPostTimer=null;var s=xLoadSettings();s.autoPost=false;s.autoPostError=String(error.message||error);xSaveSettings(s);window.toast?.('X 自动发帖失败，已暂停。检查 API 后可在设置中重新开启。');}
+  xAutoPostCatchUp(user).catch(pause);
+  xAutoPostTimer=setInterval(function(){xAutoPostCatchUp(user).catch(pause)},60000);
 }
 async function xAutoPostCatchUp(user){
+  if(xLoadSettings().autoPost!==true||!window._wechatUid)return 0;
   user=await WanWanIdentity.currentUser(user);
   return WanWanRuntime.withLock('x-schedule:'+user.id,async function(){
     var settings=xLoadSettings();if(!settings.autoPost)return 0;
     var interval=Math.max(1,Number(settings.autoPostInterval)||240)*60000;
     var key='schedule:x:'+user.id;var state=await WanWanRuntime.config(key,null);var now=WanWanRuntime.now();
-    if(!state){var legacy=Number(localStorage.getItem(X_LAST_AUTOPOST_KEY));state={lastPlan:legacy?legacy+(now-Date.now()):now};await WanWanRuntime.put(key,state);}
+    if(!state){state={lastPlan:now};await WanWanRuntime.put(key,state);}
+    if(Number(state.lastPlan)>now){state={lastPlan:now};await WanWanRuntime.put(key,state);}
     var all=await db.characters.where('type').equals('char').toArray();
-    var chars=(settings.enabledChars||[]).length?all.filter(function(c){return settings.enabledChars.map(String).includes(String(c.id))}):all;
+    var owned=all.filter(function(c){return !c.ownerUid||String(c.ownerUid)===String(user.id)});
+    var chars=(settings.enabledChars||[]).length?owned.filter(function(c){return settings.enabledChars.map(String).includes(String(c.id))}):owned;
     if(!chars.length)return 0;var count=0;
     while(state.lastPlan+interval<=now&&count<10){
+      if(xLoadSettings().autoPost!==true||String(window._wechatUid)!==String(user.id))break;
       var slot=state.lastPlan+interval;var char=chars[Math.floor(slot/interval)%chars.length];
       await generateOneXPost(char,slot,'按该计划时刻的真实作息与日常生成',user.id,'xjob_'+user.id+'_'+slot);
       state={lastPlan:slot};await WanWanRuntime.put(key,state);count++;

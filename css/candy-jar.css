@@ -1041,17 +1041,17 @@
   color: var(--candy-text-2);
 }
 
-.miss-compose {
+.candy-page .miss-compose {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 
-.miss-input {
+.candy-page .miss-input {
   min-width: 0;
 }
 
-.miss-send {
+.candy-page .miss-send {
   min-width: 72px;
 }
 

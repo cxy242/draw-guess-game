@@ -79,7 +79,7 @@ var DESKTOP_ICONS = [
   { id: 'instagram', svg: SVG_ICONS.instagram,          label: 'Instagram', action: function() { window.showIGPage && showIGPage() } },
   { id: 'miss-you',  fa: 'fa-solid fa-fire-flame-curved', label: '想见你',  action: function() { window.showMissYouPage && showMissYouPage() } },
   { id: 'ensemble',  fa: 'fa-solid fa-users', label: '群像',  action: function() { window.showEnsemblePage && showEnsemblePage() } },
-  { id: "relmap", svg: SVG_ICONS.relmap, label: "关系图谱", action: function() { try { if (window.showRelationshipPage) showRelationshipPage(); else window.toast && window.toast("关系图谱未加载"); } catch(e) { window.toast && window.toast("关系图谱错误: " + e.message); } } },
+  { id: "relmap", svg: SVG_ICONS.relmap, label: "关系图谱", action: function() { window.showRelationshipV4Page && window.showRelationshipV4Page(); } },
   { id: 'xinge', svg: SVG_ICONS.xinge, label: '信格', action: function() { window.showXingePage && showXingePage() } },
   { id: 'timebook', svg: SVG_ICONS.timebook, label: '拾光', action: function() { window.showTimeBook && showTimeBook() } },
   { id: 'memory',    fa: 'fa-brands fa-deezer',         label: '记忆',     action: function() { window.showMemoryPage && showMemoryPage() } },

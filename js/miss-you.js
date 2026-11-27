@@ -459,6 +459,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     window.toast && window.toast('想见你正在打开...')
     console.log('[MissYou] showMissYouPage called')
     try {
+    if (!window._wechatUid && typeof checkWechatSession === 'function') await checkWechatSession()
     const page = document.createElement('div')
     page.id = 'miss-you-page'
     page.className = 'full-page miss-page'
@@ -573,7 +574,15 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         `).join('')}
       </div>`
     body.querySelectorAll('.miss-row').forEach(row => {
-      row.addEventListener('click', () => renderRoomPicker(page, parseInt(row.dataset.ownerUid)))
+      row.addEventListener('click', async () => {
+        const ownerUid = parseInt(row.dataset.ownerUid)
+        if (String(window._wechatUid || '') !== String(ownerUid)) {
+          window.toast?.('请先在微信登录这个账号，再进入想见你')
+          await window.showWechatPage?.()
+          return
+        }
+        await renderRoomPicker(page, ownerUid)
+      })
     })
   }
 
@@ -747,6 +756,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   }
 
   async function addOfflineMessage(ownerUid, chatId, charId, mode, role, content) {
+    await validateOfflineSession(ownerUid, { id: chatId, charId })
     const row = { ownerUid, chatId, charId, mode, role, content, createdAt:(window.TimeWorld ? window.TimeWorld.getNow() : Date.now()), realCreatedAt:Date.now(), timeMode:window.TimeWorld?.isEnabled?.()?'virtual':'real' }
     const id = await db.offlineChats.add(row)
     if (role !== 'user' && window.ShiliBridge) { try { await window.ShiliBridge.ingest(db,'wechat-offline',row,id,ownerUid,charId) } catch(e) { console.warn('[拾礼] 线下礼物可补扫',e.message||e) } }
@@ -812,6 +822,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       endButton.textContent = action === 'summary' ? '总结中...' : '结束中...'
     }
     try {
+      await validateOfflineSession(state.ownerUid, state.chat)
       if (action === 'summary') {
         const summaryMessages = buildMeetingSummaryMessages(rows, settings)
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -832,6 +843,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         }
       }
       const summarized = action === 'summary' && !summaryError && summaryResult?.ok
+      await validateOfflineSession(state.ownerUid, state.chat)
       await db.offlineChats.bulkPut(rows.map(m => ({
         ...m,
         sessionId,
@@ -1061,7 +1073,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     if (!removeIds.length) return
     await db.offlineChats.bulkDelete(removeIds)
     await refreshOfflineChat(page)
-    startOfflineAIReply(page, { preferContinue: true })
+    startOfflineAIReply(page, { preferContinue: true, rollbackRows: rows.slice(targetIndex) })
   }
 
   function buildMissContent(statusText, text) {
@@ -1160,12 +1172,19 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     if (_missYouPending.has(key)) return
     _missYouPending.add(key)
     applyMissPending(page, true)
-    ;(async () => {
+    return (async () => {
       try {
         const reply = await generateOfflineReply(state.ownerUid, state.chat, state.mode, options)
         await addOfflineMessage(state.ownerUid, state.chat.id, state.chat.charId, state.mode, 'assistant', reply)
         await refreshOfflineChat(page)
       } catch (e) {
+        if (Array.isArray(options.rollbackRows) && options.rollbackRows.length) {
+          // 重生成先截断上下文；API失败时恢复原文，避免重试吞掉旧消息。
+          const restore = []
+          for (const row of options.rollbackRows) if (!await db.offlineChats.get(row.id)) restore.push(row)
+          if (restore.length) await db.offlineChats.bulkPut(restore)
+          await refreshOfflineChat(page)
+        }
         if (typeof showApiErrorModal === 'function') showApiErrorModal(e.message || String(e))
         else window.toast('AI 回复失败：' + (e.message || String(e)))
       } finally {
@@ -1174,6 +1193,14 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       }
     })()
   }
+
+  document.addEventListener('wanwan-wechat-identity-changed', () => {
+    const page = document.getElementById('miss-you-page')
+    const ownerUid = page?._missState?.ownerUid
+    if (ownerUid != null && String(window._wechatUid || '') !== String(ownerUid)) {
+      window.closePage('miss-you-page')
+    }
+  })
 
   function applyMissPending(page, isPending) {
     const body = page.querySelector('#miss-body')
@@ -1214,6 +1241,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   }
 
   async function generateOfflineReply(ownerUid, chat, mode, options = {}) {
+    chat = await validateOfflineSession(ownerUid, chat)
     const char = await window.getCharacter(chat.charId)
     const user = await getMaskUser(ownerUid, chat.id, mode)
     if (!char || !user) throw new Error('角色或账号不存在')
@@ -1238,9 +1266,20 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const system = await buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings)
     const timeline = buildOfflineTimeline(timelineContext.textHistory || [], { isContinuation })
     const raw = await window.callAI(timeline, { system, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id })
+    await validateOfflineSession(ownerUid, chat)
     const reply = cleanOfflineReply(raw)
     if (!reply) throw new Error('AI 返回了空响应，请检查 API 配置或稍后重试')
     return reply
+  }
+
+  async function validateOfflineSession(ownerUid, chat) {
+    if (!window._wechatUid && typeof checkWechatSession === 'function') await checkWechatSession()
+    if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('微信账号已切换，请用原账号重新进入想见你')
+    const live = await db.chats.get(Number(chat.id) || chat.id)
+    if (!live || String(live.ownerUid) !== String(ownerUid) || String(live.charId) !== String(chat.charId)) throw new Error('见面会话已变更，请返回重新选择角色')
+    const actor = await window.getCharacter(live.charId)
+    if (!actor || actor.type === 'user' || actor.deleted || actor.isDeleted || (actor.ownerUid != null && String(actor.ownerUid) !== String(ownerUid))) throw new Error('该角色档案不可用于当前账号的见面')
+    return live
   }
 
   async function buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings) {
@@ -2050,17 +2089,27 @@ ${summary}
   }
 
   function buildOfflineTimeline(sharedTimeline, options = {}) {
-    const result = (Array.isArray(sharedTimeline) ? sharedTimeline : [])
-      .filter(msg => msg && msg.content)
-      .map(msg => ({ role: msg.role, content: msg.content }))
+    // 严格接口要求 user/assistant 交替；合并连续发言，保留全部原文与顺序。
+    const result = []
+    for (const msg of (Array.isArray(sharedTimeline) ? sharedTimeline : [])) {
+      if (!msg || !String(msg.content || '').trim()) continue
+      if (!['user', 'assistant', 'system'].includes(msg.role)) continue
+      const role = msg.role === 'assistant' ? 'assistant' : 'user'
+      const content = (msg.role === 'system' ? '【场景记录】\n' : '') + msg.content
+      if (result[result.length - 1]?.role === role) result[result.length - 1].content += '\n\n' + content
+      else result.push({ role, content })
+    }
+    if (result[0]?.role === 'assistant') result.unshift({ role: 'user', content: '（接下来是已发生的见面记录，请按原人物与情节承接。）' })
     if (!result.length) {
       result.push({ role: 'user', content: '（你们线下见面了。）' })
     }
-    if (options.isContinuation) {
-      result.push({
+    if (options.isContinuation || result[result.length - 1]?.role === 'assistant') {
+      const continuation = {
         role: 'user',
         content: '（续写：请在不新增用户发言的前提下，承接你上一条角色回复继续推进当前线下剧情。不要复述或改写刚发生的动作、台词、情绪或场景，必须引入新的动作、反应、话题或情绪变化，并继续严格遵守系统提示中的状态栏格式、字数、人设和禁忌。）'
-      })
+      }
+      if (result[result.length - 1]?.role === 'user') result[result.length - 1].content += '\n\n' + continuation.content
+      else result.push(continuation)
     }
     return result
   }

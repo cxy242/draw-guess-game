@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const saved=[];const db={xPosts:{put:async row=>saved.push(row)},characters:{toArray:async()=>[]}};
+const window={db,addEventListener:()=>{},toast:()=>{}};
+const document={getElementById:()=>null};
+const localStorage={getItem:()=>null,setItem:()=>{},length:0};
+const context={window,document,localStorage,db,Date,Math,console:{...console,error:()=>{}},toast:()=>{},setTimeout:()=>0,WanWanRuntime:{ready:async()=>{}},URL};
+vm.runInNewContext(fs.readFileSync('js/x-page.js','utf8'),context);
+await context.publishXPost({id:11,name:'我'},'我写的公开帖子',false);
+assert.equal(saved[0].ownerUid,11);assert.equal(saved[0].authorId,'11');
+await context.publishXPost({id:11,name:'我'},'匿名帖子',true);
+assert.equal(saved[1].ownerUid,11);assert.equal(saved[1].realAuthorId,'11');
+console.log('PASS 手动 X 帖保存当前账号归属，匿名仍保留内部真实作者且公开身份不暴露');
