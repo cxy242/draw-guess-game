@@ -401,7 +401,7 @@ window.checkAndFlushBatchMemory = async function(source, charId) {
       '返回JSON格式：\n' +
       '{"memories":[{"title":"简短标题","content":"记忆内容","keywords":["关键词"],"valence":0,"arousal":0.3,"importance":5}]}';
 
-    var raw = await callFn([{ role: 'user', content: prompt }], { responseFormat: 'json_object', charAntiDrift: true });
+    var raw = await callFn([{ role: 'user', content: prompt }], { responseFormat: 'json_object', charAntiDrift: true,noRelationshipContext:true });
     var parsed = typeof raw === 'string' ? JSON.parse(raw.replace(/```json?\s*/g, '').replace(/```/g, '').trim()) : raw;
 
     if (parsed && Array.isArray(parsed.memories) && parsed.memories.length > 0) {
@@ -1483,8 +1483,10 @@ async function publishXPost(user, content, isAnonymous) {
 // AI generate comments
 async function generateAIComments(post,user){
   try{
-    var pool=await db.characters.toArray();
-    var raw=await callAI([{role:'user',content:'为帖子生成自然评论，包含熟人和真正路人NPC。严禁代任何type=user的人发言，楼主是用户时不得生成楼主回复。人物池：'+JSON.stringify(pool.map(function(c){return{id:c.id,name:c.name,type:c.type}}))+'\n帖子：'+post.content+'\n返回JSON：{"comments":[{"charId":null,"from":"路人名字","text":"评论","to":null}]}'}],{responseFormat:'json_object'});
+    var ownerUid=String(user.id);if(String(window._wechatUid)!==ownerUid)throw Error('微信账号已切换');
+    var pool=(await db.characters.toArray()).filter(c=>c&&!c.deleted&&!c.isDeleted&&(c.type==='user'?String(c.id)===ownerUid:c.ownerUid==null||String(c.ownerUid)===ownerUid));
+    var raw=await callAI([{role:'user',content:'为帖子生成自然评论，包含熟人和真正路人NPC。严禁代任何type=user的人发言，楼主是用户时不得生成楼主回复。人物池：'+JSON.stringify(pool.map(function(c){return{id:c.id,name:c.name,type:c.type}}))+'\n帖子：'+post.content+'\n返回JSON：{"comments":[{"charId":null,"from":"路人名字","text":"评论","to":null}]}'}],{responseFormat:'json_object',shiliOwnerUid:ownerUid,shiliActorIds:pool.filter(c=>c.type==='char').slice(0,12).map(c=>c.id),shiliPublicOnly:true,relationshipScene:'x'});
+    if(String(window._wechatUid)!==ownerUid)throw Error('生成期间账号已切换');
     var data=typeof raw==='string'?JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g,'')):raw;
     var rows=await WanWanSocial.comments(data.comments||[],{id:post.realAuthorId||post.authorId,name:post.realAuthorName||post.authorName},post.id+'_'+Date.now(),WanWanRuntime.now());
     await xSaveComments(post.id,rows);return rows;
@@ -1947,7 +1949,7 @@ async function generateAIProfile(char, page) {
       '返回JSON：\n' +
       '{"bio":"一句话简介(20字以内)","ipLocation":"省份或城市","handle":"@英文账号"}';
 
-    var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', charAntiDrift: true });
+    var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', charAntiDrift: true, charId:char.id, shiliOwnerUid:window._wechatUid, shiliPublicOnly:true, relationshipScene:'x' });
     var data = typeof raw === 'string' ? JSON.parse(raw.replace(/```json?\s*/g, '').replace(/```/g, '').trim()) : raw;
     if (!data) return;
 

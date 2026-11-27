@@ -90,6 +90,7 @@ window.CandyAI = {
     } catch (error) {
       relation = null;
     }
+    if(typeof relation==='string'&&relation.trim())return relation;
     if (!relation || typeof relation !== 'object') return '暂无可见的关系数据。';
     const relationName = relation.relationship || relation.relationName || relation.relation || relation.name;
     const intimacy = relation.intimacy ?? relation.closeness ?? relation.level;
@@ -152,7 +153,7 @@ window.CandyAI = {
         '\n游戏内临时知情：\n' + tempContext +
         '\n根据事件' + this.safeText(type, 24) + '，只输出 JSON：{"reply":"角色反应"}。';
       const raw = await window.callGameAI([{ role: 'user', content: JSON.stringify(input) }], {
-        system,
+        system, charId:character?.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
         temperature: 0.9,
         charAntiDrift: true
       });

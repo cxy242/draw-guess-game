@@ -32,7 +32,7 @@
 
     try {
       var reply = await window.callGameAI([{ role: 'user', content: '请对这个任务做出回应。' }], {
-        system: systemPrompt,
+        system: systemPrompt, charId:aiChar.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
         temperature: 0.85
       })
       // AI默认同意任务
@@ -174,7 +174,7 @@
     async function loadAIResponse() {
       try {
         var reply = await window.callGameAI([{ role: 'user', content: '请对这个任务做出回应。' }], {
-          system: systemPrompt,
+          system: systemPrompt, charId:aiChar.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
           temperature: 0.85
         })
 
@@ -219,7 +219,7 @@
 
       try {
         var reply = await window.callGameAI(chatHistory.slice(-8), {
-          system: systemPrompt,
+          system: systemPrompt, charId:aiChar.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
           temperature: 0.85
         })
         chatHistory.push({ role: 'assistant', content: reply })

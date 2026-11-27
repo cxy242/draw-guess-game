@@ -745,7 +745,7 @@ window.showTimeBook = async function () {          // 入口函数铁律（第�
         var text = '';
         if (window.callAI) {
           /* callAI 要消息数组：传字符串会被当成空消息列表，接口必 400 */
-          text = await window.callAI([{ role: 'user', content: prompt }]);
+          text = await window.callAI([{ role: 'user', content: prompt }],{charId:_form.char.id,shiliOwnerUid:window._wechatUid,relationshipScene:'story'});
         } else {
           text = '（AI 接口未就绪）';
         }

@@ -404,7 +404,7 @@ window.OrigGames = {
       var raw = await window.callGameAI(
         [{ role: 'user', content: prompt }],
         {
-          system: sys,
+          system: sys, charId:ch.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
           temperature: 0.9,
           charAntiDrift: true
         }
@@ -1119,7 +1119,7 @@ window.OrigGames = {
         var raw = await window.callGameAI(
           [{ role: 'user', content: userPrompt }],
           {
-            system: systemPrompt,
+            system: systemPrompt, charId:ch.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
             temperature: 0.9,
             charAntiDrift: true
           }

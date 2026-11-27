@@ -1445,7 +1445,7 @@ window.summarizeSmsToMemory = async function(conversationId) {
   for (var attempt = 1; attempt <= 2; attempt++) {
     try {
       if (!window.callAI) { lastError = 'AI不可用'; break }
-      var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object' })
+      var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', noRelationshipContext:true })
       data = typeof raw === 'string' ? JSON.parse(raw.replace(/```json?\s*/g, '').replace(/```/g, '').trim()) : raw
       if (data && data.content) break
       lastError = 'AI返回为空或格式错误'

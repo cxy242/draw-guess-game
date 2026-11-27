@@ -1146,6 +1146,10 @@ async function streamChat(root, bodyEl, messages, opts){
   }
   var abortCtrl = new AbortController();
   state.abortCtrl = abortCtrl;
+  if(window.RelationshipContextRouter&&window.db){
+    opts=await window.RelationshipContextRouter.prepare(window.db,messages,Object.assign({},opts,{charId:state.charId,shiliOwnerUid:window._wechatUid,relationshipScene:'tarot'}));
+    if(opts.system)messages=[{role:'system',content:opts.system}].concat(messages);
+  }
 
   var response = await fetch(cfg.url+'/chat/completions',{
     method:'POST',
@@ -1179,7 +1183,7 @@ async function streamChat(root, bodyEl, messages, opts){
   };
 
   while(true){
-    var result = await reader.read();
+    var result = await reader.read();window.RelationshipContextRouter?.assertActive(opts);
     if(result.done) break;
     buffer += decoder.decode(result.value, {stream:true});
     var lines = buffer.split('\n');
@@ -1366,7 +1370,7 @@ async function saveTarotMemory(){
     var memContent = '';
     try{
       if(window.callAI){
-        memContent = await window.callAI([{role:'user',content:memPrompt}],{charAntiDrift:true});
+        memContent = await window.callAI([{role:'user',content:memPrompt}],{charAntiDrift:true,noRelationshipContext:true});
         if(typeof memContent === 'string') memContent = memContent.replace(/```[\s\S]*?```/g,'').trim();
       }
     }catch(e){ console.warn('[tarot] AI memory gen failed:', e); }

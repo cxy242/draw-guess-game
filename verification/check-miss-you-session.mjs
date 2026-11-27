@@ -1,7 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 const people=[{id:11,type:'user',name:'本人'},{id:7,type:'char',ownerUid:11,name:'角色'}];let uid=null,calls=0;const rows=[];
 const chat={id:5,ownerUid:11,charId:7};
-const db={characters:{get:async id=>people.find(p=>p.id===Number(id))},chats:{get:async id=>Number(id)===5?chat:null},config:{get:async()=>null},offlineChats:{add:async row=>{rows.push(row);return rows.length},get:async id=>rows.find(r=>r.id===id),bulkPut:async list=>rows.push(...list)}};
+const db={transaction:async(_mode,...args)=>args.at(-1)(),characters:{get:async id=>people.find(p=>p.id===Number(id))},chats:{get:async id=>Number(id)===5?chat:null},config:{get:async()=>null},offlineChats:{add:async row=>{const id=rows.length+1;rows.push({...row,id});return id},get:async id=>rows.find(r=>r.id===id),bulkPut:async list=>rows.push(...list)}};
 const window={db,toast(){},getCharacter:db.characters.get,getShiliOwnerUid:()=>uid,getAITemperaturePreset:async()=>.5,_wechatCallHelpers:{buildUnifiedChatTimeline:async()=>({textHistory:[{role:'user',content:'你好'}],loreMessages:[]})}};
 Object.defineProperty(window,'_wechatUid',{get:()=>uid});
 const context=vm.createContext({window,db,console,document:{addEventListener(){}},checkWechatSession:async()=>{uid=11;return true},Date,Set,Map});
@@ -28,6 +28,7 @@ assert.equal(normalized[0].role,'user');assert.equal(normalized.at(-1).role,'use
 assert.ok(normalized.some(m=>m.content.includes('第一句话')&&m.content.includes('第二句话')));
 for(let i=1;i<normalized.length;i++)assert.notEqual(normalized[i].role,normalized[i-1].role);
 uid=11;window.callAI=async()=>{throw Error('API断线')};
-await api.startOfflineAIReply({_missState:{view:'chat',ownerUid:11,chat,mode:'meet'}},{rollbackRows:[{id:80,ownerUid:11,chatId:5,charId:7,content:'旧回复不能丢'}]});
+rows.push({id:80,ownerUid:11,chatId:5,charId:7,content:'旧回复不能丢'});
+await api.startOfflineAIReply({_missState:{view:'chat',ownerUid:11,chat,mode:'meet'}});
 assert.ok(rows.some(r=>r.id===80&&r.content==='旧回复不能丢'));
 console.log('PASS 想见你：恢复登录、发送落盘、API上下文归属、续写、错误角色与中途切号保护');

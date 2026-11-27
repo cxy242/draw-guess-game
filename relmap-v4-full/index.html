@@ -1,52 +1,6 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>月月小手机 · 关系网</title>
-  <link rel="stylesheet" href="css/relmap-v4.css">
-  <style>
-    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f6f3ed}
-    #relmap-app-root{position:relative;width:390px;height:844px;overflow:hidden;transform-origin:top left}
-    #relmap-loading,#relmap-error{position:fixed;top:64px;left:16px;right:16px;z-index:999;padding:16px;background:#f9f7ee;color:#4d6338;font:15px/1.7 sans-serif}
-    #relmap-error{color:#7a3f48}
-  </style>
-</head>
-<body>
-  <div id="relmap-app-root"></div>
-  <p id="relmap-loading" role="status">正在读取当前微信账号的关系…</p>
-  <script>
-    (async function(){
-      var loading=document.getElementById('relmap-loading');
-      function bounded(work,ms,label){var timer;return Promise.race([work,new Promise(function(_,reject){timer=setTimeout(function(){reject(Error(label+'超时，请返回后重试'))},ms)})]).finally(function(){clearTimeout(timer)})}
-      function scriptLoad(src,label){var script=document.createElement('script');script.src=src;return bounded(new Promise(function(resolve,reject){script.onload=resolve;script.onerror=function(){reject(Error(label+'未加载'))};document.body.append(script)}),15000,label)}
-      function fit(){
-        var scale=Math.min(innerWidth/390,innerHeight/844);
-        var root=document.getElementById('relmap-app-root');
-        root.style.transform='scale('+scale+')';
-        root.style.marginLeft=Math.max(0,(innerWidth-390*scale)/2)+'px';
-      }
-      fit();window.addEventListener('resize',fit);
-      try{
-        if(window.parent===window||!window.parent.RelmapFullAdapter)throw Error('请从已登录的小手机进入关系网');
-        var snapshot=await bounded(window.parent.RelmapFullAdapter.snapshot(),20000,'人物与关系记录读取');
-        if(snapshot.ui.nodes.length<2)throw Error('请先在小手机创建人物档案；关系网需要真实人物，不能使用演示人物。');
-        window.__REL_REAL_SNAPSHOT__=snapshot;
-        await scriptLoad('js/relmap-v4-store.js','关系网数据界面');
-        await scriptLoad('js/relmap-v4.js','关系网页面代码');
-        var route=new URLSearchParams(location.search).get('route')||'P01';
-        window.RelMapApp.goToPage(route);
-        loading.remove();
-        window.parent.document.addEventListener('wanwan-wechat-identity-changed',function(){
-          if(String(window.parent._wechatUid||'')!==snapshot.uid)window.parent.closeRelationshipV4?.();
-        });
-        window.parent.dispatchEvent(new CustomEvent('relmap-v4:ready',{detail:{uid:snapshot.uid,pages:window.RelMapApp.getPageList().length}}));
-      }catch(error){
-        loading.id='relmap-error';loading.textContent='关系网无法打开：'+(error?.message||String(error));
-        var retry=document.createElement('button');retry.textContent='重试加载';retry.style.cssText='display:block;margin-top:12px;padding:8px 16px';retry.onclick=function(){location.reload()};loading.append(retry);
-        try{window.parent.dispatchEvent(new CustomEvent('relmap-v4:error',{detail:{message:loading.textContent}}))}catch(_){}
-      }
-    })();
-  </script>
-</body>
-</html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#566b50"><title>关系网 · 月月小手机</title><link rel="preload" href="assets/home-v2.webp" as="image"><link rel="stylesheet" href="ui.css?v=20261127-r2"><link rel="stylesheet" href="scene-layout.css?v=20261127-r2"><link rel="stylesheet" href="title-design.css?v=20261127-r2"><link rel="stylesheet" href="controls-design.css?v=20261127-r2"><link rel="stylesheet" href="audit-fixes.css?v=20261127-r2"><link rel="stylesheet" href="relationship-identities.css?v=20261127-r2"></head><body>
+<aside class="desktop-note"><div class="desktop-symbol"><span></span><span></span><span></span></div><p>月月小手机</p><h1>关系网</h1><p class="desktop-caption">人物、经历与彼此的连接。<br>从一个人的视角，慢慢看懂一段关系。</p></aside>
+<div id="phone" class="phone"><header id="topbar"></header><main id="main" tabindex="-1"></main><nav id="nav" aria-label="主要导航"></nav><div id="toast" role="status" aria-live="polite"></div></div>
+<dialog id="modal"><div id="modal-body"></div></dialog>
+<script src="core.js?v=20261127-r2"></script><script src="bridge.js?v=20261127-r2"></script><script src="phone-adapter.js?v=20261127-r2"></script><script src="app.js?v=20261127-r2"></script></body></html>

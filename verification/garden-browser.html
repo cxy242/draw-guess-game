@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>关系网 · 隔离联通验收</title>
+<style>body{margin:0;padding:24px;background:#dedfd7;color:#273c2a;font:14px sans-serif}h1{font-size:20px}button,select{padding:10px;margin:3px;cursor:pointer}#controls{position:fixed;left:12px;top:12px;width:290px}#app{position:relative;width:390px;height:844px;margin-left:310px;background:#faf9f0}#rel-v4-page{position:absolute!important}#result{white-space:pre-wrap;line-height:1.5}#pages{display:flex;flex-wrap:wrap}#pages button{font-size:11px;padding:6px}#alerts{color:#a33434}</style>
+<div id="controls"><h1>关系网 · 隔离联通验收</h1><p>仅使用独立测试数据库，不读取或修改正式小手机存档，不调用真实 AI。</p><button id="init">初始化隔离测试档案</button><button id="open">打开正式关系网入口</button><button id="switch">切换测试账号</button><button id="context-check">核对提及姓名的生成上下文</button><details><summary>上下文核对结果</summary><pre id="context-result" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details><label>屏幕尺寸<select id="size"><option>390x844</option><option>360x800</option><option>320x640</option></select></label><div id="result" role="status">尚未开始</div><div id="alerts" role="alert"></div><nav id="pages" aria-label="验收页面"></nav></div><div id="app"></div>
+<script src="../js/dexie.min.js"></script><script src="../relmap-v4-full/core.js"></script>
+<script>
+var db=new Dexie('WanWan_Relationship_Isolated_QA_20261127');
+db.version(1).stores({config:'key',characters:'++id,type',npcCharacters:'++id,ownerUid',relationships:'++id,charId,targetId',memories:'++id,ownerUid',gifts:'++id,ownerUid',xPosts:'id,ownerUid',moments:'++id,ownerUid'});
+window.waitForDB=()=>db.open();window._wechatUid=null;
+window.TimeWorld={getNow:()=>Date.parse('2026-11-26T10:00:00Z'),init:async()=>{}};
+window.toast=text=>document.querySelector('#alerts').textContent=text;
+window.callAI=async(messages,options)=>{if(options?.noRelationshipContext&&JSON.parse(messages[0].content).profileText){const data=JSON.parse(messages[0].content);const a=data.actor.ref;return JSON.stringify({people:[{key:'lin',name:'林夏',gender:'female',evidence:'林夏是测试角色甲的同桌，也是青梅竹马。'},{key:'zhou',name:'周霖',gender:'male',evidence:'周霖与测试角色甲是情敌。'}],relations:[{from:a,to:{npcKey:'lin'},facets:[{label:'同桌',visibility:'participants'},{label:'青梅竹马',visibility:'participants'},{label:'暗恋',visibility:'actor'}],evidence:'测试角色甲暗恋林夏，林夏并不知道。'},{from:a,to:{npcKey:'zhou'},facets:[{label:'情敌',visibility:'participants'}],evidence:'周霖与测试角色甲是情敌。'}]});}document.querySelector('#result').textContent+='\n已执行模拟 AI（无网络请求）';return JSON.stringify({summary:'依据已保存的双向关系与散步记录，目前双方的关系称谓各自独立。',suggestion:'继续保留真实互动。'});};
+</script>
+<script src="../js/relationship-garden-host.js?v=r2"></script><script src="../js/relationship-context-router.js?v=r2"></script><script src="../js/relationship-generation.js?v=r2"></script><script src="../js/phone-app-gate.js"></script><script src="../js/relmap-v4-entry.js"></script>
+<script>
+// The production iframe URL is relative to the phone root, so this harness lives under a base URL.
+document.querySelector('#init').onclick=async()=>{try{
+  await db.open();await db.transaction('rw',db.tables,async()=>{
+    for(const t of db.tables)await t.clear();
+    await db.characters.bulkPut([{id:11,type:'user',name:'测试用户'},{id:22,type:'user',name:'另一测试账号'},{id:2,type:'char',ownerUid:'11',name:'测试角色甲',description:'林夏是测试角色甲的同桌，也是青梅竹马。测试角色甲暗恋林夏，林夏并不知道。周霖与测试角色甲是情敌。'},{id:3,type:'char',ownerUid:'11',name:'测试角色乙'},{id:4,type:'char',ownerUid:'22',name:'其他账号角色'}]);
+    await db.relationships.bulkPut([{id:1,ownerUid:'11',charId:2,targetId:11,type:'朋友',affinity:0,trust:70,manualLock:true,visibility:'participants',privateFeeling:'不应进入公开场景的旧私密笔记'},{id:2,ownerUid:'11',charId:11,targetId:2,type:'同桌',affinity:76,visibility:'participants'},{id:3,ownerUid:'11',charId:2,targetId:3,type:'朋友',affinity:65,visibility:'public'},{id:4,ownerUid:'22',charId:4,targetId:22,type:'另一账号私密关系',affinity:88}]);
+    await db.memories.put({id:1,ownerUid:'11',charId:2,participants:[2,11],title:'一起散步',content:'两个人在花园散步，记录了一次真实互动。',sourceAt:Date.parse('2026-11-25T10:00:00Z'),createdAt:Date.parse('2026-11-25T10:00:00Z'),realCreatedAt:Date.now()});
+    await db.gifts.put({id:1,ownerUid:'11',charId:2,name:'一枚叶片书签',description:'已确认收到的礼物。',status:'received',timeMode:'virtual',virtualTimestamp:Date.parse('2026-11-25T11:00:00Z'),realTimestamp:Date.now()});
+    await db.xPosts.put({id:'qa-x',ownerUid:'11',authorId:'11',content:'今天的花园很安静。',createdAt:'2026-11-25T09:00:00Z'});
+  });
+  window._wechatUid='11';document.dispatchEvent(new Event('wanwan-wechat-identity-changed'));
+  const C=RelationshipCore,r=new C.Repository(RelationshipGardenHost.createStorage(C));await r.open('11');
+  if(r.read().edges[0].affinity!==0)throw Error('零值异常');
+  await r.upsertEdge({...r.read().edges[0],label:'好友'});await r.open('11');
+  if((await db.relationships.get(1)).trust!==70)throw Error('原关系字段丢失');
+  if((await db.characters.get(2)).relations[0].type!=='好友')throw Error('档案投影未同步');
+  const pub=await RelationshipGardenHost.enrichOptions(db,{charId:2,shiliOwnerUid:'11',shiliPublicOnly:true});
+  if(pub.system.includes('旧私密笔记')||pub.system.includes('一起散步'))throw Error('公开上下文泄露');
+  document.querySelector('#result').textContent='PASS 原生 Dexie 事务\nPASS 关系保存→档案→重新打开\nPASS 亲密度 0 与旧字段保留\nPASS 公开/私有知情过滤\n当前：测试用户（账号 11）';
+}catch(e){document.querySelector('#alerts').textContent=e.stack;}};
+document.querySelector('#open').onclick=()=>showRelationshipV4Page();
+document.querySelector('#context-check').onclick=async()=>{const base={charId:2,shiliOwnerUid:window._wechatUid};const messages=[{role:'user',content:'我今天提到林夏和周霖。请延续剧情，不改变已有身份。'}];const a=await RelationshipContextRouter.prepare(db,messages,{...base,relationshipScene:'chat'});const b=await RelationshipContextRouter.prepare(db,messages,{...base,relationshipScene:'moments'});document.querySelector('#context-result').textContent='私聊/剧情：\n'+a.system+'\n\n朋友圈：\n'+b.system;document.querySelector('#result').textContent+='\n已核对：同名、NPC、多重身份、单向感情与公开过滤';};
+document.querySelector('#switch').onclick=()=>{window._wechatUid=String(window._wechatUid)==='11'?'22':'11';document.dispatchEvent(new Event('wanwan-wechat-identity-changed'));document.querySelector('#result').textContent='当前测试账号：'+window._wechatUid+'；原关系网页面已关闭。';};
+document.querySelector('#size').onchange=e=>{const [w,h]=e.target.value.split('x');Object.assign(document.querySelector('#app').style,{width:w+'px',height:h+'px'});};
+const names={home:'关系网',people:'选择人物',graph:'动态图谱',detail:'关系档案',stories:'故事档案',timeline:'时间线',memories:'回忆',secrets:'感受与秘密',repair:'修复',ripple:'连锁',circles:'圈层',travel:'时间旅行',analysis:'分析',ranking:'排行',events:'事件',manage:'管理',settings:'设置',boundaries:'边界',impressions:'印象',plans:'计划',edit:'编辑关系','event-edit':'记录事件',more:'手记'};
+for(const [key,label] of Object.entries(names)){const b=document.createElement('button');b.textContent=label;b.dataset.page=key;b.onclick=()=>{const f=document.querySelector('#rel-v4-page iframe');if(f)f.src='relmap-v4-full/index.html?v=20261127-r2#/'+key;};document.querySelector('#pages').append(b);}
+</script><base href="../"></html>

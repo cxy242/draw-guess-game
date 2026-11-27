@@ -1844,7 +1844,7 @@ async function generateIGFeedPosts(page) {
     loading.setStatus('AI 正在生成帖子...')
     var prompt = buildIGFeedGenerationPrompt(context)
     var raw = await window.callAI([{ role: 'user', content: prompt }], {
-      temperature: await window.getAITemperaturePreset('insPost')
+      temperature: await window.getAITemperaturePreset('insPost'), shiliOwnerUid:user.id, shiliActorIds:context.characters.map(c=>c.id), shiliPublicOnly:true, relationshipScene:'ig'
     })
     var items = ensureIGGeneratedPostItems(parseIGGeneratedPosts(raw), context)
     if (!items.length) throw new Error('AI 未返回可用帖子')
@@ -2627,7 +2627,7 @@ async function generateIGPostComments(page, postId, options) {
     }
     loading.setStatus('AI 正在生成评论...')
     var raw = await window.callAI([buildIGCommentGenerationMessage(context)], {
-      temperature: await window.getAITemperaturePreset('insComment')
+      temperature: await window.getAITemperaturePreset('insComment'), shiliOwnerUid:user.id, shiliActorIds:context.characters.map(c=>c.id), shiliPublicOnly:true, relationshipScene:'ig'
     })
     var parsed = parseIGGeneratedComments(raw)
     var finalTotal = context.isUserPost ? getIGParsedCommentTargetCount(parsed) : context.totalCount

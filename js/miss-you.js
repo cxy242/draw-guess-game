@@ -111,6 +111,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   const _missYouPending = new Set()
   const _missSummaryPending = new Set()
   const _missEndModalPending = new Set()
+  const _missWritePending = new Set()
+  const _missDialogs = new Set()
+  const _missPageContexts = new WeakMap()
   const _missBeautyApplyVersions = new WeakMap()
 
   function myEsc(str) {
@@ -142,7 +145,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
 
   function avatarHTML(src, name) {
     return src
-      ? `<img src="${src}" alt="${myEsc(name)}">`
+      ? `<img src="${myEsc(src)}" alt="${myEsc(name)}">`
       : `<span>${myEsc(getInitial(name))}</span>`
   }
 
@@ -167,7 +170,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     if (settings?.statusRegex) {
       try { return new RegExp(settings.statusRegex, 'i') } catch(e) { /* fall through */ }
     }
-    return MISS_STATUS_RE
+    const generated = generateStatusRegex(settings?.statusFormat || '')
+    return generated ? new RegExp(generated,'i') : MISS_STATUS_RE
   }
 
   function parseMissStatus(content, settings) {
@@ -289,8 +293,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   }
 
   async function saveOfflineSettings(ownerUid, chatId, mode, value) {
+    await validateOfflineSession(ownerUid,{id:chatId,charId:(await db.chats.get(chatId))?.charId})
     const settings = normalizeOfflineSettings(value, ownerUid)
-    await db.config.put({ key: offlineSettingsKey(ownerUid, chatId, mode), value: settings })
+    await db.transaction('rw',db.config,async()=>{assertOwner(ownerUid);await db.config.put({ key: offlineSettingsKey(ownerUid, chatId, mode), value: settings })})
     return settings
   }
 
@@ -377,7 +382,11 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   }
 
   function setMissState(page, state) {
+    _missDialogs.forEach(dialog => { if (dialog.ownerPage === page) dialog.close(null) })
+    _missBeautyApplyVersions.set(page, (_missBeautyApplyVersions.get(page) || 0) + 1)
+    page._missLoadToken = (page._missLoadToken || 0) + 1
     page._missState = state
+    if(state?.ownerUid!=null)_missPageContexts.set(page,String(state.ownerUid))
     page.dataset.missView = state?.view || ''
     if (state?.view !== 'chat') clearMissBeauty(page)
   }
@@ -426,8 +435,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     }
   }
 
-  async function getMaskUser(ownerUid, chatId, mode) {
-    const settings = await getOfflineSettings(ownerUid, chatId, mode)
+  async function getMaskUser(ownerUid, chatId, mode, snapshotSettings) {
+    const settings = snapshotSettings || await getOfflineSettings(ownerUid, chatId, mode)
     let user = await db.characters.get(settings.maskUserId)
     if (!user || user.type !== 'user') user = await db.characters.get(ownerUid)
     return user
@@ -455,7 +464,64 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     return `${ownerUid}:${chatId}:${mode}`
   }
 
+  function sameId(a,b) { return a != null && b != null && String(a) === String(b) }
+  function isBusy(ownerUid,chatId,mode) {
+    const key=pendingKey(ownerUid,chatId,mode)
+    return _missYouPending.has(key) || _missSummaryPending.has(key) || _missEndModalPending.has(key) || _missWritePending.has(key)
+  }
+  function assertOwner(ownerUid) {
+    if (!sameId(window._wechatUid,ownerUid)) throw new Error('微信账号已切换，请用原账号重新进入想见你')
+  }
+  function rowSnapshot(rows) {
+    return JSON.stringify(rows.map(m=>[m.id,m.ownerUid,m.chatId,m.charId,m.mode,m.role,m.content,m.createdAt,m.sessionId || '',m.endedAt || null,m.sessionMaskUserId || null]))
+  }
+  function orderedRows(rows) {
+    return rows.sort((a,b)=>Number(a.id)-Number(b.id) || Number(a.realCreatedAt || a.createdAt)-Number(b.realCreatedAt || b.createdAt))
+  }
+  function messageInState(message,state) {
+    return message && state?.chat && sameId(message.ownerUid,state.ownerUid) && sameId(message.chatId,state.chat.id) && sameId(message.charId,state.chat.charId) && message.mode === state.mode
+  }
+  function transactionTables() { return [db.offlineChats,db.chats,db.characters].filter(Boolean) }
+  async function updateOpenMessage(state, expected, changes, remove=false) {
+    await validateOfflineSession(state.ownerUid,state.chat)
+    if(isBusy(state.ownerUid,state.chat.id,state.mode)) throw new Error('当前见面正在处理，请稍候')
+    const key=pendingKey(state.ownerUid,state.chat.id,state.mode);_missWritePending.add(key)
+    try {
+      return await db.transaction('rw',...transactionTables(),async()=>{
+        assertOwner(state.ownerUid)
+        const live=await db.offlineChats.get(expected.id)
+        if(!messageInState(live,state) || live.endedAt || rowSnapshot([live]) !== rowSnapshot([expected])) throw new Error('记录已变更，请重新打开')
+        if(remove) await db.offlineChats.delete(live.id)
+        else await db.offlineChats.update(live.id,changes)
+      })
+    } finally {_missWritePending.delete(key)}
+  }
+  function safeRefresh(page,state) {
+    return page?._missState === state ? refreshOfflineChat(page) : Promise.resolve()
+  }
+  async function archiveMeetRows(state, rows, fields) {
+    return db.transaction('rw',...transactionTables(),async()=>{
+      assertOwner(state.ownerUid)
+      await validateOfflineSession(state.ownerUid,state.chat)
+      const live=await getOfflineMessages(state.ownerUid,state.chat.id,state.chat.charId,state.mode)
+      if(rowSnapshot(live)!==rowSnapshot(rows))throw new Error('见面记录已变更，请重新结束')
+      for(const row of live)await db.offlineChats.update(row.id,{...fields,sessionMaskUserId:row.sessionMaskUserId ?? fields.sessionMaskUserId})
+      return live.map(row=>({...row,...fields,sessionMaskUserId:row.sessionMaskUserId ?? fields.sessionMaskUserId}))
+    })
+  }
+  async function markMeetSummary(state,rows,result) {
+    return db.transaction('rw',...transactionTables(),async()=>{
+      assertOwner(state.ownerUid)
+      for(const row of rows){
+        const live=await db.offlineChats.get(row.id)
+        if(!messageInState(live,state) || rowSnapshot([live])!==rowSnapshot([row]))throw new Error('原始记录已变更，未覆盖见面记录')
+      }
+      for(const row of rows)await db.offlineChats.update(row.id,{meetSummaryStatus:result?.ok?'summarized':'unsummarized',meetSummarizedAt:result?.ok?Date.now():null,meetSummaryError:result?.ok?null:String(result?.reason || '总结未完成')})
+    })
+  }
+
   window.showMissYouPage = async function() {
+    if(document.getElementById('miss-you-page'))return
     window.toast && window.toast('想见你正在打开...')
     console.log('[MissYou] showMissYouPage called')
     try {
@@ -523,7 +589,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     }
     const users = (await db.characters.where('type').equals('user').toArray())
       .sort((a, b) => (b.id || 0) - (a.id || 0))
-    if (page._missAccountLoadToken !== token) return
+    if (page._missAccountLoadToken !== token || page._missState?.view !== 'accounts') return
     if (!users.length) {
       page._missAccountState = { displayItems: [] }
       body.innerHTML = `
@@ -543,6 +609,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         avatar: profile.avatar || user.avatar || ''
       })
     }
+    if(page._missAccountLoadToken !== token || page._missState?.view !== 'accounts')return
     page._missAccountState = { displayItems }
     renderMissAccountRows(page, displayItems)
   }
@@ -581,12 +648,13 @@ ${MISS_BEAUTY_CLASS_TEXT}`
           await window.showWechatPage?.()
           return
         }
-        await renderRoomPicker(page, ownerUid)
+        await renderRoomPicker(page, ownerUid).catch(error=>window.toast(error.message))
       })
     })
   }
 
   async function renderRoomPicker(page, ownerUid) {
+    assertOwner(ownerUid)
     setMissState(page, { view: 'rooms', ownerUid })
     const user = await db.characters.get(ownerUid)
     setMissTitle(page, getUserBaseName(user))
@@ -600,11 +668,11 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     } else {
       body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>'
     }
-    const chats = (await db.chats.toArray()).filter(c => c.ownerUid === ownerUid)
+    const chats = (await db.chats.toArray()).filter(c => sameId(c.ownerUid,ownerUid) && c.charId != null && !c.isGroup)
     const items = []
     for (const chat of chats) {
       const char = await window.getCharacter(chat.charId)
-      if (!char) continue
+      if (!char || char.type === 'user' || char.deleted || char.isDeleted || char.ownerUid != null && !sameId(char.ownerUid,ownerUid)) continue
       const display = await getWechatDisplayFor(ownerUid, char)
       items.push({
         chat,
@@ -614,7 +682,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       })
     }
     items.sort((a, b) => b.time - a.time)
-    if (page._missRoomLoadToken !== token) return
+    if (page._missRoomLoadToken !== token || page._missState?.view !== 'rooms' || !sameId(page._missState.ownerUid,ownerUid) || !sameId(window._wechatUid,ownerUid)) return
     page._missRoomState = page._missRoomState || {}
     page._missRoomState[cacheKey] = { items }
     renderMissRoomRows(page, ownerUid, items)
@@ -647,13 +715,16 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       </div>`
     body.querySelectorAll('.miss-row').forEach(row => {
       const item = items.find(x => x.chat.id === parseInt(row.dataset.chatId))
-      row.addEventListener('click', () => renderModePicker(page, ownerUid, item.chat))
+      row.addEventListener('click', () => renderModePicker(page, ownerUid, item.chat).catch(error=>window.toast(error.message)))
     })
   }
 
   async function renderModePicker(page, ownerUid, chat) {
+    await validateOfflineSession(ownerUid,chat)
+    const token=(page._missLoadToken || 0)+1;page._missLoadToken=token
     const char = await window.getCharacter(chat.charId)
     const display = await getWechatDisplayFor(ownerUid, char)
+    if(page._missLoadToken!==token || !sameId(window._wechatUid,ownerUid))return
     setMissState(page, { view: 'modes', ownerUid, chat })
     setMissTitle(page, display.name)
     const body = page.querySelector('#miss-body')
@@ -673,13 +744,16 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         </button>
       </div>`
     body.querySelectorAll('.miss-mode-card:not([data-mode="script"])').forEach(btn => {
-      btn.addEventListener('click', () => renderOfflineChat(page, ownerUid, chat, btn.dataset.mode))
+      btn.addEventListener('click', () => renderOfflineChat(page, ownerUid, chat, btn.dataset.mode).catch(error=>window.toast(error.message)))
     })
   }
 
   async function renderOfflineChat(page, ownerUid, chat, mode) {
+    await validateOfflineSession(ownerUid,chat)
+    const token=(page._missLoadToken || 0)+1;page._missLoadToken=token
     const char = await window.getCharacter(chat.charId)
     const display = await getWechatDisplayFor(ownerUid, char)
+    if(page._missLoadToken!==token || !sameId(window._wechatUid,ownerUid))return
     setMissState(page, { view: 'chat', ownerUid, chat, mode, display })
     setMissTitle(page, `${display.name} · ${mode === 'script' ? '剧本' : '见面'}`)
     const body = page.querySelector('#miss-body')
@@ -698,7 +772,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const sendButton = body.querySelector('#miss-send')
     let sendPending = false
     const send = async () => {
-      if (sendPending) return false
+      if (sendPending || isBusy(ownerUid,chat.id,mode)) return false
       const draft = input.value
       const text = draft.trim()
       if (!text) return false
@@ -717,7 +791,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         return false
       } finally {
         sendPending = false
-        sendButton.disabled = false
+        applyMissPending(page)
       }
     }
     input.addEventListener('input', () => syncMissInputHeight(input))
@@ -734,6 +808,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     body.querySelector('#miss-continue').addEventListener('click', () => startOfflineAIReply(page, { preferContinue: true }))
     body.querySelector('#miss-end-meet').addEventListener('click', () => endCurrentMeet(page))
     await refreshOfflineChat(page)
+    applyMissPending(page)
     await applyMissBeauty(page, ownerUid, chat.id, mode)
   }
 
@@ -748,18 +823,46 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   }
 
   async function getOfflineMessages(ownerUid, chatId, charId, mode, options = {}) {
-    const rows = await db.offlineChats.where('charId').equals(charId).toArray()
-    return rows
-      .filter(m => m.ownerUid === ownerUid && m.chatId === chatId && m.mode === mode)
-      .filter(m => options.includeEnded ? true : !m.endedAt)
-      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    assertOwner(ownerUid)
+    // Imported archives may keep IDs as strings; filter by owner before showing them.
+    const keys=[charId],value=String(charId)
+    if(/^(0|[1-9]\d*)$/.test(value) && Number.isSafeInteger(Number(value)))keys.push(typeof charId==='number'?value:Number(value))
+    const rows=await db.offlineChats.where('charId').anyOf([...new Set(keys)]).toArray()
+    assertOwner(ownerUid)
+    return orderedRows(rows.filter(m=>sameId(m.ownerUid,ownerUid) && sameId(m.chatId,chatId) && sameId(m.charId,charId) && m.mode===mode && (options.includeEnded || !m.endedAt)))
   }
 
+  async function buildMessageRow(ownerUid,chatId,charId,mode,role,content,settings) {
+    settings=settings || await getOfflineSettings(ownerUid,chatId,mode)
+    const speaker=role==='user'?await getMaskUser(ownerUid,chatId,mode,settings):await window.getCharacter(charId)
+    return {ownerUid,chatId,charId,mode,role,content,createdAt:window.TimeWorld?.getNow?.() ?? Date.now(),realCreatedAt:Date.now(),timeMode:window.TimeWorld?.isEnabled?.()?'virtual':'real',sessionMaskUserId:settings.maskUserId,speakerName:role==='user'?getOfflinePromptUserName(speaker):getOfflinePromptCharName(speaker),statusFormat:settings.statusFormat,statusRegex:settings.statusRegex,statusFields:settings.statusFields}
+  }
   async function addOfflineMessage(ownerUid, chatId, charId, mode, role, content) {
-    await validateOfflineSession(ownerUid, { id: chatId, charId })
-    const row = { ownerUid, chatId, charId, mode, role, content, createdAt:(window.TimeWorld ? window.TimeWorld.getNow() : Date.now()), realCreatedAt:Date.now(), timeMode:window.TimeWorld?.isEnabled?.()?'virtual':'real' }
-    const id = await db.offlineChats.add(row)
-    if (role !== 'user' && window.ShiliBridge) { try { await window.ShiliBridge.ingest(db,'wechat-offline',row,id,ownerUid,charId) } catch(e) { console.warn('[拾礼] 线下礼物可补扫',e.message||e) } }
+    await validateOfflineSession(ownerUid,{id:chatId,charId})
+    if(isBusy(ownerUid,chatId,mode))throw new Error('当前见面正在处理，请稍候')
+    const key=pendingKey(ownerUid,chatId,mode);_missWritePending.add(key)
+    try {
+      const row=await buildMessageRow(ownerUid,chatId,charId,mode,role,content)
+      const id=await db.transaction('rw',...transactionTables(),async()=>{assertOwner(ownerUid);await validateOfflineSession(ownerUid,{id:chatId,charId});return db.offlineChats.add(row)})
+      if(role!=='user' && window.ShiliBridge && sameId(window._wechatUid,ownerUid))try{await window.ShiliBridge.ingest(db,'wechat-offline',row,id,ownerUid,charId)}catch(e){console.warn('[拾礼] 线下礼物可补扫',e.message)}
+      return id
+    } finally{_missWritePending.delete(key)}
+  }
+  async function saveGeneratedReply(state,reply,options) {
+    const row=await buildMessageRow(state.ownerUid,state.chat.id,state.chat.charId,state.mode,'assistant',reply,options._settings)
+    const id=await db.transaction('rw',...transactionTables(),async()=>{
+      assertOwner(state.ownerUid);await validateOfflineSession(state.ownerUid,state.chat)
+      const live=await getOfflineMessages(state.ownerUid,state.chat.id,state.chat.charId,state.mode)
+      if(rowSnapshot(live)!==rowSnapshot(options._sourceRows || []))throw new Error('生成期间见面记录已变更，原文已保留，请重新生成')
+      const replace=options.replaceRows || []
+      if(replace.length){
+        const tail=live.slice(live.findIndex(m=>sameId(m.id,replace[0].id)))
+        if(rowSnapshot(tail)!==rowSnapshot(replace))throw new Error('重回位置已经变更，原文已保留')
+        await db.offlineChats.bulkDelete(replace.map(m=>m.id))
+      }
+      return db.offlineChats.add(row)
+    })
+    if(window.ShiliBridge && sameId(window._wechatUid,state.ownerUid))try{await window.ShiliBridge.ingest(db,'wechat-offline',row,id,state.ownerUid,state.chat.charId)}catch(e){console.warn('[拾礼] 线下礼物可补扫',e.message)}
     return id
   }
 
@@ -768,11 +871,13 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     if (!state || state.view !== 'chat') return
     const log = page.querySelector('#miss-chat-log')
     if (!log) return
+    const version=(page._missRefreshToken || 0)+1;page._missRefreshToken=version
     const userDisplay = await getMaskUserDisplayFor(state.ownerUid, state.chat.id, state.mode)
     const char = await window.getCharacter(state.chat.charId)
     const display = await getWechatDisplayFor(state.ownerUid, char)
     const rows = await getOfflineMessages(state.ownerUid, state.chat.id, state.chat.charId, state.mode)
     const settings = await getOfflineSettings(state.ownerUid, state.chat.id, state.mode)
+    if(page._missState!==state || page._missRefreshToken!==version || !sameId(window._wechatUid,state.ownerUid))return
     state.settings = settings
     if (!rows.length) {
       log.innerHTML = `
@@ -787,86 +892,55 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       bindMissEntryActions(log, page)
     }
     log.scrollTop = log.scrollHeight
+    applyMissPending(page)
   }
 
   async function endCurrentMeet(page) {
-    const state = page._missState
-    if (!state || state.view !== 'chat') return
-    const key = pendingKey(state.ownerUid, state.chat.id, state.mode)
-    if (_missYouPending.has(key)) {
-      window.toast('正在生成回复，稍后再结束')
-      return
-    }
-    const rows = await getOfflineMessages(state.ownerUid, state.chat.id, state.chat.charId, state.mode)
-    if (!rows.length) {
-      window.toast('当前没有可结束的见面')
-      return
-    }
-    if (_missSummaryPending.has(key) || _missEndModalPending.has(key)) return
-    _missEndModalPending.add(key)
-    const action = await showMeetEndModal(page)
-    _missEndModalPending.delete(key)
-    if (!action) return
-    const char = await window.getCharacter(state.chat.charId)
-    const display = await getWechatDisplayFor(state.ownerUid, char)
-    const endedAt = (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
-    const sessionId = `meet_${state.ownerUid}_${state.chat.id}_${state.mode}_${endedAt}`
-    const endedTitle = `${display.name} · ${state.mode === 'script' ? '剧本' : '见面'}`
-    const settings = await getOfflineSettings(state.ownerUid, state.chat.id, state.mode)
-    let summaryResult = null
-    let summaryError = null
-    const endButton = page.querySelector('#miss-end-meet')
-    _missSummaryPending.add(key)
-    if (endButton) {
-      endButton.disabled = true
-      endButton.textContent = action === 'summary' ? '总结中...' : '结束中...'
-    }
+    const state=page._missState
+    if(state?.view!=='chat')return
+    const key=pendingKey(state.ownerUid,state.chat.id,state.mode)
+    if(isBusy(state.ownerUid,state.chat.id,state.mode)){window.toast('正在处理这次见面，请稍候');return}
+    _missEndModalPending.add(key);applyMissPending(page)
+    let archived=null
     try {
-      await validateOfflineSession(state.ownerUid, state.chat)
-      if (action === 'summary') {
-        const summaryMessages = buildMeetingSummaryMessages(rows, settings)
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            summaryResult = window.WanWanMemory ? await window.WanWanMemory.summarizeMeeting(
-              state.chat.id,
-              state.chat.charId,
-              state.ownerUid,
-              sessionId,
-              summaryMessages,
-              endedAt
-            ) : {ok: false}
-            summaryError = null
-            break
-          } catch (error) {
-            summaryError = error
+      await validateOfflineSession(state.ownerUid,state.chat)
+      const rows=await getOfflineMessages(state.ownerUid,state.chat.id,state.chat.charId,state.mode)
+      if(!rows.length){window.toast('当前没有可结束的见面');return}
+      const action=await showMeetEndModal(page)
+      if(!action || page._missState!==state)return
+      await validateOfflineSession(state.ownerUid,state.chat)
+      const settings=await getOfflineSettings(state.ownerUid,state.chat.id,state.mode)
+      const char=await window.getCharacter(state.chat.charId),display=await getWechatDisplayFor(state.ownerUid,char)
+      const endedAt=window.TimeWorld?.getNow?.() ?? Date.now(),realEndedAt=Date.now()
+      const nonce=window.crypto?.randomUUID?.() || (String(realEndedAt)+'_'+Math.random().toString(36).slice(2))
+      const sessionId=`meet_${state.ownerUid}_${state.chat.id}_${state.mode}_${nonce}`
+      // Archive atomically first. A closed app or failed AI cannot leave memories
+      // pointing at an unarchived conversation or overwrite newly arrived rows.
+      archived=await archiveMeetRows(state,rows,{sessionId,endedAt,realEndedAt,endedTitle:`${display.name} · ${state.mode==='script'?'剧本':'见面'}`,sessionMaskUserId:settings.maskUserId,meetSummaryStatus:'unsummarized',meetSummarizedAt:null})
+      _missSummaryPending.add(key)
+      await safeRefresh(page,state)
+      if(action==='summary'){
+        const user=await getMaskUser(state.ownerUid,state.chat.id,state.mode,settings)
+        let result
+        try {
+          if(!window.WanWanMemory)throw new Error('记忆系统未就绪')
+          result=await window.WanWanMemory.summarizeMeeting(state.chat.id,state.chat.charId,state.ownerUid,sessionId,buildMeetingSummaryMessages(archived,settings,{user:getOfflinePromptUserName(user),char:getOfflinePromptCharName(char)}),endedAt,{sourceType:'offlineMeet',sourceSnapshot:archived})
+          if(!result?.ok)throw new Error(result?.reason || '总结未完成')
+          await markMeetSummary(state,archived,result)
+          window.toast(`已总结并结束此次见面，生成 ${result.memoryCount} 条记忆`)
+        } catch(error){
+          if(sameId(window._wechatUid,state.ownerUid)){
+            await markMeetSummary(state,archived,{ok:false,reason:error.message}).catch(()=>{})
+            window.toast('总结失败，见面已保存，可在过往记录中重新总结：'+error.message)
           }
         }
-      }
-      const summarized = action === 'summary' && !summaryError && summaryResult?.ok
-      await validateOfflineSession(state.ownerUid, state.chat)
-      await db.offlineChats.bulkPut(rows.map(m => ({
-        ...m,
-        sessionId,
-        endedAt,
-        endedTitle,
-        sessionMaskUserId: settings.maskUserId,
-        meetSummaryStatus: summarized ? 'summarized' : 'unsummarized',
-        meetSummarizedAt: summarized ? Date.now() : null
-      })))
-      await refreshOfflineChat(page)
-      if (summaryError) {
-        window.toast('总结失败，见面已结束，可在过往记录中重新总结')
-      } else if (summarized) {
-        window.toast(`已总结并结束此次见面，生成 ${summaryResult.memoryCount} 条记忆`)
-      } else {
-        window.toast('已结束此次见面')
-      }
+      }else window.toast('已结束此次见面，原文已保存')
+      return {ok:true,sessionId}
+    } catch(error){
+      if(sameId(window._wechatUid,state.ownerUid))window.toast((archived?'见面已保存：':'结束失败，当前记录已保留：')+(error.message || String(error)))
+      return {ok:false,reason:error.message}
     } finally {
-      _missSummaryPending.delete(key)
-      if (endButton) {
-        endButton.disabled = false
-        endButton.textContent = '结束'
-      }
+      _missEndModalPending.delete(key);_missSummaryPending.delete(key);applyMissPending(page)
     }
   }
 
@@ -881,12 +955,12 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     }, page)
   }
 
-  function showMeetSummaryConfirm() {
+  function showMeetSummaryConfirm(ownerPage) {
     return showMeetChoiceModal({
       title: '总结此次见面？',
       message: '将调用一次 AI，把本轮见面记录整理为长期记忆。',
       buttons: [{ value: 'summary', label: '确认总结', primary: true }]
-    }).then(value => value === 'summary')
+    },ownerPage).then(value => value === 'summary')
   }
 
   function showMeetChoiceModal(options, ownerPage) {
@@ -908,14 +982,22 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       host.appendChild(overlay)
       host.appendChild(modal)
       requestAnimationFrame(() => { overlay.classList.add('show'); modal.classList.add('show') })
+      let dialog,observer
       let closed = false
       const close = value => {
         if (closed) return
         closed = true
+        _missDialogs.delete(dialog)
+        observer?.disconnect()
         overlay.classList.remove('show')
         modal.classList.remove('show')
         setTimeout(() => { overlay.remove(); modal.remove() }, 220)
         resolve(value || null)
+      }
+      dialog={ownerPage,close};_missDialogs.add(dialog)
+      if(ownerPage && typeof MutationObserver==='function'){
+        observer=new MutationObserver(()=>{if(!ownerPage.isConnected || !modal.isConnected)close(null)})
+        observer.observe(document.getElementById('app') || document.body,{childList:true,subtree:true})
       }
       overlay.addEventListener('click', () => close(null))
       modal.querySelectorAll('[data-meet-choice]').forEach(button => {
@@ -924,21 +1006,23 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     })
   }
 
-  function buildMeetingSummaryMessages(messages, settings) {
-    return messages.map(message => ({
-      id: message.id,
-      role: message.role,
-      content: parseMissStatus(message.content || '', settings).text
-        .replace(/<status>[\s\S]*?<\/status>/gi, '')
-        .trim()
-    })).filter(message => message.content)
+  function settingsForMessage(message,settings) {
+    return message.statusFormat ? {...settings,statusFormat:message.statusFormat,statusRegex:message.statusRegex || '',statusFields:message.statusFields || extractStatusFields(message.statusFormat)} : settings
+  }
+  function buildMeetingSummaryMessages(messages, settings, speakers={}) {
+    return messages.map(message=>({
+      id:message.id,ownerUid:message.ownerUid,chatId:message.chatId,charId:message.charId,mode:message.mode,sourceSessionId:message.sessionId,
+      role:message.role,speakerName:message.speakerName || (message.role==='user'?speakers.user:speakers.char),
+      createdAt:message.createdAt,realCreatedAt:message.realCreatedAt,timeMode:message.timeMode,sessionMaskUserId:message.sessionMaskUserId,
+      content:parseMissStatus(message.content || '',settingsForMessage(message,settings)).text.replace(/<status>[\s\S]*?<\/status>/gi,'').trim()
+    })).filter(message=>message.content)
   }
 
   function buildOfflineMsgHTML(msg, userDisplay, display, index = 0, settings, options = {}) {
     const isUser = msg.role === 'user'
-    const name = isUser ? userDisplay.name : display.name
+    const name = msg.speakerName || (isUser ? userDisplay.name : display.name)
     const avatar = isUser ? userDisplay.avatar : display.avatar
-    const parsed = parseMissStatus(msg.content || '', settings)
+    const parsed = parseMissStatus(msg.content || '', settingsForMessage(msg,settings))
     const content = formatOfflineContent(parsed.status ? parsed.text : (msg.content || ''))
     const useConfiguredSubtitles = options.useConfiguredSubtitles === true
     const subtitle = isUser
@@ -968,8 +1052,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
           <div class="miss-msg-text">${content}</div>
           <div class="miss-entry-footer">
             <span>${myEsc(formatMeetTime(msg.createdAt))}</span>
-            <button type="button" class="miss-entry-more" title="更多"><i class="fa-solid fa-ellipsis"></i></button>
-            <button type="button" class="miss-entry-delete" title="删除"><i class="fa-regular fa-trash-can"></i></button>
+            ${options.readOnly ? '' : '<button type="button" class="miss-entry-more" title="更多"><i class="fa-solid fa-ellipsis"></i></button><button type="button" class="miss-entry-delete" title="删除"><i class="fa-regular fa-trash-can"></i></button>'}
           </div>
         </div>
       </article>`
@@ -1003,8 +1086,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         const entry = btn.closest('.miss-entry')
         const id = parseInt(entry?.dataset.msgId, 10)
         if (!id || !confirm('删除这条见面记录？')) return
-        await db.offlineChats.delete(id)
-        await refreshOfflineChat(page)
+        try {const msg=await db.offlineChats.get(id);await updateOpenMessage(page._missState,msg,null,true);await refreshOfflineChat(page)}catch(error){window.toast(error.message || '无法删除记录')}
       })
     })
   }
@@ -1013,7 +1095,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const existing = document.getElementById('miss-entry-menu')
     if (existing) existing.remove()
     const msg = await db.offlineChats.get(msgId)
-    if (!msg || msg.endedAt) return
+    if (!messageInState(msg,page._missState) || msg.endedAt) return
+    await validateOfflineSession(page._missState.ownerUid,page._missState.chat)
     const isUser = msg.role === 'user'
     const menu = document.createElement('div')
     menu.id = 'miss-entry-menu'
@@ -1057,7 +1140,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const state = page._missState
     if (!state || state.view !== 'chat') return
     const key = pendingKey(state.ownerUid, state.chat.id, state.mode)
-    if (_missYouPending.has(key)) return
+    if (isBusy(state.ownerUid,state.chat.id,state.mode)) return
     const rows = await getOfflineMessages(state.ownerUid, state.chat.id, state.chat.charId, state.mode)
     const target = rows.find(m => m.id === msg.id)
     if (!target) {
@@ -1066,14 +1149,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     }
     const targetIndex = rows.findIndex(m => m.id === target.id)
     if (targetIndex < 0) return
-    const removeIds = rows
-      .slice(targetIndex)
-      .map(m => m.id)
-      .filter(Boolean)
-    if (!removeIds.length) return
-    await db.offlineChats.bulkDelete(removeIds)
-    await refreshOfflineChat(page)
-    startOfflineAIReply(page, { preferContinue: true, rollbackRows: rows.slice(targetIndex) })
+    // Keep the original tail until the replacement has been received and committed.
+    return startOfflineAIReply(page,{preferContinue:true,replaceRows:rows.slice(targetIndex)})
   }
 
   function buildMissContent(statusText, text) {
@@ -1084,8 +1161,10 @@ ${MISS_BEAUTY_CLASS_TEXT}`
 
   async function showMissEditSheet(page, msg) {
     const state = page._missState
+    if(!messageInState(msg,state) || isBusy(state.ownerUid,state.chat.id,state.mode))return
+    await validateOfflineSession(state.ownerUid,state.chat)
     const settings = state ? await getOfflineSettings(state.ownerUid, state.chat.id, state.mode) : null
-    const parsed = parseMissStatus(msg.content || '', settings)
+    const parsed = parseMissStatus(msg.content || '', settingsForMessage(msg,settings))
     const statusText = parsed.status?.raw || ''
     const fieldNames = settings?.statusFields?.length ? settings.statusFields : ['Location', 'Mood', 'Mind']
     const placeholderLines = fieldNames.map(f => `[${f}|...]`).join('&#10;')
@@ -1128,9 +1207,10 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         return
       }
       const content = buildMissContent(status, text)
-      await db.offlineChats.update(msg.id, { content })
-      close()
-      await refreshOfflineChat(page)
+      try {
+        await updateOpenMessage(state,msg,{content})
+        close();await safeRefresh(page,state)
+      }catch(error){window.toast(error.message || '保存失败，原记录已保留')}
     })
   }
 
@@ -1169,22 +1249,16 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const state = page._missState
     if (!state || state.view !== 'chat') return
     const key = pendingKey(state.ownerUid, state.chat.id, state.mode)
-    if (_missYouPending.has(key)) return
+    if (isBusy(state.ownerUid,state.chat.id,state.mode)) return
     _missYouPending.add(key)
     applyMissPending(page, true)
     return (async () => {
       try {
         const reply = await generateOfflineReply(state.ownerUid, state.chat, state.mode, options)
-        await addOfflineMessage(state.ownerUid, state.chat.id, state.chat.charId, state.mode, 'assistant', reply)
-        await refreshOfflineChat(page)
+        await saveGeneratedReply(state,reply,options)
+        await safeRefresh(page,state)
       } catch (e) {
-        if (Array.isArray(options.rollbackRows) && options.rollbackRows.length) {
-          // 重生成先截断上下文；API失败时恢复原文，避免重试吞掉旧消息。
-          const restore = []
-          for (const row of options.rollbackRows) if (!await db.offlineChats.get(row.id)) restore.push(row)
-          if (restore.length) await db.offlineChats.bulkPut(restore)
-          await refreshOfflineChat(page)
-        }
+        if (!sameId(window._wechatUid,state.ownerUid))return
         if (typeof showApiErrorModal === 'function') showApiErrorModal(e.message || String(e))
         else window.toast('AI 回复失败：' + (e.message || String(e)))
       } finally {
@@ -1194,25 +1268,32 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     })()
   }
 
-  document.addEventListener('wanwan-wechat-identity-changed', () => {
-    const page = document.getElementById('miss-you-page')
-    const ownerUid = page?._missState?.ownerUid
-    if (ownerUid != null && String(window._wechatUid || '') !== String(ownerUid)) {
-      window.closePage('miss-you-page')
+  document.addEventListener('wanwan-wechat-identity-changed',()=>{
+    _missDialogs.forEach(dialog=>dialog.close(null))
+    document.querySelectorAll('[data-miss-owner-uid]').forEach(el=>{if(!sameId(el.dataset.missOwnerUid,window._wechatUid))window.closePage(el.id)})
+    const page=document.getElementById('miss-you-page'),ownerUid=page?._missState?.ownerUid ?? _missPageContexts.get(page)
+    if(ownerUid!=null && !sameId(window._wechatUid,ownerUid)){
+      page._missLoadToken=(page._missLoadToken || 0)+1
+      clearMissBeauty(page)
+      ;['miss-you-record-page','miss-you-settings-page','miss-beauty-presets-page','miss-beauty-preview-page','miss-beauty-editor-page','miss-you-page'].forEach(id=>window.closePage(id))
     }
   })
 
-  function applyMissPending(page, isPending) {
+  function applyMissPending(page) {
+    const current=page?._missState
+    if(!current || current.view!=='chat')return
+    const key=pendingKey(current.ownerUid,current.chat.id,current.mode)
+    const isPending=isBusy(current.ownerUid,current.chat.id,current.mode),isGenerating=_missYouPending.has(key)
     const body = page.querySelector('#miss-body')
     if (!body) return
     body.classList.toggle('is-generating', isPending)
-    body.querySelectorAll('#miss-send,#miss-continue,#miss-end-meet').forEach(btn => {
+    body.querySelectorAll('#miss-send,#miss-continue,#miss-end-meet,.miss-entry-more,.miss-entry-delete').forEach(btn => {
       btn.disabled = isPending
     })
     const log = body.querySelector('#miss-chat-log')
     if (!log) return
     let indicator = log.querySelector('#miss-typing')
-    if (isPending && !indicator) {
+    if (isGenerating && !indicator) {
       const state = page._missState || {}
       const display = state.display || {}
       const name = display.name || '对方'
@@ -1235,7 +1316,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
           </div>
         </article>`)
       log.scrollTop = log.scrollHeight
-    } else if (!isPending && indicator) {
+    } else if (!isGenerating && indicator) {
       indicator.remove()
     }
   }
@@ -1243,14 +1324,18 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   async function generateOfflineReply(ownerUid, chat, mode, options = {}) {
     chat = await validateOfflineSession(ownerUid, chat)
     const char = await window.getCharacter(chat.charId)
-    const user = await getMaskUser(ownerUid, chat.id, mode)
-    if (!char || !user) throw new Error('角色或账号不存在')
     const settings = await getOfflineSettings(ownerUid, chat.id, mode)
+    options._settings=settings
+    const user = await getMaskUser(ownerUid, chat.id, mode, settings)
+    if (!char || !user) throw new Error('角色或账号不存在')
     const historyLimit = await getChatHistoryLimit(chat.id)
+    const sourceRows=await getOfflineMessages(ownerUid,chat.id,chat.charId,mode)
+    options._sourceRows=sourceRows
+    const excluded=new Set((options.replaceRows || []).map(m=>String(m.id)))
+    const offlineAll=sourceRows.filter(m=>!excluded.has(String(m.id)))
     const timelineContext = await window._wechatCallHelpers.buildUnifiedChatTimeline(chat.id, chat.charId, historyLimit, ownerUid, {
-      includeMultimodal: false
+      includeMultimodal: false, excludeOfflineIds:[...excluded],injectTimeAnchors:true
     })
-    const offlineAll = await getOfflineMessages(ownerUid, chat.id, chat.charId, mode)
     const recentForLore = (timelineContext.loreMessages || []).map(m => ({
       role: m.role,
       content: m.content || ''
@@ -1265,10 +1350,11 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const isContinuation = !!(options.preferContinue && lastOffline && lastOffline.role !== 'user')
     const system = await buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings)
     const timeline = buildOfflineTimeline(timelineContext.textHistory || [], { isContinuation })
-    const raw = await window.callAI(timeline, { system, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id })
+    const raw = await window.callAI(timeline, { system, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
     await validateOfflineSession(ownerUid, chat)
     const reply = cleanOfflineReply(raw)
     if (!reply) throw new Error('AI 返回了空响应，请检查 API 配置或稍后重试')
+    if(!parseMissStatus(reply,settings).text.trim())throw new Error('AI 只返回了状态栏，没有正文，原记录已保留')
     return reply
   }
 
@@ -1285,8 +1371,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
   async function buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings) {
     const charName = getOfflinePromptCharName(char)
     const userName = getOfflinePromptUserName(user)
-    const relation = buildRelationText(char, user.id || ownerUid)
-    const relatedNpcBlock = await buildRelatedNpcBlock(char)
+    const relation = window.RelationshipContextRouter ? '沿用本次请求中的规范关系资料，未知的身份不擅自补充。' : buildRelationText(char, user.id || ownerUid)
+    const relatedNpcBlock = window.RelationshipContextRouter ? '' : await buildRelatedNpcBlock(char,ownerUid)
     // loreCtx 可为字符串（旧行为，全部按「中」处理）或 { before, middle, after } 分段对象
     const loreSeg = (loreCtx && typeof loreCtx === 'object')
       ? loreCtx
@@ -1388,7 +1474,7 @@ ${memoryCtx}`
   }
 
   function buildRelationText(char, ownerUid) {
-    const rel = (char.relations || []).find(r => r.charId === ownerUid)
+    const rel = (char.relations || []).find(r => sameId(r.charId,ownerUid) && r.visibility!=='private')
     if (!rel || !rel.type) return '(未设定)'
     return rel.type + (rel.desc ? `（${rel.desc}）` : '')
   }
@@ -1464,6 +1550,7 @@ ${memoryCtx}`
   }
 
   async function openMissSettingsPage(chatPage, ownerUid, chat, mode) {
+    await validateOfflineSession(ownerUid,chat)
     const existing = document.getElementById('miss-you-settings-page')
     if (existing) existing.remove()
     const char = await window.getCharacter(chat.charId)
@@ -1474,8 +1561,10 @@ ${memoryCtx}`
     const users = (await db.characters.where('type').equals('user').toArray())
       .sort((a, b) => (b.id || 0) - (a.id || 0))
     const records = await getMeetRecords(ownerUid, chat.id, chat.charId, mode)
+    await validateOfflineSession(ownerUid,chat)
     const page = document.createElement('div')
     page.id = 'miss-you-settings-page'
+    page.dataset.missOwnerUid=String(ownerUid)
     page.className = 'full-page miss-page'
     page.innerHTML = `
       <div class="page-header">
@@ -1609,6 +1698,9 @@ ${memoryCtx}`
       })
     })
     page.querySelector('#miss-save-settings').addEventListener('click', async () => {
+      try {
+      await validateOfflineSession(ownerUid,chat)
+      if(isBusy(ownerUid,chat.id,mode))throw new Error('当前见面正在处理，请稍候再保存设置')
       const minWords = page.querySelector('#miss-min-words').value
       const maxWords = page.querySelector('#miss-max-words').value
       const narrativePerson = page.querySelector('#miss-narrative-person').value
@@ -1634,6 +1726,7 @@ ${memoryCtx}`
       await refreshOfflineChat(chatPage)
       await applyMissBeauty(chatPage, ownerUid, chat.id, mode)
       window.toast('见面设置已保存')
+      } catch(error){window.toast(error.message || '设置保存失败')}
     })
     bindMeetRecordRows(page, ownerUid, chat, mode)
     window.openPage(page)
@@ -1921,6 +2014,7 @@ ${memoryCtx}`
   }
 
   async function getMeetRecords(ownerUid, chatId, charId, mode) {
+    await validateOfflineSession(ownerUid,{id:chatId,charId})
     const rows = await getOfflineMessages(ownerUid, chatId, charId, mode, { includeEnded: true })
     const ended = rows.filter(m => m.endedAt)
     const groups = new Map()
@@ -1930,20 +2024,21 @@ ${memoryCtx}`
       groups.get(key).push(m)
     })
     return [...groups.entries()].map(([sessionId, messages]) => {
-      messages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+      orderedRows(messages)
       const first = messages[0]
       const last = messages[messages.length - 1]
       return {
         sessionId,
         messages,
-        summarized: messages.some(m => m.meetSummaryStatus === 'summarized'),
+        summarized: messages.every(m => m.meetSummaryStatus === 'summarized'),
+        realEndedAt:Math.max(...messages.map(m=>Number(m.realEndedAt) || 0)),lastId:Number(last.id)||0,
         endedAt: Math.max(...messages.map(m => m.endedAt || 0)),
         title: last?.endedTitle || first?.endedTitle || '线下见面',
         firstText: first?.content || '',
         lastText: last?.content || '',
         count: messages.length
       }
-    }).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))
+    }).sort((a,b)=>b.realEndedAt && a.realEndedAt ? b.realEndedAt-a.realEndedAt : b.lastId-a.lastId)
   }
 
   function buildMeetRecordsHTML(records) {
@@ -1966,14 +2061,14 @@ ${memoryCtx}`
   function bindMeetRecordRows(page, ownerUid, chat, mode) {
     page.querySelectorAll('.miss-record-row').forEach(row => {
       row.addEventListener('click', () => {
-        openMeetRecordDetail(ownerUid, chat, mode, row.dataset.sessionId, page)
+        openMeetRecordDetail(ownerUid, chat, mode, row.dataset.sessionId, page).catch(error=>window.toast(error.message))
       })
     })
   }
 
   async function openMeetRecordDetail(ownerUid, chat, mode, sessionId, recordListPage) {
     const records = await getMeetRecords(ownerUid, chat.id, chat.charId, mode)
-    const record = records.find(r => r.sessionId === sessionId)
+    const record = records.find(r => sameId(r.sessionId,sessionId))
     if (!record) {
       window.toast('记录不存在')
       return
@@ -1987,54 +2082,60 @@ ${memoryCtx}`
     if (existing) existing.remove()
     const page = document.createElement('div')
     page.id = 'miss-you-record-page'
+    page.dataset.missOwnerUid=String(ownerUid)
     page.className = 'full-page miss-page'
     page.innerHTML = `
       <div class="page-header">
         <button class="header-back" id="miss-record-back"><i class="fa fa-angle-left"></i></button>
         <span class="header-title">${myEsc(formatMeetTime(record.endedAt))}</span>
-        ${record.summarized ? '' : '<button class="btn-icon miss-record-summary-btn" id="miss-record-summary" type="button" title="总结此次见面" aria-label="总结此次见面"><i class="fa-solid fa-wand-magic-sparkles"></i></button>'}
+        <button class="btn-ghost miss-record-summary-btn" id="miss-record-summary" type="button" title="重新总结这段经历" aria-label="重新总结这段经历">${record.summarized ? '重新总结' : '总结这段经历'}</button>
       </div>
       <div class="miss-record-detail">
-        ${record.messages.map((m, i) => buildOfflineMsgHTML(m, userDisplay, display, i, settings)).join('')}
+        ${record.messages.map((m, i) => buildOfflineMsgHTML(m, userDisplay, display, i, settings,{readOnly:true})).join('')}
       </div>
     `
+    bindMissEntryActions(page.querySelector('.miss-record-detail'),null)
     page.querySelector('#miss-record-back').addEventListener('click', () => window.closePage('miss-you-record-page'))
     page.querySelector('#miss-record-summary')?.addEventListener('click', async event => {
       const button = event.currentTarget
-      const pendingKey = `record:${record.sessionId}`
+      const pendingKey = `record:${ownerUid}:${chat.id}:${mode}:${record.sessionId}`
       if (_missSummaryPending.has(pendingKey)) return
       _missSummaryPending.add(pendingKey)
       button.disabled = true
       try {
-        const confirmed = await showMeetSummaryConfirm()
+        const confirmed = await showMeetSummaryConfirm(page)
         if (!confirmed) return
         button.innerHTML = '<i class="fa fa-spinner fa-spin"></i>'
-        const summaryMessages = buildMeetingSummaryMessages(record.messages, settings)
+        await validateOfflineSession(ownerUid,chat)
+        const fresh=(await getMeetRecords(ownerUid,chat.id,chat.charId,mode)).find(r=>sameId(r.sessionId,record.sessionId))
+        if(!fresh || rowSnapshot(fresh.messages)!==rowSnapshot(record.messages))throw new Error('原文已变更，请重新打开这段记录')
+        const summaryMessages = buildMeetingSummaryMessages(fresh.messages, settings,{user:userDisplay.name,char:getOfflinePromptCharName(char)})
         const result = window.WanWanMemory ? await window.WanWanMemory.summarizeMeeting(
           chat.id,
           chat.charId,
           ownerUid,
           record.sessionId,
           summaryMessages,
-          record.endedAt
+          record.endedAt,
+          {sourceType:'offlineMeet',force:true,sourceSnapshot:fresh.messages}
         ) : {ok: false}
-        const summarizedAt = Date.now()
-        await db.offlineChats.bulkPut(record.messages.map(message => ({
-          ...message,
-          meetSummaryStatus: 'summarized',
-          meetSummarizedAt: summarizedAt
-        })))
-        button.remove()
+        if (!result || !result.ok) throw new Error(result?.reason || '总结失败，原记录已保留')
+        await validateOfflineSession(ownerUid,chat)
+        await markMeetSummary({ownerUid,chat,mode},fresh.messages,result)
+        button.textContent = '重新总结'
         await refreshMeetRecordList(recordListPage, ownerUid, chat, mode)
         window.toast(`已生成 ${result.memoryCount} 条见面记忆`)
       } catch (error) {
-        button.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i>'
+        button.textContent = '重新总结'
+        if(!sameId(window._wechatUid,ownerUid))return
         window.toast('总结失败：' + (error?.message || String(error)))
       } finally {
         _missSummaryPending.delete(pendingKey)
         if (document.body.contains(button)) button.disabled = false
       }
     })
+    await validateOfflineSession(ownerUid,chat)
+    if(recordListPage && !recordListPage.isConnected)return
     window.openPage(page)
   }
 
@@ -2060,13 +2161,13 @@ ${memoryCtx}`
     return clean.length > 42 ? clean.slice(0, 42) + '...' : clean
   }
 
-  async function buildRelatedNpcBlock(char) {
-    const relations = (char.relations || []).filter(r => r.charId)
+  async function buildRelatedNpcBlock(char,ownerUid=window._wechatUid) {
+    const relations = (char.relations || []).filter(r => r.charId && r.visibility!=='private')
     if (!relations.length) return ''
     const lines = []
     for (const rel of relations) {
       const target = await window.getCharacter(rel.charId)
-      if (!target) continue
+      if (!target || target.ownerUid!=null && !sameId(target.ownerUid,ownerUid) || target.type==='user' && !sameId(target.id,ownerUid)) continue
       lines.push(`- ${getCharBaseName(target)}（${rel.type || '关系未设定'}）${rel.desc ? '：' + rel.desc : ''}`)
     }
     return lines.length ? `## 关联角色/NPC\n${lines.join('\n')}` : ''

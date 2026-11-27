@@ -584,7 +584,7 @@ async function generatePhoneAppSnapshot(appId, ownerUid, charId) {
   const system = buildSystem(char, user)
   const userPrompt = await buildPhoneAppUserPrompt(appId, char, user, npcs, loreCtx, recentBlock.text, wechatSnapshot?.data)
   const raw = await window.callAI([{ role: 'user', content: userPrompt }], {
-    system,
+    system, charId, shiliOwnerUid:ownerUid, relationshipScene:'phone-private',
     responseFormat: 'json_object',
     temperature: await getPhoneSnapshotTemperature()
   })

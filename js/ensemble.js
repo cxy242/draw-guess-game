@@ -459,7 +459,7 @@ async function doAIGenerate(page) {
     var hist = (_state.history || []).slice(-20);
     msgs = msgs.concat(hist);
     msgs.push({ role: 'user', content: '\u7ee7\u7eed\u5267\u60c5\uff0c\u8ba9\u89d2\u8272\u4eec\u81ea\u7136\u4e92\u52a8\u3002' });
-    var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
     if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
     _state.history = (_state.history || []).concat([
       { role: 'user', content: '\u7ee7\u7eed\u5267\u60c5' },
@@ -498,7 +498,7 @@ async function doSend(page) {
     msgs = msgs.concat(hist);
     msgs.push({ role: 'user', content: text });
 
-    var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
     if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
     _state.history = (_state.history || []).concat([
       { role: 'user', content: text },
@@ -1088,7 +1088,7 @@ async function generateScript(page, uid, chars) {
     try { if (window._BUILTIN_PLOT_FIRST_LORE) sys += '\n\n' + window._BUILTIN_PLOT_FIRST_LORE; } catch(e) { /* ignore */ }
     if (cfg.wb && window._APOLLO_PROTOCOL) sys += '\n\n' + window._APOLLO_PROTOCOL;
 
-    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { responseFormat:'json_object', charAntiDrift:true });
+    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
     var data = JSON.parse(reply.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
     await saveScriptHist(uid, data);
     showScriptPreview(page, uid, chars, cfg, data);
@@ -1439,7 +1439,7 @@ function bindMsgActions(page) {
           var hist = (_state.history || []).slice(-20);
           msgs = msgs.concat(hist);
           msgs.push({ role: 'user', content: '\u91cd\u65b0\u751f\u6210\u4e0a\u4e00\u6761\u56de\u590d\u3002' });
-          var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+          var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
           if (String(window._wechatUid) !== String(_state.uid)) throw new Error('账号已切换');
           _state.history.pop(); // Remove old AI reply
           _state.history.push({ role: 'assistant', content: reply });
@@ -1695,7 +1695,7 @@ function _ensShowHistoryDay(page, dateStr, history) {
         var chatId = chat && chat.id || await db.chats.add({ownerUid:uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
         var records = group.rows.sort(function(a,b){return Number(a.createdAt)-Number(b.createdAt)});
         var sourceId = group.sessionId + ':' + records[0].id + '-' + records[records.length-1].id;
-        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || []});
+        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true});
         if (!result || !result.ok) throw new Error((ch.name || '角色') + '总结失败，原文已保留');
       }
       btn.innerHTML = '<i class="fa fa-check" style="margin-right:8px"></i>总结完成';

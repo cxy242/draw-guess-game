@@ -49,21 +49,22 @@
     var c = byId || (matches.length === 1 ? matches[0] : null);
     // Never turn an ambiguous archive identity, or the user, into a fake NPC.
     if (c && c.type === 'user' && !allowUser || !c && matches.length) return null;
-    if (c) return { id: sid(c.id), name: c.nick || c.name, avatar: c.avatar || '', type: c.type, char: c, isNpc: false };
+    if (c) return { id: sid(c.id), name: c.nick || c.name, avatar: c.avatar || window.RelationshipCore?.defaultAvatar?.(c.gender,'relmap-v4-full/assets/') || '', type: c.type, char: c, isNpc: false, personRef:{kind:c.type==='user'?'user':'character',id:c.id} };
     var npcs = db.npcCharacters ? (await db.npcCharacters.toArray()).filter(function(n){return n && sid(n.ownerUid)===active}) : [];
-    var npc = npcs.find(function (n) { return name && n.name === name; });
-    return { id: npc ? 'npc_' + npc.id : 'npc_' + (name || '路人'), name: name || '路人', avatar: npc && npc.avatar || '', type: 'npc', isNpc: true };
+    var npcMatches=npcs.filter(function(n){return name&&[n.name,...(n.aliases||[])].includes(name)});if(npcMatches.length>1)return null;
+    var npc = npcMatches[0];
+    return { id: npc ? 'npc_' + npc.id : 'npc_' + (name || '路人'), name: npc?.name || name || '路人', avatar: npc?.avatar || window.RelationshipCore?.defaultAvatar?.(npc?.gender||raw.gender,'relmap-v4-full/assets/') || '', type: 'npc', isNpc: true,personRef:npc?{kind:'npc',id:npc.id}:null };
   }
   async function comments(raw, author, postId, slot) {
     var rows = [], byName = new Map();
     for (var i = 0; i < (raw || []).length; i++) {
       var item = raw[i]; if (!item) continue;
       var name = item.from || item.name || (item.isAuthorReply ? author.name : '');
-      var person = await resolvePerson({ charId: item.isAuthorReply ? author.id : item.charId, name: name }, false);
+      var person = await resolvePerson({ charId: item.isAuthorReply ? author.id : item.charId, name: name,gender:item.gender }, false);
       if (!person || !String(item.text || item.content || '').trim()) continue;
       var parent = item.to ? byName.get(item.to) : rows[Number(item.replyToIndex)];
       var row = { id: postId + '_c_' + i, postId: postId, authorId: person.id, authorName: person.name, authorAvatar: person.avatar || null,
-        authorHandle: '@' + person.name, isNpc: person.isNpc, content: String(item.text || item.content), stats: { likes: 0 },
+        authorHandle: '@' + person.name, isNpc: person.isNpc,personRef:person.personRef, content: String(item.text || item.content), stats: { likes: 0 },
         createdAt: new Date(slot + i * 1000).toISOString(), realCreatedAt: Date.now(), isReply: !!parent,
         replyTo: parent && parent.id || null, replyToName: parent && parent.authorName || '' };
       rows.push(row); byName.set(name, row);
