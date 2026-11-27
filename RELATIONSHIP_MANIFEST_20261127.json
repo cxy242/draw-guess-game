@@ -1,14 +1,14 @@
 {
-  "date": "2026-11-27",
-  "version": "R5",
+  "date": "2026-11-28",
+  "version": "R6",
   "repository": "cxy242/draw-guess-game",
   "branch": "codex/phone-repair-20261127",
-  "base_commit": "e66c34b707a3667835b17862ab14b452a206494e",
+  "base_commit": "c3e84533e00497604cc011c957ff83ff3a68524c",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
   "apk_rebuilt": false,
-  "file_count_including_manifest": 1437,
+  "file_count_including_manifest": 1656,
   "files": [
     {
       "path": ".github/workflows/lint.yml",
@@ -67,8 +67,8 @@
     },
     {
       "path": "RELATIONSHIP_README_20261127.md",
-      "bytes": 582,
-      "sha256": "cda7ed34bc2e35de018e1eea1a774424f7482be7fce801a9d667849d61db2452"
+      "bytes": 671,
+      "sha256": "b5b6aa8d15f43cca2b5162ff09e5ed97444817a8cb9eb1f1bf59944f3c45271c"
     },
     {
       "path": "_assets/tarot-bg-1.webp",
@@ -84,6 +84,411 @@
       "path": "_assets/tarot-bg-3.webp",
       "bytes": 110388,
       "sha256": "296f47fda20afcf678209b148cef35183e1ed298627788d9adbeae50ccd88b45"
+    },
+    {
+      "path": "_assets/tarot-draw/c01.webp",
+      "bytes": 20532,
+      "sha256": "c8d48e731305be5f278c23b63602ba15085ed11aaa9c26484448188fb040a87d"
+    },
+    {
+      "path": "_assets/tarot-draw/c02.webp",
+      "bytes": 21274,
+      "sha256": "041706c5751a146c0fef41dd052511cb2fe68c512251820aed78eeb23f8aa18a"
+    },
+    {
+      "path": "_assets/tarot-draw/c03.webp",
+      "bytes": 25596,
+      "sha256": "3ae7931656285e51c99ac586133dbd3659367cd426de04657789881bd77df2f3"
+    },
+    {
+      "path": "_assets/tarot-draw/c04.webp",
+      "bytes": 24704,
+      "sha256": "91a5d743a922d63ccb91bbf33961d41d8880eb43d56d2740f041357b1f7bf8a9"
+    },
+    {
+      "path": "_assets/tarot-draw/c05.webp",
+      "bytes": 14788,
+      "sha256": "40b5651f7df11fa0b6d26b03320cc40db35b8426fc9454a32930c46626b2fac0"
+    },
+    {
+      "path": "_assets/tarot-draw/c06.webp",
+      "bytes": 28084,
+      "sha256": "01f87e3d0ffe781529a32ac7471106a39b23e0a91a1f2dbd59b4fc0cbe8b3023"
+    },
+    {
+      "path": "_assets/tarot-draw/c07.webp",
+      "bytes": 25502,
+      "sha256": "a8037e1a65ab3f56267de2ddcb9964639b1bb2a4d9493d7af463c638a65407f3"
+    },
+    {
+      "path": "_assets/tarot-draw/c08.webp",
+      "bytes": 19860,
+      "sha256": "fcb07e4943ec07dd2efdbeb71e6391172e340161b85948706cb607ee565123f1"
+    },
+    {
+      "path": "_assets/tarot-draw/c09.webp",
+      "bytes": 25082,
+      "sha256": "7190abd976264094c7901cc70bb0ab49fd7af83a5c3e0bf0d84ff1e65b107eed"
+    },
+    {
+      "path": "_assets/tarot-draw/c10.webp",
+      "bytes": 20412,
+      "sha256": "07ff6b9677bc2069186a8e603127d18c742552cb89d36ff40eb8b99c5000d1ae"
+    },
+    {
+      "path": "_assets/tarot-draw/c11.webp",
+      "bytes": 18010,
+      "sha256": "c22d10dc8318685be27d94ebd67d18ebd0613e0fa10b1ee53e386d0fe988b1d3"
+    },
+    {
+      "path": "_assets/tarot-draw/c12.webp",
+      "bytes": 21562,
+      "sha256": "b9792b8944a184fa53c8fe3f3fab603d774724223e45fca77d0106a5a76238a2"
+    },
+    {
+      "path": "_assets/tarot-draw/c13.webp",
+      "bytes": 27332,
+      "sha256": "0f27ced15ea2c4c0dd7176bd861a19ea028077557dcdb7ba83fc7f74827cec25"
+    },
+    {
+      "path": "_assets/tarot-draw/c14.webp",
+      "bytes": 23462,
+      "sha256": "ceddf28dd4e81267479721029869735b51e0965a9143df65f69a824c5cfe159e"
+    },
+    {
+      "path": "_assets/tarot-draw/m00.webp",
+      "bytes": 22874,
+      "sha256": "2a1e15a77d15b1f2f8d95730dbf199d368596615802f62529b5ce3ecea1f00cf"
+    },
+    {
+      "path": "_assets/tarot-draw/m01.webp",
+      "bytes": 23002,
+      "sha256": "86214cbe3f6ea5a3a4c2965c34624753b15a5a2c759b4358b290d7cff88e6ef6"
+    },
+    {
+      "path": "_assets/tarot-draw/m02.webp",
+      "bytes": 26410,
+      "sha256": "d803afde1f8062a9408337e8a3d83087c97c8f358ba11e785ad982c356c55186"
+    },
+    {
+      "path": "_assets/tarot-draw/m03.webp",
+      "bytes": 32230,
+      "sha256": "7ed25a61cbe7535bad7f379d743d54abab66069b9989c1d753e5f4ea82d46616"
+    },
+    {
+      "path": "_assets/tarot-draw/m04.webp",
+      "bytes": 29658,
+      "sha256": "b28ab00f833b547f34715a7ed64f1a2aeb5678648248e5337602349402764838"
+    },
+    {
+      "path": "_assets/tarot-draw/m05.webp",
+      "bytes": 30810,
+      "sha256": "90951aebfabc13cfece0de8dc04ffd5038a9c43606718e3358ee3bd592941f75"
+    },
+    {
+      "path": "_assets/tarot-draw/m06.webp",
+      "bytes": 30824,
+      "sha256": "ca858098a6f8f7ef3564904a54bf695976becae4d8067de8517ca34abcfb0bbe"
+    },
+    {
+      "path": "_assets/tarot-draw/m07.webp",
+      "bytes": 28364,
+      "sha256": "aecc17415156a1f9f067e4d6ce292ef24f2620e3afc239a03972fc641460818a"
+    },
+    {
+      "path": "_assets/tarot-draw/m08.webp",
+      "bytes": 20038,
+      "sha256": "6bba9bc9dddd6ccf637fc3b634fdb330525ebf601b3cedd0b819bbf41e244592"
+    },
+    {
+      "path": "_assets/tarot-draw/m09.webp",
+      "bytes": 17018,
+      "sha256": "8bf73592103356fc664c41ccec99cb23aea05de5cbcf6f377bcaad3c897e30a9"
+    },
+    {
+      "path": "_assets/tarot-draw/m10.webp",
+      "bytes": 26612,
+      "sha256": "14ac6b65dfa5413fdfc5cbbcc82c7de6c2c7fff233ab985d0030fd0e90bd9451"
+    },
+    {
+      "path": "_assets/tarot-draw/m11.webp",
+      "bytes": 27942,
+      "sha256": "6479047385a4473676d108cc5457048f9f7b782b1f8a4092176a9aadb02499d0"
+    },
+    {
+      "path": "_assets/tarot-draw/m12.webp",
+      "bytes": 16514,
+      "sha256": "d9550b923ed25f4b2cc2ccbb5aaa6441e9659e16477a8e6c0c28638ef15368b5"
+    },
+    {
+      "path": "_assets/tarot-draw/m13.webp",
+      "bytes": 29466,
+      "sha256": "48a9a5b967113c3a878a7a0850e95175f9373b2199282a1b9b1d2c880f141cc1"
+    },
+    {
+      "path": "_assets/tarot-draw/m14.webp",
+      "bytes": 31274,
+      "sha256": "ebd824456e06639d46720d936c65dccc098ab2eb12e8ebc7edb5cd2b35c1837c"
+    },
+    {
+      "path": "_assets/tarot-draw/m15.webp",
+      "bytes": 22698,
+      "sha256": "18a0140a96d89f08c2621029b94113174285699e92c9e11cdb7a357a0c4b5c87"
+    },
+    {
+      "path": "_assets/tarot-draw/m16.webp",
+      "bytes": 21856,
+      "sha256": "5a51ec90ba676ab9eef112e49652e5624c7d3b33d548c912c05f15cfffd3149f"
+    },
+    {
+      "path": "_assets/tarot-draw/m17.webp",
+      "bytes": 24814,
+      "sha256": "02dfb887f50388d2660fd3cdc68d31a087ff013f70a50b07d0c7641c666c176f"
+    },
+    {
+      "path": "_assets/tarot-draw/m18.webp",
+      "bytes": 25124,
+      "sha256": "cff82fc38f3af6fd8eb1f4fcdddfe07745248666604efb91af353c5b569003c3"
+    },
+    {
+      "path": "_assets/tarot-draw/m19.webp",
+      "bytes": 31348,
+      "sha256": "2c8c3dbb0c008e725f3f5db3ee309a7df102b2f4ef5354cb1c5aa7c42f179fdb"
+    },
+    {
+      "path": "_assets/tarot-draw/m20.webp",
+      "bytes": 30534,
+      "sha256": "2d175dc2aa3ff8b93ed5d9221747fbf522b74f79d0636d115af50fa447b71261"
+    },
+    {
+      "path": "_assets/tarot-draw/m21.webp",
+      "bytes": 29114,
+      "sha256": "54560a1019b8437a124e17a2ca93c088deace0b191811c603862f8c8581b3b1d"
+    },
+    {
+      "path": "_assets/tarot-draw/p01.webp",
+      "bytes": 17836,
+      "sha256": "17b6f376a7eed8cde74657e23f5e9259288fd78ced59df088f5e712ec1124013"
+    },
+    {
+      "path": "_assets/tarot-draw/p02.webp",
+      "bytes": 14166,
+      "sha256": "66d68ad88c14147e0b1b26a65b7c957ce0289390748f666f36011f9c50a272a1"
+    },
+    {
+      "path": "_assets/tarot-draw/p03.webp",
+      "bytes": 29024,
+      "sha256": "7ced06b3f5e3c63bedf2ccc3d7839471cd785d59583d94b717191cc471a44708"
+    },
+    {
+      "path": "_assets/tarot-draw/p04.webp",
+      "bytes": 12922,
+      "sha256": "d1985660e48e9d87bdd2cd3e2625cae477a9fea7874b9758d2b49c0dbd7fb8b3"
+    },
+    {
+      "path": "_assets/tarot-draw/p05.webp",
+      "bytes": 34390,
+      "sha256": "2e43dd7d51f432a3a85a4fc5bf980d64d79cb5cab6c9a3106f0844f0c2c91fa6"
+    },
+    {
+      "path": "_assets/tarot-draw/p06.webp",
+      "bytes": 19772,
+      "sha256": "05205fbcf21b35bfcbd201a43d50161a8477565bc0159a61a91d191b20bc1b42"
+    },
+    {
+      "path": "_assets/tarot-draw/p07.webp",
+      "bytes": 22204,
+      "sha256": "2ffc0d3b7036ce814bc4e4806183ea2850addcacef967ce6e2e6c9f4df2ebaba"
+    },
+    {
+      "path": "_assets/tarot-draw/p08.webp",
+      "bytes": 16622,
+      "sha256": "16d9a43249f3ecdd105e7c106718059817a44eabcd155059c88db6dfb97b9910"
+    },
+    {
+      "path": "_assets/tarot-draw/p09.webp",
+      "bytes": 25968,
+      "sha256": "db586dfaf35a341ba02e22dac954b216f75ddf825c5287392873923965bd8ab2"
+    },
+    {
+      "path": "_assets/tarot-draw/p10.webp",
+      "bytes": 32828,
+      "sha256": "10a45d190f40a4f2eecc876449ba431ad448ae2d48c51305e00e240326f4229c"
+    },
+    {
+      "path": "_assets/tarot-draw/p11.webp",
+      "bytes": 17688,
+      "sha256": "321041ab6be713ff01714261df5caf28fcd85d8dfe9a9cc5649feda0903fdbac"
+    },
+    {
+      "path": "_assets/tarot-draw/p12.webp",
+      "bytes": 18738,
+      "sha256": "48c13619a09ff6fea488cec6ef25f5e2553d56b91e7ca34583ef41f7fdc527d6"
+    },
+    {
+      "path": "_assets/tarot-draw/p13.webp",
+      "bytes": 35102,
+      "sha256": "bd5a1b47b3b8d918343dcb9f54d8054b06a7c591f397617f2dd0177ed244a216"
+    },
+    {
+      "path": "_assets/tarot-draw/p14.webp",
+      "bytes": 29460,
+      "sha256": "c3fae16ba5b2a650a2aec5e9a9374b3fb0e05ccd047a4c5ffff7d7b6df868f13"
+    },
+    {
+      "path": "_assets/tarot-draw/s01.webp",
+      "bytes": 16178,
+      "sha256": "40260a5b4819a63ca57c6357ccec5060f5e12434129e24efdd881c82bafafdd1"
+    },
+    {
+      "path": "_assets/tarot-draw/s02.webp",
+      "bytes": 17302,
+      "sha256": "253bc10be80876d63cacd6296136ae4e297e9975e44ab72c394d8977478c40df"
+    },
+    {
+      "path": "_assets/tarot-draw/s03.webp",
+      "bytes": 13884,
+      "sha256": "bf6d58882676a44b07acc967bc23b3832375200d6ce07f7299c7b8483c9ec227"
+    },
+    {
+      "path": "_assets/tarot-draw/s04.webp",
+      "bytes": 18174,
+      "sha256": "31f9955339cab963e3bd2039a642b94eae4dcacffa4e3fd74da8024f6c98189e"
+    },
+    {
+      "path": "_assets/tarot-draw/s05.webp",
+      "bytes": 23596,
+      "sha256": "99efe11064ff5aef9104644cbded31fa54c2feff9e6b781ad02a86476b3c09cd"
+    },
+    {
+      "path": "_assets/tarot-draw/s06.webp",
+      "bytes": 19006,
+      "sha256": "b7f3e21433bbda0a4b9898900df1fcef0cf384d920f61dfea5acf099d429f16d"
+    },
+    {
+      "path": "_assets/tarot-draw/s07.webp",
+      "bytes": 17516,
+      "sha256": "8c0c59e1d0a47baf096fff939aae227a784223b4076fa3eb49e969340f5234e7"
+    },
+    {
+      "path": "_assets/tarot-draw/s08.webp",
+      "bytes": 21452,
+      "sha256": "01a1a268215606de58c336cf6acfb927e71319908cc39e2b6a0030e8da0577c3"
+    },
+    {
+      "path": "_assets/tarot-draw/s09.webp",
+      "bytes": 20832,
+      "sha256": "699716956ac38dd96ad3907fd976df5a7700f48927b180c12185bac6ca69bd18"
+    },
+    {
+      "path": "_assets/tarot-draw/s10.webp",
+      "bytes": 20478,
+      "sha256": "679e5e04dca09d77883d47ab01bb96ff9da0b4717bed004ebc85674d13b27e7a"
+    },
+    {
+      "path": "_assets/tarot-draw/s11.webp",
+      "bytes": 21996,
+      "sha256": "645513d3ac5b81e40bd9d309c8f2ce790a787ff1bb89a261ebdaa91919f77bed"
+    },
+    {
+      "path": "_assets/tarot-draw/s12.webp",
+      "bytes": 25326,
+      "sha256": "74345f8b5b1fbd5061d6b8831a51ef4027b1b92eb47a38f63f249def313c5fa0"
+    },
+    {
+      "path": "_assets/tarot-draw/s13.webp",
+      "bytes": 22152,
+      "sha256": "bb5d59d36f6ec01f6c679fc74d5632f72b4d03f92d54db22f139990c45c5aca7"
+    },
+    {
+      "path": "_assets/tarot-draw/s14.webp",
+      "bytes": 24228,
+      "sha256": "c4505d904d2b9a520a1c93174851bed9dd0c22baccf13e945eab856bd370ee4b"
+    },
+    {
+      "path": "_assets/tarot-draw/w01.webp",
+      "bytes": 15938,
+      "sha256": "06a283ee44b2e903e5065e8c2e8ba1bc510133c8500b2b5c06ada86c20446732"
+    },
+    {
+      "path": "_assets/tarot-draw/w02.webp",
+      "bytes": 18384,
+      "sha256": "988473f85f5a276d7a4b87593489a22665b38e752599f795b435cce570e95d45"
+    },
+    {
+      "path": "_assets/tarot-draw/w03.webp",
+      "bytes": 19046,
+      "sha256": "2c5fb0ac6ed85c964fe736681db7da4d7e5bb1cbc2495097d34d1ec40ca10a42"
+    },
+    {
+      "path": "_assets/tarot-draw/w04.webp",
+      "bytes": 20578,
+      "sha256": "7064cc285bf1ff1ce81e1565be735e208bf3282109d24e2252819a8342c04f1b"
+    },
+    {
+      "path": "_assets/tarot-draw/w05.webp",
+      "bytes": 23738,
+      "sha256": "1245ca29463746975707166594abac4bda4fece1b5f156f5e4124f8bc500846e"
+    },
+    {
+      "path": "_assets/tarot-draw/w06.webp",
+      "bytes": 23200,
+      "sha256": "45944e3ac7bf63eaa189cf0ac90504d9655d16131de1ade0fd8a0fd60d2584bb"
+    },
+    {
+      "path": "_assets/tarot-draw/w07.webp",
+      "bytes": 21052,
+      "sha256": "bd17cdbd22f0424d1293a895c85c19c6d1a1044ff6b4459639de8f890cf9a416"
+    },
+    {
+      "path": "_assets/tarot-draw/w08.webp",
+      "bytes": 19918,
+      "sha256": "0bf61b79dca67d95a2b681b913338046a9cf1f76e7ae16fb54ed0cb5f01416f7"
+    },
+    {
+      "path": "_assets/tarot-draw/w09.webp",
+      "bytes": 24804,
+      "sha256": "705c7872ee11bc21fe5afe50d91fd94ccd766d9275c8fd4afd9c90f197c3810f"
+    },
+    {
+      "path": "_assets/tarot-draw/w10.webp",
+      "bytes": 22756,
+      "sha256": "ff9984d18f59826d012a2500f9231fe15466c1f29329b4b38fd9c18ac21befd9"
+    },
+    {
+      "path": "_assets/tarot-draw/w11.webp",
+      "bytes": 18740,
+      "sha256": "cda6ce85730fd1c75a8eecf7492a26ef04b4bade2f4b291e1d4206646b3d35cc"
+    },
+    {
+      "path": "_assets/tarot-draw/w12.webp",
+      "bytes": 23878,
+      "sha256": "721a15eeaa42ec3fd2b9a2aad7fe1f9a1fc0178f1895b90a9db9760343081b95"
+    },
+    {
+      "path": "_assets/tarot-draw/w13.webp",
+      "bytes": 27418,
+      "sha256": "50f8a8fec8b62af08084e9659e161106b6fc9a2ecbfc3536e7c9582d0085d49e"
+    },
+    {
+      "path": "_assets/tarot-draw/w14.webp",
+      "bytes": 27254,
+      "sha256": "3732daacdd8d9e13907f475c50d0fbb9dabb4e1c66307b6d1abcf7226729aa56"
+    },
+    {
+      "path": "_assets/tarot-light/tarot-bg-1.webp",
+      "bytes": 50284,
+      "sha256": "dbfae5f0c3b96eed03fe5438d76cc74404c22d8175d70ef4df3a0cf44bfe542f"
+    },
+    {
+      "path": "_assets/tarot-light/tarot-bg-2.webp",
+      "bytes": 143614,
+      "sha256": "0f02ffa8e1b34e4f338cc2ce194af3ddd825b50307641f7c71e3356c35583e18"
+    },
+    {
+      "path": "_assets/tarot-light/tarot-bg-3.webp",
+      "bytes": 42074,
+      "sha256": "c375170007d88b31da3b2e9afa75e010c9d6b5d7c2595b82002f67064a2625ed"
     },
     {
       "path": "_assets/tarot/c01.webp",
@@ -4237,8 +4642,8 @@
     },
     {
       "path": "css/orig-games.css",
-      "bytes": 24232,
-      "sha256": "19c4931d75c0f011ff246220188e8b0c6c38c3a71b8b332aa4bb57c754f8ee3e"
+      "bytes": 25125,
+      "sha256": "506747efd2287c045ffe42567a5a420638ddbf5650aaa2f86fcf24c0ca7390fb"
     },
     {
       "path": "css/pet-ball.css",
@@ -4302,8 +4707,8 @@
     },
     {
       "path": "css/tarot-page.css",
-      "bytes": 42155,
-      "sha256": "a9a96fbfe25dcdc2d4dde3af4f5f2ec0bffc07a80d61d0e755bb3c6358c6f2b5"
+      "bytes": 42703,
+      "sha256": "c4f4d67f5167c031aa39590d59ec22941e2b8e06bc922ad0838f133be911e79f"
     },
     {
       "path": "css/tarot-page.css.bak",
@@ -4591,6 +4996,11 @@
       "sha256": "c919f4f29a611ae2682d073dfe1f9813289ebca49e0bb453e0cf8847eaf0d8db"
     },
     {
+      "path": "docs/game-assets-r6-sizes.json",
+      "bytes": 2854,
+      "sha256": "db837621a23f4c25f95ef036eb0159b2fb1f423f099c5a6cbcebd6db82069976"
+    },
+    {
       "path": "docs/imprint-integration-spec.md",
       "bytes": 3197,
       "sha256": "dca93281122ece6e8b0d1a50e954fefd82052d3e1f8165401a25be3f0ecdcad9"
@@ -4617,8 +5027,13 @@
     },
     {
       "path": "docs/relationship-integration-20261127.md",
-      "bytes": 8815,
-      "sha256": "58b3dd48a0f1862c427ae5bc2b1f4038a2850780f99921c3835b04e3afaf10b6"
+      "bytes": 8986,
+      "sha256": "ec5e7eced2f2e3696d2ec4471896760831f429f4c873783184ea344a518764e5"
+    },
+    {
+      "path": "docs/relationship-r6-20261128.md",
+      "bytes": 5954,
+      "sha256": "dccaecdd4fde5e1a6cd601d02e5016f0226b89645e9461bc75957acc9f697c61"
     },
     {
       "path": "docs/relationship-spec.md",
@@ -4634,6 +5049,626 @@
       "path": "game-hall.js",
       "bytes": 14217,
       "sha256": "e1bdb2cf6f348fa42ef5f0b4eec7b89a4da05f121361d045656fdcdf03616a99"
+    },
+    {
+      "path": "games/README.md",
+      "bytes": 1854,
+      "sha256": "a0c70b63dee5fe11a7a4fc40655787cf718d63983a7279678e558d59e2185623"
+    },
+    {
+      "path": "games/bar/assets/bar/audio/bar-sfx-v21.mp3",
+      "bytes": 589640,
+      "sha256": "293e4408a5a6193958620a8d1157370ff0e8d005e7bc7bf5e8234d748e7a3c30"
+    },
+    {
+      "path": "games/bar/assets/bar/audio/fireside-v2.mp3",
+      "bytes": 3631826,
+      "sha256": "15e3e37fc0a3fe27777cfa86d80e2d0e24bf601e82b85508529d9db391aadd69"
+    },
+    {
+      "path": "games/bar/assets/bar/default.svg",
+      "bytes": 597,
+      "sha256": "11377f40a9e8f4e41a10d291c44e0d212a518f7b218b8b89f0cd7271cf5e4cc7"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/back-arrow.svg",
+      "bytes": 380,
+      "sha256": "a2dbe3eb55c5a2bee550d7e6086daa0e9e529ff38c07ea5c8b90e97b09be402e"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/button-cancel.svg",
+      "bytes": 359,
+      "sha256": "5109b5b64dc3d7ecebb52be54ff4acf020e5b0d18976e73ce4c43df594348f45"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/button-close.svg",
+      "bytes": 343,
+      "sha256": "761c71a2a86b7ca07abf6c692b3af226970e7e345de36d606dd38b1bee5cc5e6"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/button-confirm.svg",
+      "bytes": 293,
+      "sha256": "33acd97585fd26f23c33543eb607d04fa67b56c7195caecd6317ba7fa8aeae43"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/button-save.svg",
+      "bytes": 316,
+      "sha256": "2bcdb9846c681d4d285c6d8be9e7c81fee68a6db882f199dc5e56a0aa01159e5"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/detail-frame.svg",
+      "bytes": 1584,
+      "sha256": "4011d18a2648edd366f46753118d8c19165577aabbe451341ae1bdc0153dd700"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/edit.svg",
+      "bytes": 1690,
+      "sha256": "d8a6d4264b1e07bdacfbfde1e335703761ff2daa1815444c40d549380280323f"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/editor-frame.svg",
+      "bytes": 397,
+      "sha256": "ec6360c158db1b609d6cad2b6f5200caa9926c88ada0b57391f10550f152e525"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-cup-empty.svg",
+      "bytes": 2340,
+      "sha256": "12e0ebc869c2da4dbfb7eb627a28bf5cf5b99be91043cbac8901ec5b6c4c656b"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-cup-water.svg",
+      "bytes": 2823,
+      "sha256": "b9be1f5e5db4dbce3c2854fb555b4b7ecb246d81be05373dc8a3240ca5cd0e83"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-fog-1.svg",
+      "bytes": 765,
+      "sha256": "ec502c8a23b65fb2e8d3394d6fc8d2c2332b638be5235edae05cac1058435810"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-fog-2.svg",
+      "bytes": 765,
+      "sha256": "9d087c5e016a738b2ff6b6bd061c129ee328418831c11947a067243dc7e26ebb"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-fog-3.svg",
+      "bytes": 761,
+      "sha256": "a18e8b53d27c45c706c1d831d26753b7cc013b4425448640b917c544ef27d12b"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-fog-4.svg",
+      "bytes": 769,
+      "sha256": "355e6ac084f946d88991fa4fcc5653ae2a5a386a34e379ca070dd66dbde62421"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flight-fog-5.svg",
+      "bytes": 756,
+      "sha256": "1081074991436b83809a4fab2e329c57f12dfe4b8ce7f3b20c3e3cb2fb1fc9b5"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/flourish.svg",
+      "bytes": 399,
+      "sha256": "8ade76d356ed10977945c8760e15dadb955c864e9c97da0890a04a99e9cc2583"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/footer-star.svg",
+      "bytes": 542,
+      "sha256": "674b48b448c571f5c9fc388224b7f2894f9bb339c53e3916f2579aaec0f2105f"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-dare.svg",
+      "bytes": 9108,
+      "sha256": "ed17d3b5af46357bc42a03dd5d68c1928f244cd4d35e298dc01e8065186049d5"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-empty-cup.svg",
+      "bytes": 641,
+      "sha256": "5f0fe8579059b138f6f95cabb43ebfa046739856d8b182bd3a1fed5a7937ab2d"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-frame.svg",
+      "bytes": 719,
+      "sha256": "3ae6433911dc4e30056591a33926d0b14e7d5e8e3128db02950d0f4ad95af5b1"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-result-frame.svg",
+      "bytes": 1182,
+      "sha256": "2552efa9a8ceef25b0003cafc2e671768933a5bdb927f0612f124983da767124"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-swap.svg",
+      "bytes": 621,
+      "sha256": "73ffba2e30a3b90842cb0f94250a9e01fc4b60f0a8612749532a46897830bf75"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/game-truth.svg",
+      "bytes": 9361,
+      "sha256": "5c182f6a158e16cb48209f91bf694a48f5099b6bbfe14ec4256d60f3f8430860"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/guide.svg",
+      "bytes": 672,
+      "sha256": "8029823e44fc4e45f9f711ec57eacae3b017f33e0a063787bb2dcd766677d55f"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/header-corners.svg",
+      "bytes": 578,
+      "sha256": "986337d25160737ad2c2f9a6525a1f6265627b4dc1fef9339b8a80843ed1790c"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/menu-frame.svg",
+      "bytes": 719,
+      "sha256": "3ae6433911dc4e30056591a33926d0b14e7d5e8e3128db02950d0f4ad95af5b1"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/music-off.svg",
+      "bytes": 7830,
+      "sha256": "451a428db52585cb6a19333f2ba341781c41c0aae6c5192c586fe2bc2eadb9f2"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/music-on.svg",
+      "bytes": 4796,
+      "sha256": "7b5e98d4e6378e90f5692b7271fd799a1fd0290fb72a4f91804bd44091ca0103"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-base.svg",
+      "bytes": 510,
+      "sha256": "7dc0d56de5b8a8fb0b01d8d382c47c5b6274c20992c029a5c3f20b03cbadb9d3"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-lines.svg",
+      "bytes": 270,
+      "sha256": "75c1834e701352b7e250e0c31d048995d13ad40c4911d22a9683539a6d6b030f"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-ne.svg",
+      "bytes": 383,
+      "sha256": "0aaf5dad97ab5b56cffff25d7d74c8773df770ab463dfac302b5cd65f4be58d4"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-nw.svg",
+      "bytes": 383,
+      "sha256": "c5a4a57da1f7506bbe4264f64118245fdee49563c1b4fada99148113cc270052"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-se.svg",
+      "bytes": 383,
+      "sha256": "7c8bb89d09454908b179e2bda8aac26fb5cb4c5dc65b7d144f938ca7a3bd5205"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/star-sw.svg",
+      "bytes": 383,
+      "sha256": "c4fab290d8bf2fc0614c1cac35487af14522c61c3f7b1cd819ff117cb0ea9b4b"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/strip-change.svg",
+      "bytes": 528,
+      "sha256": "41bf1ef33894220234da4a9f14eb5a5faee49de4ea129e737ea1dc0c544822aa"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/strip-divider.svg",
+      "bytes": 250,
+      "sha256": "507652a51517ac38a6a5ec282371fcad6e41e72cf7d4b5f6f5c933dec5d66030"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/strip-paper-flight.svg",
+      "bytes": 1689,
+      "sha256": "b8c4ddcf857fbeb693ee9c8783eaeeb9109d168e08e9eb21eb86280ee229959c"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/strip-paper.svg",
+      "bytes": 1329,
+      "sha256": "c1d6537ffc5016e86924beb46c8c65cc698bc636a637f96a837bb5a4d885697d"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/wheel-base.svg",
+      "bytes": 6997,
+      "sha256": "bba05762c34798806c7edd495251246dadfb991a023ab9fff29690729fa4e9a5"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/wheel-ornament.svg",
+      "bytes": 810,
+      "sha256": "335da1820e16d39f68cd492705780ccd64fe2e6f548608b33a9690e564282deb"
+    },
+    {
+      "path": "games/bar/assets/bar/ui/wheel-pointer.svg",
+      "bytes": 2776,
+      "sha256": "ab0297df559be18c9fadc31075c9273aa746db39d020e3a563b82c79a36be8ea"
+    },
+    {
+      "path": "games/bar/assets/bar/今日特调.webp",
+      "bytes": 6222,
+      "sha256": "4b471e9f24cbebb96625c0104b8412f40d57fa4a6235c56557d81ddc1c87d681"
+    },
+    {
+      "path": "games/bar/assets/bar/伏特加.webp",
+      "bytes": 6060,
+      "sha256": "56679a3f25cfbd799f25333f35fa0a1ba0971e3e62414d776ae783d09f7d7a42"
+    },
+    {
+      "path": "games/bar/assets/bar/十全大补酒.webp",
+      "bytes": 12656,
+      "sha256": "df3983980dbbb8b28f376c15c4f4eac3f82a84fd88be14feb43c95d01a23bdb1"
+    },
+    {
+      "path": "games/bar/assets/bar/可乐.webp",
+      "bytes": 6688,
+      "sha256": "c13d43cfafb6a70d3570696c2516426c33eac2ae73dcc1426f9f67a17ecb602c"
+    },
+    {
+      "path": "games/bar/assets/bar/啤酒.webp",
+      "bytes": 9520,
+      "sha256": "89968468be4bd4c41dda6077f2a6d8f8480e4f5a6b2f1b842303197f6ac141da"
+    },
+    {
+      "path": "games/bar/assets/bar/墨绿.webp",
+      "bytes": 7456,
+      "sha256": "b900269c443372a0e2b636196b6e27530047b163771f75c0c6641c2e20853ed7"
+    },
+    {
+      "path": "games/bar/assets/bar/威士忌.webp",
+      "bytes": 9498,
+      "sha256": "07f5fa2c7019f1534767a297aef4ea0e23eea7f532f42ebf30b3da426ef004bc"
+    },
+    {
+      "path": "games/bar/assets/bar/普洱.webp",
+      "bytes": 5296,
+      "sha256": "03c79f8ed299c00e31774acc3bbf3ef2c3596d98e24139e110b1fc2c68342e0c"
+    },
+    {
+      "path": "games/bar/assets/bar/梅子酒.webp",
+      "bytes": 4228,
+      "sha256": "7c2428276a50d19a90232bfa65f17087ff6bb0f9b86466da942aa58121a603b9"
+    },
+    {
+      "path": "games/bar/assets/bar/气泡水.webp",
+      "bytes": 5574,
+      "sha256": "aa79db5fe9e05893c942e36c0ca9d33a46ed0fafd89e04fdce4c78b25ee2195a"
+    },
+    {
+      "path": "games/bar/assets/bar/清酒.webp",
+      "bytes": 5128,
+      "sha256": "e4d118179d7306c45ee12b079d2f1cb49ff45b023202aeee1b82c5b6a6f7a658"
+    },
+    {
+      "path": "games/bar/assets/bar/热可可.webp",
+      "bytes": 9562,
+      "sha256": "82d74ace8b632e261d4a16d17d1583b13a238f3d012c66d3bb237309b222bcf1"
+    },
+    {
+      "path": "games/bar/assets/bar/热托蒂.webp",
+      "bytes": 9834,
+      "sha256": "4480e528bd0e18ecd83c05cc3e85220e0201dd03c09036ddf8e3c8ffef1a7f19"
+    },
+    {
+      "path": "games/bar/assets/bar/白兰地.webp",
+      "bytes": 7690,
+      "sha256": "0a3d82ce15a68236bc94629f8c181831ef7ce27147491a10396d24f169c641b5"
+    },
+    {
+      "path": "games/bar/assets/bar/白水.webp",
+      "bytes": 7462,
+      "sha256": "ae931201d346c23bd343e7fec59aa59f6c6e7dded4b8dc37520b9f9a1d1c88ea"
+    },
+    {
+      "path": "games/bar/assets/bar/盲品.webp",
+      "bytes": 6708,
+      "sha256": "32eae8426593d35d78bee4e9ed0f3d69968dea175a858dfe57a807090f9a8e42"
+    },
+    {
+      "path": "games/bar/assets/bar/红糖姜茶.webp",
+      "bytes": 9650,
+      "sha256": "135f914f91af602e5d360f3841921354b68141b346725079ff4639d9b4dc3a02"
+    },
+    {
+      "path": "games/bar/assets/bar/红茶.webp",
+      "bytes": 4790,
+      "sha256": "415d96f01a9d0f2ec9180b8267e15ae956ab29eb0e3be05c68301c491efa9b0a"
+    },
+    {
+      "path": "games/bar/assets/bar/绿茶.webp",
+      "bytes": 6560,
+      "sha256": "8b0375922c0f7ee7486ca97fd5220a95e68ad5e4e4f0a87463e65ba135f1aead"
+    },
+    {
+      "path": "games/bar/assets/bar/莫斯科骡子.webp",
+      "bytes": 8724,
+      "sha256": "35b543ef6a4b8542e5dd4976261753c3731259c7e1ccb695e5072568cb6f3645"
+    },
+    {
+      "path": "games/bar/assets/bar/葡萄架.webp",
+      "bytes": 5598,
+      "sha256": "148b27666baa38e9a82ed9704cb73071883b55bb00b1eb6e4e20d3ef57128fd7"
+    },
+    {
+      "path": "games/bar/assets/bar/醒酒丸.webp",
+      "bytes": 4732,
+      "sha256": "a59b4ab8958f23f1d532e32f3879d4abbe4f618c04f5500ecb022524c30454a3"
+    },
+    {
+      "path": "games/bar/assets/bar/金汤力.webp",
+      "bytes": 8322,
+      "sha256": "845fb40216ba3888ac7eeb3314e445edc888873180fb11e3077c358400af6599"
+    },
+    {
+      "path": "games/bar/assets/bar/长岛冰茶.webp",
+      "bytes": 8398,
+      "sha256": "683d4f1dceb024a625b2de084e7eda1f6e8ef0af2b6ffc51cf3d83447ca0f31a"
+    },
+    {
+      "path": "games/bar/assets/bar/黑朗姆.webp",
+      "bytes": 10894,
+      "sha256": "e48bb356945ae232f454c0b4d3ae40080331df163d67fda174f206218a199246"
+    },
+    {
+      "path": "games/bar/assets/bar/龙舌兰.webp",
+      "bytes": 3494,
+      "sha256": "2aefef945585a02f18311d4cb252b87378f51f6384a204d33a1a363cd057d7e5"
+    },
+    {
+      "path": "games/bar/assets/fonts/Caveat-latin.woff2",
+      "bytes": 77188,
+      "sha256": "0ae8a4b74cbdd091941d3ae9094942a612c8ccd158280a44b225b25426144c6c"
+    },
+    {
+      "path": "games/bar/assets/fonts/MamoKai-sub-ui.woff2",
+      "bytes": 173492,
+      "sha256": "b365de8b5644504bb7695ec07ea2721e92506a63e7fac79bbd5e4e0dea7dfed5"
+    },
+    {
+      "path": "games/bar/assets/fonts/MamoSongti-sub-ui.woff2",
+      "bytes": 239608,
+      "sha256": "977438b605634fb09215520fb98b641ad7be49f05511897eb010b191e64df070"
+    },
+    {
+      "path": "games/bar/assets/fonts/MamoWenKai-sub-ui.woff2",
+      "bytes": 147284,
+      "sha256": "c61a6d0e34090b7adc2b816cf0f6bcf3dd44ef857e88a494a3de5fda480f3246"
+    },
+    {
+      "path": "games/bar/assets/fonts/PlayfairDisplay-Italic-latin.woff2",
+      "bytes": 63992,
+      "sha256": "27e988bf99419b26bc3bef87b60ccd2b71335af880235c61c01158749a9504d3"
+    },
+    {
+      "path": "games/bar/assets/fonts/PlayfairDisplay-latin.woff2",
+      "bytes": 67208,
+      "sha256": "c3b1e34d2367a0e27448c312938f215899bb98e913f7a7a6f77566aa4f72e858"
+    },
+    {
+      "path": "games/bar/assets/home/amber-frame.svg",
+      "bytes": 1400,
+      "sha256": "a3df2371d2d0a3cbdb6c229b45c7838971593116dc4cdf477c79302632e3ba92"
+    },
+    {
+      "path": "games/bar/assets/home/bar-shelves-v3.webp",
+      "bytes": 128848,
+      "sha256": "633de25ddd4c27a7eb4da378d81d1b2ba61a5e9080708b70179b3ebe8b21b67c"
+    },
+    {
+      "path": "games/bar/assets/home/scene-mask.svg",
+      "bytes": 273,
+      "sha256": "48c55aec2b6305444bac2062c6e2de84ea13bb24432bb6279b04bff176c7a2cf"
+    },
+    {
+      "path": "games/bar/assets/home/scene-ornament.svg",
+      "bytes": 773,
+      "sha256": "07025495a62f126362d5390b8350eccda20ab1131680c8532e012530f232d6ec"
+    },
+    {
+      "path": "games/bar/assets/home/scene-outline.svg",
+      "bytes": 320,
+      "sha256": "cf12c396161420105684ba59ce2f9c1a58535b91d09a592a5d24b8590888bfbf"
+    },
+    {
+      "path": "games/bar/bar-audio.js",
+      "bytes": 10916,
+      "sha256": "8889d130bf054e17bbc5af0cce7c0787dd6801b629b16502b5d91e201e08de42"
+    },
+    {
+      "path": "games/bar/bar-bank.js",
+      "bytes": 3265,
+      "sha256": "e37b6c51da8a36abe4f63a4ba288b734ab3d2761de2fe115005e3eb270a011a1"
+    },
+    {
+      "path": "games/bar/bar-dice.js",
+      "bytes": 5466,
+      "sha256": "97738341f9b4bbad2752848ca0cba826054ca774445d0a2cb6810e3ea55de412"
+    },
+    {
+      "path": "games/bar/bar-flight.css",
+      "bytes": 10077,
+      "sha256": "eea4118f16b331c822f2179fb907f3cfd7dddb8f4fc24e4746ce51cb54eb5d43"
+    },
+    {
+      "path": "games/bar/bar-flight.js",
+      "bytes": 13234,
+      "sha256": "5d5194bc261cbaf73d4a6a1eb8f88331b91c0898ee4b30bda8646be5e53fdbfc"
+    },
+    {
+      "path": "games/bar/bar-game-engine.js",
+      "bytes": 2010,
+      "sha256": "92a02683f68ab7a623ae0ec19c0921e18f2416ad4901d352bcce95d2fbe4da2e"
+    },
+    {
+      "path": "games/bar/bar-games.css",
+      "bytes": 18022,
+      "sha256": "d4588e0168e087411254297b49e065157caae63088d5bc1cac87301ba06ad3c0"
+    },
+    {
+      "path": "games/bar/bar-games.js",
+      "bytes": 27765,
+      "sha256": "303b0739c61e64bb41c457e7348c57c29d03ec98dbe13a31d6420466eb011ce4"
+    },
+    {
+      "path": "games/bar/bar-result.css",
+      "bytes": 963,
+      "sha256": "c69abe45fc83f5a21a35475d0f2f76dd5c6507ecb7b63bb7ede10b8b40f41908"
+    },
+    {
+      "path": "games/bar/bar-result.js",
+      "bytes": 4337,
+      "sha256": "3dd35ad0445773ccd6dc0b57c7792c53dbe65538d85ffebfb7f05264e7d3058c"
+    },
+    {
+      "path": "games/bar/bar-strip.css",
+      "bytes": 4289,
+      "sha256": "0619779b26949dcaf2b8e13aeccf5db3c63300232adbb68a524668adddea26ae"
+    },
+    {
+      "path": "games/bar/bar-strip.js",
+      "bytes": 3989,
+      "sha256": "cd56dff45a10f5d3b9fc58fc24def18f8db8bea4110ebc4a4ae56ca93d9759c7"
+    },
+    {
+      "path": "games/bar/bar-ui.css",
+      "bytes": 19154,
+      "sha256": "994a7cdf9e6607bdf2b816d938814b5c414a562553d0458c5cfea6487dd965da"
+    },
+    {
+      "path": "games/bar/bar-ui.js",
+      "bytes": 25637,
+      "sha256": "c3b127552901e085c1fdf608e9e5c2f15114549545cb63a98743402c455f6e93"
+    },
+    {
+      "path": "games/bar/bar-wheel.css",
+      "bytes": 7144,
+      "sha256": "60148a0b0033298d1bd4030990847323fb96cae9a1385b132cd772dc4fce6efd"
+    },
+    {
+      "path": "games/bar/bar-wheel.js",
+      "bytes": 16020,
+      "sha256": "3a7ab99e12c785b23bbda39b4b11e45645d308bed4644e26c635a7829f32adbc"
+    },
+    {
+      "path": "games/bar/index.html",
+      "bytes": 16747,
+      "sha256": "28fc7a71b9da2b635766b9f2fe2feaa0243fe8794715bf17b1e3330a6e3068cb"
+    },
+    {
+      "path": "games/candy/assets/candyjar/candies.json",
+      "bytes": 105999,
+      "sha256": "cf49aa769d70810638d26d1dc699224dad0a2cd7f446fd0e54a01495d28a0f4c"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/back-arrow.svg",
+      "bytes": 415,
+      "sha256": "e38a1737458a7f0801bea8b2ac0923e7bb7b63d767a2733b118f3e7008513403"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/cn-plaque.svg",
+      "bytes": 4805,
+      "sha256": "2e42882fd96d874852983ab74ba48b5cca3224cff3b4d8f81134f1edde96ef19"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/dex-gem.svg",
+      "bytes": 266,
+      "sha256": "7abfefa12e630c98cf3b25bb2524ff1647f1a83ea84276b73f3d3884857c8835"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/dex-gem3.svg",
+      "bytes": 270,
+      "sha256": "6b69b5a93865fcd1f99a3534570c7cfbfb3807654f8bb4d7671b3cad3350915c"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/dex-tabline.svg",
+      "bytes": 352,
+      "sha256": "027f281ba3a1b77e9b2e48d62d10c7881fab22fee436f39b81c248e52a011bfb"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/dex-tag.svg",
+      "bytes": 571,
+      "sha256": "2ce53558c4cc812e3ab596c18669b1cfbe5b0482d6176557789dfef36bd36efc"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/dex-wave.svg",
+      "bytes": 18252,
+      "sha256": "eab658977ee009192aaa1ec0691d30e48df849f385b9a9fc7407d3b4853e1df5"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/halftone-tint.webp",
+      "bytes": 92318,
+      "sha256": "dc672171c38adab05bf37a38947893b314f9c410574a2f8bfbb3b57e61f63c85"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/murphy-dex.svg",
+      "bytes": 723,
+      "sha256": "2078c7a415e975db0de6ccd46fb77b1629ed09552f1e146a07872929278f1333"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/pick-arrow.svg",
+      "bytes": 371,
+      "sha256": "7c7f475e6889fc7218234d7f4c89a955c6e1d4066ddb033e990a7c7f4224a803"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/reveal-wave.svg",
+      "bytes": 18134,
+      "sha256": "338d59ff10a159b1dbe6c4707b096ed1f9bb0c7c9e320c5773233b2147561e12"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/rope-left.svg",
+      "bytes": 215,
+      "sha256": "3f6759b3c165aea79076452a9cd0e45df5552abaad01f361fc5126b4bc4e8a65"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/rope-right.svg",
+      "bytes": 217,
+      "sha256": "b99995c00477a180fe54d0cbd122b380382e5f0679128dc3bbbc21ad64caadd8"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/title-wave.svg",
+      "bytes": 18239,
+      "sha256": "34bdea1a17fbb32620405d083626f5a499d2839bb7db593670bc6066515ae7bf"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/today-fill.svg",
+      "bytes": 403,
+      "sha256": "d2d042ea789bf82b380f77aa9dfedb8d7c432cd84fbcce1752315ea0fb5a77a4"
+    },
+    {
+      "path": "games/candy/assets/candyjar/ui/today-inner.svg",
+      "bytes": 439,
+      "sha256": "42206a6fd2f6e3d3404955adb488f5ffea85bf46e656d88f7d52316852d7c940"
+    },
+    {
+      "path": "games/candy/assets/fonts/Caveat-latin.woff2",
+      "bytes": 77188,
+      "sha256": "0ae8a4b74cbdd091941d3ae9094942a612c8ccd158280a44b225b25426144c6c"
+    },
+    {
+      "path": "games/candy/assets/fonts/MamoWenKai-sub-ui.woff2",
+      "bytes": 550496,
+      "sha256": "ee6150c90baaf80077ce78d0e34b072c2eb77634c53251b78f5cf6cb952c403c"
+    },
+    {
+      "path": "games/candy/assets/fonts/PlayfairDisplay-Italic-latin.woff2",
+      "bytes": 63992,
+      "sha256": "27e988bf99419b26bc3bef87b60ccd2b71335af880235c61c01158749a9504d3"
+    },
+    {
+      "path": "games/candy/assets/fonts/PlayfairDisplay-latin.woff2",
+      "bytes": 67208,
+      "sha256": "c3b1e34d2367a0e27448c312938f215899bb98e913f7a7a6f77566aa4f72e858"
+    },
+    {
+      "path": "games/candy/index.html",
+      "bytes": 190727,
+      "sha256": "b123fe440f403335287e82df2d10bc7c728782d450d035427b76472e1d7f9c2d"
+    },
+    {
+      "path": "games/game-runtime.js",
+      "bytes": 1602,
+      "sha256": "30920417596790dfca968d2dafd8d3fd94875cc409f9b6458c4c57c0443e53d3"
+    },
+    {
+      "path": "games/vendor/OrbitControls-0160.js",
+      "bytes": 29901,
+      "sha256": "ad0c12f8963998aab44920592c3fbbd07f9e6dc66508f0979af8bce31ffa54ab"
+    },
+    {
+      "path": "games/vendor/three-0160.module.min.js",
+      "bytes": 670681,
+      "sha256": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
     },
     {
       "path": "img/app-cover-compass.jpg",
@@ -5447,8 +6482,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 13025,
-      "sha256": "e2dff2b890f1f02eb3bed48472a7aa61787d265c9b6612454c2eba9007eef4f2"
+      "bytes": 13182,
+      "sha256": "2b771ebebdf25bbe0c026040a0853a76b6de856795d6cae31fbe9de96cdba2f1"
     },
     {
       "path": "index.html.bak",
@@ -5707,8 +6742,8 @@
     },
     {
       "path": "js/orig-games.js",
-      "bytes": 66944,
-      "sha256": "855beade94038b63052348f92db4af587018f33d6411408edba479cbfb9343ca"
+      "bytes": 68418,
+      "sha256": "7718f248c4a626ac77b8a22a53be0fe6d13ebbe5e54f2bb20f8446bc1a044b54"
     },
     {
       "path": "js/pet-ball.js",
@@ -5737,8 +6772,13 @@
     },
     {
       "path": "js/relationship-context-router.js",
-      "bytes": 9693,
-      "sha256": "175304b0853a85519b06e11bca7ef62c2c9630c04a782b6ad4fceec6dca3b789"
+      "bytes": 10626,
+      "sha256": "ff1f3f20c10c466ca803fc0b629dc3722252f5ede08a46572e5669610b2b3158"
+    },
+    {
+      "path": "js/relationship-dynamics.js",
+      "bytes": 13050,
+      "sha256": "fc9bc47c037bd1ceea3eb5705134865c9381d87449ae243eeeb2f347f8d06a53"
     },
     {
       "path": "js/relationship-garden-host.js",
@@ -5747,8 +6787,13 @@
     },
     {
       "path": "js/relationship-generation.js",
-      "bytes": 10837,
-      "sha256": "b759b97700e56c4ed810c924fdd1e86afb5daa40a3c455c7097d42b5d8176806"
+      "bytes": 14932,
+      "sha256": "60eafab74b5cf11c5f52bb1d19789b7510361265107a9a45ed81c6bd81fdc188"
+    },
+    {
+      "path": "js/relationship-knowledge.js",
+      "bytes": 4474,
+      "sha256": "a385fd985bd983c385441c8856e285d1c5c040b6665cff1e0babed4849e9cf9f"
     },
     {
       "path": "js/relmap-v4-contract.js",
@@ -5763,7 +6808,7 @@
     {
       "path": "js/relmap-v4-entry.js",
       "bytes": 4015,
-      "sha256": "96b2a5a5f82037f053e6d28eb01591ae12628e3c7c21c6fad5584fcb34b3cab4"
+      "sha256": "8cabb169488c3c69d3b2ed5042e7465accbfe56be870c486d62fab76d37bce53"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -5787,8 +6832,8 @@
     },
     {
       "path": "js/settings.js",
-      "bytes": 156028,
-      "sha256": "e2272540a64c6668374dcad01b918dff619a1d7f2efdac403b5f872c32280cfd"
+      "bytes": 156174,
+      "sha256": "c578382d48705ba9d50a6fa051af2d6ffe301fcbba85b54d211c34f51f43ac3d"
     },
     {
       "path": "js/shili-assets.js",
@@ -5927,8 +6972,8 @@
     },
     {
       "path": "js/tarot-page.js",
-      "bytes": 109688,
-      "sha256": "1136e51e3af075ec4a63ad6de9fc6ac4faf5f2e9dc9d786cb096dccdc23615f4"
+      "bytes": 111889,
+      "sha256": "3122ba24f72f5d6542ba23dad968f17264226568fab6d4412b54b84391834e1b"
     },
     {
       "path": "js/tarot-page.js.bak",
@@ -6262,8 +7307,8 @@
     },
     {
       "path": "relmap-v4-full/app.js",
-      "bytes": 69605,
-      "sha256": "11c6534ccf0c160b8308a479bec43056b407030936f48602964d9bc121460552"
+      "bytes": 73949,
+      "sha256": "9b94628d0e2c78e4551b306d9d4aa908d3f5521203893722c692c48884f0302c"
     },
     {
       "path": "relmap-v4-full/assets/analysis-v2.webp",
@@ -6424,6 +7469,11 @@
       "path": "relmap-v4-full/assets/garden-script.woff",
       "bytes": 22656,
       "sha256": "ec8c671e9af999a0706527f665744d7cded4ec59e6a439551a3d99dc93f1d03e"
+    },
+    {
+      "path": "relmap-v4-full/assets/garden-title-ui.woff",
+      "bytes": 48448,
+      "sha256": "63fb6f0df3c9d2e612e85cb3c5d263284248a8c3ca6b0dacbb4af18309f51c48"
     },
     {
       "path": "relmap-v4-full/assets/garden-title.woff",
@@ -6648,7 +7698,7 @@
     {
       "path": "relmap-v4-full/index.html",
       "bytes": 1413,
-      "sha256": "3e6f1d37ef22f181c24e62c220f4fd4366b93f74fbd0138e4fdb7f534581a18b"
+      "sha256": "d5658461054afdf4d437689d0e9cc7614b67a8759fe06ef8f78c0779272f2908"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -6667,13 +7717,13 @@
     },
     {
       "path": "relmap-v4-full/phone-adapter.js",
-      "bytes": 1338,
-      "sha256": "86e6903964f6f4d56c664f6e5d67c39e2fcc9a2d80e916e4334a1c70d2dc4f51"
+      "bytes": 1592,
+      "sha256": "063c8534c0c46a93ec22b4daeafa80f97706333bbded04774fc5321888182f03"
     },
     {
       "path": "relmap-v4-full/relationship-identities.css",
-      "bytes": 2906,
-      "sha256": "1e9b428ee05ee1e086009dda02b01214cda3b9a6e6eb7be1339cb47b599a9794"
+      "bytes": 3899,
+      "sha256": "cd5d85b6d1fe60d84a3b63bbf3a3c9b6d565928c1ff11465c978f79d4244cda3"
     },
     {
       "path": "relmap-v4-full/scene-layout.css",
@@ -6682,8 +7732,8 @@
     },
     {
       "path": "relmap-v4-full/title-design.css",
-      "bytes": 6419,
-      "sha256": "ba6bfbb7df1884b8d181ffa71f41a5100f5fd6008982e6cf3b717269c0e19826"
+      "bytes": 6422,
+      "sha256": "deb899d99792cebdae8724a446f62724ace13b53c5255741bfeb67c6c548a31e"
     },
     {
       "path": "relmap-v4-full/ui.css",
@@ -6701,9 +7751,19 @@
       "sha256": "2c4647abe37c6252ac8abeba85343f1ca0e062663434a0bcbbde5eb11d6133ed"
     },
     {
+      "path": "server-game-proxy.cjs",
+      "bytes": 1546,
+      "sha256": "5885fec9b3a95dcefbd8262f80f5c7763749df7079050685183bd1df49aaa4b9"
+    },
+    {
+      "path": "server-static-cache.cjs",
+      "bytes": 1276,
+      "sha256": "0b500f2769f4f2789763099812a1b27657c00e6c3560d120f2bb3326fccf1590"
+    },
+    {
       "path": "server.js",
-      "bytes": 8832,
-      "sha256": "7527b599621ee8d30b841a12537f652ce80d29c0cee66fd38ca16472231f83c2"
+      "bytes": 8679,
+      "sha256": "0769803db6e1924d383e9110fefc86d22500c61adbb5595da97ea5fa19d2ff88"
     },
     {
       "path": "service.js",
@@ -6982,8 +8042,8 @@
     },
     {
       "path": "verification/check-chat-timeout.mjs",
-      "bytes": 3496,
-      "sha256": "6941554cb8540f6865c21ffc99fc09ceadf71af0fdf345864fe32d651669b84b"
+      "bytes": 3412,
+      "sha256": "cc3b6d8ca2fbc0eaf701acdc73d065375313bb85bb0853d6c7f1306e0d89db07"
     },
     {
       "path": "verification/check-ensemble-perspective.mjs",
@@ -6992,8 +8052,8 @@
     },
     {
       "path": "verification/check-garden-integration.mjs",
-      "bytes": 1002,
-      "sha256": "178f3533e7c57b3492e5b8105294cf10313f2817286b98ad0c313c804c3d9720"
+      "bytes": 1058,
+      "sha256": "c65fb9ad6309e4a17aaed6b28f2083704425faa84c1b6785b166e84b22fbb304"
     },
     {
       "path": "verification/check-local-context-estimate.mjs",
@@ -7014,6 +8074,11 @@
       "path": "verification/check-memory-summary-x.mjs",
       "bytes": 5865,
       "sha256": "ca3fe776f02ad0a19dca3aee5c25a6698be15d0b77257b1f743ba608f68478b0"
+    },
+    {
+      "path": "verification/check-minigame-runtime.mjs",
+      "bytes": 3199,
+      "sha256": "a66c229092ad0c2ced7adb7668630a965ed11de21f8b630aee9883b82ac371a0"
     },
     {
       "path": "verification/check-miss-you-deep.mjs",
@@ -7037,8 +8102,8 @@
     },
     {
       "path": "verification/check-opening-server.mjs",
-      "bytes": 1703,
-      "sha256": "39656ef93f15f0e9f806af1cb03a43c4f9facf66d8d2077c17d05069e993e3b7"
+      "bytes": 1713,
+      "sha256": "f87ed67e09230084b9b154a557d550d5e34709d30421010b328667406154891a"
     },
     {
       "path": "verification/check-opening-sound.mjs",
@@ -7071,6 +8136,11 @@
       "sha256": "7ebc0ad2ff7cc9c3aeb7c8486c4ccbf02edc4261917ca58e243287aaa83a407a"
     },
     {
+      "path": "verification/check-tarot-stream.mjs",
+      "bytes": 2211,
+      "sha256": "796c4685ac82478f0a304d49ee53cd2274d98ec86670084b86111d67864050ea"
+    },
+    {
       "path": "verification/check-time-durability.mjs",
       "bytes": 1278,
       "sha256": "47b3f9078186c35509819c6bce41add56be3248604e0af125be1b79681d0a9ec"
@@ -7087,8 +8157,8 @@
     },
     {
       "path": "verification/garden-browser.html",
-      "bytes": 8284,
-      "sha256": "57c157bf3e7b14171014d377f1254c822a85e765a7a735ec5b588b77106c9ebf"
+      "bytes": 10375,
+      "sha256": "a0c5f552005a3e93bbaf4c485c9d8fe17ea83c86cef3e1b7847826be950b31b2"
     },
     {
       "path": "verification/garden-tests/bridge.test.cjs",
@@ -7126,6 +8196,11 @@
       "sha256": "c8c7c9c1a5f607adb01b7128b9381f826e4ce511bb118922efd70471eacd770c"
     },
     {
+      "path": "verification/garden-tests/generation-runtime.test.cjs",
+      "bytes": 11003,
+      "sha256": "3ee92c406f8ba42d48863517fece0d4ef0151a6e58f4ff1d14f82bf06f2d522a"
+    },
+    {
       "path": "verification/garden-tests/host.test.cjs",
       "bytes": 8536,
       "sha256": "3244f677e16c41ae90f9bf7c4c402a724bfd1b53ad99b8e5ea8f73c9449c8424"
@@ -7141,6 +8216,16 @@
       "sha256": "30f203c86d25485f5601b98dff7f5e5ce9f484c627d38b80e44223cbf8015f7f"
     },
     {
+      "path": "verification/minigame-backend-fixture.js",
+      "bytes": 1670,
+      "sha256": "2d27a90ab2f473e7d2ffc95d14085f4f153b1cd5fd550b9f1a79d94d5e3a59e0"
+    },
+    {
+      "path": "verification/minigame-browser.html",
+      "bytes": 2444,
+      "sha256": "407fb72163991fd73c27810123606cf4922ae246da9bc19bcbccb1edb8a0882a"
+    },
+    {
       "path": "verification/miss-you-browser.html",
       "bytes": 7435,
       "sha256": "121d3acc30b11b654d45c05d1b6e8c03fb49435ad90d5e28577e99c47f9f9930"
@@ -7149,6 +8234,16 @@
       "path": "verification/miss-you-ui-host.js",
       "bytes": 1331,
       "sha256": "12143f1bfdd382e00787a2d0b4221084e5e577d97b89d88c2acb52340844c5a2"
+    },
+    {
+      "path": "verification/r6-evidence/R6_Checked_Pages.jpg",
+      "bytes": 202706,
+      "sha256": "35862626b977e4454edfe48ecb6e29010e0962e7707ff7cbfbf1236f023206c5"
+    },
+    {
+      "path": "verification/r6-evidence/project-checks.txt",
+      "bytes": 7627,
+      "sha256": "48e74dc4ce32cb6b27a14ec7a9598fe6893115c49048ff9bfe36857180fd185f"
     },
     {
       "path": "version.json",
@@ -7295,5 +8390,11 @@
   ],
   "note": "Full source preserves tracked base and all R3 source files. Manifest excludes its own hash.",
   "publication_target": "codex/phone-repair-20261127",
-  "chat_timeout_ms": 240000
+  "chat_timeout_ms": 240000,
+  "original_base_commit": "e66c34b707a3667835b17862ab14b452a206494e",
+  "client_refresh_days": 2,
+  "api_requests_per_manual_generation": 1,
+  "extra_api_requests_per_chat_change": 0,
+  "subjective_profiles": "persisted; existing profiles regenerated only by user",
+  "webgl_cloud_verification": "unsupported; Android 3D untested"
 }

@@ -180,13 +180,13 @@ function svgFallbackFace(card){
 
 function cardFaceHTML(card, reversed, opts){
   opts = opts || {};
-  var src = artPath(card);
+  var src = opts.defer?'_assets/tarot-draw/'+String(card.id).toLowerCase()+'.webp':artPath(card);
   var fb = svgFallbackFace(card);
   return ''+
     '<div class="tarot-card-face'+(reversed ? ' tarot-reversed-content' : '')+'">'+
       (reversed ? '<div class="tarot-card-plate-dir tarot-rev">逆位</div>'
                 : '<div class="tarot-card-plate-dir tarot-up">正位</div>')+
-      '<img class="tarot-card-img" src="'+esc(src)+'" alt="'+esc(card.zh)+'" loading="lazy" '+
+      '<img class="tarot-card-img" '+(opts.defer?'data-card-src':'src')+'="'+esc(src)+'" alt="'+esc(card.zh)+'" decoding="async" loading="lazy" width="350" height="600" '+
         'onerror="this.onerror=null;this.src=\''+fb.replace(/'/g, '%27')+'\'">'+
       (opts.plate === false ? '' :
       '<div class="tarot-card-plate">'+
@@ -262,9 +262,9 @@ function ornament(){
    BACKGROUND MANAGER — 三段背景 + 明暗墨色模式
    =================================================================== */
 var BG_IMAGES = {
-  1: '_assets/tarot-bg-1.webp',   /* 问卜：白纸拼贴 */
-  2: '_assets/tarot-bg-2.webp',   /* 抽牌：黑星空星盘 */
-  3: '_assets/tarot-bg-3.webp'    /* 解读：教堂彩窗 */
+  1: '_assets/tarot-light/tarot-bg-1.webp',   /* 问卜：白纸拼贴 */
+  2: '_assets/tarot-light/tarot-bg-2.webp',   /* 抽牌：黑星空星盘 */
+  3: '_assets/tarot-light/tarot-bg-3.webp'    /* 解读：教堂彩窗 */
 };
 var currentBg = 0;
 
@@ -277,7 +277,7 @@ function ensureBgLayers(root){
     var layer = document.createElement('div');
     layer.className = 'tarot-bg-layer';
     layer.setAttribute('data-bg', String(k));
-    layer.style.backgroundImage = 'url("'+BG_IMAGES[k]+'")';
+    layer.dataset.image = BG_IMAGES[k];
     root.appendChild(layer);
   }
   var veil = document.createElement('div');
@@ -286,9 +286,10 @@ function ensureBgLayers(root){
 }
 
 function setTarotBg(root, n){
-  if(!n || n === currentBg) return;
+  if(!n || n === currentBg&&root.querySelector('.tarot-bg-on')) return;
   currentBg = n;
   ensureBgLayers(root);
+  var nextLayer=root.querySelector('[data-bg="'+n+'"]');if(nextLayer&&!nextLayer.style.backgroundImage)nextLayer.style.backgroundImage='url("'+nextLayer.dataset.image+'")';
   root.querySelectorAll('.tarot-bg-layer').forEach(function(l){
     l.classList.toggle('tarot-bg-on', l.getAttribute('data-bg') === String(n));
   });
@@ -299,13 +300,15 @@ function setTarotBg(root, n){
 /* ===================================================================
    CHARACTER INTEGRATION
    =================================================================== */
-var _characters = [];
+var _characters = [], _characterOwner=null;
 
 async function loadCharacters(){
-  if(_characters.length) return _characters;
+  var owner=String(window._wechatUid||'');if(!owner)return[];
+  if(_characters.length&&_characterOwner===owner)return _characters;
   try{
     if(window.db && window.db.characters){
-      _characters = await window.db.characters.where('type').equals('char').toArray();
+      _characters = (await window.db.characters.where('type').equals('char').toArray()).filter(c=>!c.deleted&&!c.isDeleted&&(c.ownerUid==null||String(c.ownerUid)===owner));_characterOwner=owner;
+      if(String(window._wechatUid)!==owner){_characters=[];return[];}
     }
   }catch(e){ console.warn('[tarot] load characters:', e); }
   return _characters;
@@ -640,7 +643,7 @@ function renderArcSelect(root){
 
   var cardsHTML = deck.map(function(c,i){
     return '<div class="tarot-arc-card" data-idx="'+i+'">'+
-      '<div class="tarot-arc-card-inner">'+ cardBackHTML() + cardFaceHTML(c, false) +'</div>'+
+      '<div class="tarot-arc-card-inner">'+ cardBackHTML() + cardFaceHTML(c, false, {defer:true}) +'</div>'+
     '</div>';
   }).join('');
 
@@ -678,6 +681,7 @@ function renderArcSelect(root){
   layoutArc();
 
   /* ---- 拖动旋转 ---- */
+  var layoutFrame=0;function scheduleArcLayout(){if(!layoutFrame)layoutFrame=requestAnimationFrame(function(){layoutFrame=0;layoutArc();});}
   function onDown(e){
     var t = e.touches ? e.touches[0] : null;
     var p = t || e;
@@ -707,7 +711,7 @@ function renderArcSelect(root){
     arc.lastT = now;
     arc.offset -= dx / arc.metrics.rx;         /* 位移换算成弧度 */
     arc.velocity = (-dx / arc.metrics.rx) / dt * 16;
-    layoutArc();
+    scheduleArcLayout();
     if(e.cancelable) e.preventDefault();
   }
   function onUp(e){
@@ -744,7 +748,7 @@ function renderArcSelect(root){
   window.addEventListener('mouseup', onWinUp);
   stage.addEventListener('wheel', function(e){
     arc.offset += e.deltaY / arc.metrics.rx;
-    layoutArc();
+    scheduleArcLayout();
     if(e.cancelable) e.preventDefault();
   }, {passive:false});
 
@@ -819,6 +823,7 @@ function renderArcSelect(root){
     if(!it || it.picked) return;
     if(state.selected.length >= need) return;
     it.picked = true;
+    var faceImage=it.node.querySelector('[data-card-src]');if(faceImage){faceImage.src=faceImage.dataset.cardSrc;faceImage.loading='eager';faceImage.removeAttribute('data-card-src');}
 
     var reversed = Math.random() < 0.30;
     it.node.querySelector('.tarot-card-face').classList.toggle('tarot-reversed-content', reversed);
@@ -875,6 +880,7 @@ function renderArcSelect(root){
     window.removeEventListener('mouseup', onWinUp);
     window.removeEventListener('tarot-arc-teardown', teardownOnce);
     stopInertia();
+    if(layoutFrame){cancelAnimationFrame(layoutFrame);layoutFrame=0;}
     arc.root = null;
     arc.cards = [];
   });
@@ -1151,6 +1157,9 @@ async function streamChat(root, bodyEl, messages, opts){
     if(opts.system)messages=[{role:'system',content:opts.system}].concat(messages);
   }
 
+  var timedOut=false;
+  var timeout=window.setTimeout?window.setTimeout(function(){timedOut=true;abortCtrl.abort();},240000):null;
+  try {
   var response = await fetch(cfg.url+'/chat/completions',{
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
@@ -1174,13 +1183,21 @@ async function streamChat(root, bodyEl, messages, opts){
   var decoder = new TextDecoder();
   var buffer = '';
   var out = '';
-  var paintQueued = false;
+  var paintQueued = false, paintTimer=null, finished=false, lastPaint=0;
   var paint = function () {
-    paintQueued = false;
-    bodyEl.innerHTML = mdToHtml(out) + '<span class="tarot-cursor"></span>';
-    var sc = root.querySelector('.tarot-reading-scroll');
-    if (sc) sc.scrollTop = sc.scrollHeight;
+    paintQueued=false;if(finished||abortCtrl.signal.aborted)return;
+    lastPaint=Date.now();
+    var sc=root.querySelector('.tarot-reading-scroll');
+    var follow=!sc||sc.scrollHeight-sc.scrollTop-sc.clientHeight<72;
+    bodyEl.innerHTML=mdToHtml(out)+'<span class="tarot-cursor"></span>';
+    if(sc&&follow)sc.scrollTop=sc.scrollHeight;
   };
+  function schedulePaint(){
+    if(paintQueued)return;paintQueued=true;
+    var delay=Math.max(0,80-(Date.now()-lastPaint));
+    if(delay)paintTimer=setTimeout(function(){paintTimer=null;requestAnimationFrame(paint);},delay);
+    else requestAnimationFrame(paint);
+  }
 
   while(true){
     var result = await reader.read();window.RelationshipContextRouter?.assertActive(opts);
@@ -1198,7 +1215,7 @@ async function streamChat(root, bodyEl, messages, opts){
         var delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta;
         if(delta && delta.content){
           out += delta.content;
-          if (!paintQueued) { paintQueued = true; requestAnimationFrame(paint); }
+          schedulePaint();
         }
       }catch(e){}
     }
@@ -1215,8 +1232,10 @@ async function streamChat(root, bodyEl, messages, opts){
       }catch(e){}
     }
   }
+  finished=true;if(paintTimer)clearTimeout(paintTimer);
   bodyEl.innerHTML = mdToHtml(out);
   return {ok:true, text:out};
+  }catch(error){if(timedOut){var timeoutError=new Error('请求超时：240 秒内塔罗解读未完成，请重试');timeoutError.name='TimeoutError';throw timeoutError;}throw error;}finally{finished=true;if(timeout)window.clearTimeout(timeout);if(paintTimer)clearTimeout(paintTimer);}
 }
 
 async function fetchReading(root){
@@ -1497,6 +1516,7 @@ function teardownTarotSession(){
 /* ===================================================================
    ENTRY POINT
    =================================================================== */
+document.addEventListener('wanwan-wechat-identity-changed',function(){teardownTarotSession();_characters=[];_characterOwner=null;document.getElementById('tarot-page')?.remove();currentBg=0;});
 window.showTarotPage = function(){
   var existing = document.getElementById('tarot-page');
   teardownTarotSession();
@@ -1512,7 +1532,7 @@ window.showTarotPage = function(){
   closeBtn.addEventListener('click',function(){
     if(state.abortCtrl) state.abortCtrl.abort();
     stopArc(root);
-    root.remove();
+    teardownTarotSession();currentBg=0;root.remove();
   });
   root.appendChild(closeBtn);
 
@@ -1530,7 +1550,7 @@ window.showTarotPage = function(){
   var app = document.getElementById('app') || document.body;
   app.appendChild(root);
 
-  ensureBgLayers(root);
+  currentBg=0;ensureBgLayers(root);
   resetState();
   renderQuestion(root);
 };

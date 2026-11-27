@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import {Writable} from 'node:stream';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
-const nativeRequire=createRequire(import.meta.url);let handler;
+const nativeRequire=createRequire(path.resolve('server.js'));let handler;
 const stubHttp={createServer:fn=>{handler=fn;return{listen(){}}}};
 vm.runInNewContext(fs.readFileSync('server.js','utf8'),{
  require:name=>name==='./cleanup-legacy-shili.cjs'?{}:name==='http'?stubHttp:nativeRequire(name),

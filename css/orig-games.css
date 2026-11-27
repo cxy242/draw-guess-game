@@ -1267,3 +1267,6 @@
 .og-chat-sheet .miss-compose.og-miss-compose {
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.04);
 }
+
+/* A phone toolbar needs two rows: role/back first, then all five actions. */
+.og-topbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px 10px}.og-who{justify-self:end;max-width:100%}.og-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;min-width:0;overflow:visible}.og-act{min-width:0;padding:7px 3px;font-size:12px;white-space:normal;line-height:1.35}.og-game-page{height:100%;height:100dvh;max-width:100vw}.og-frame{flex:1 1 0;height:0;min-height:0;min-width:0}.og-sheet{max-width:100%;max-height:calc(100% - 30px)}.og-sheet-body{min-height:0;overflow:auto}.og-chat-head{flex-wrap:wrap}.og-chat-head-right{flex-wrap:wrap;min-width:0}.og-play-row,.og-play-field{min-width:0}.og-play-row input,.og-play-row select,.og-play-field input,.og-play-field select{max-width:100%;min-width:0}.og-who-avatar{flex-shrink:0}

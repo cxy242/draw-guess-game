@@ -3384,7 +3384,10 @@ async function fetchAI(cfg, messages, opts) {
           })
         })
       : []
-    if (!requestedCalls.length || !toolsEnabled) return readAIResponseText(json)
+    if (!requestedCalls.length || !toolsEnabled) {
+      var responseText = readAIResponseText(json)
+      return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
+    }
 
     var assistantToolMessage = {
       role: 'assistant',

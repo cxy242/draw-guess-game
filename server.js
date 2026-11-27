@@ -3,6 +3,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const {proxyGame}=require('./server-game-proxy.cjs');
+const {staticPayload}=require('./server-static-cache.cjs');
 
 const PORT = process.env.PORT || 3001;
 const ROOT = path.join(__dirname);
@@ -89,6 +91,8 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
+
+  if(proxyGame(req,res))return;
 
   // --- imprint-memory bridge routes ---
   if (req.method === 'POST' && req.url === '/api/memory/enhanced-search') {
@@ -189,14 +193,9 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(filePath).pipe(res);
       return;
     }
-    const data = fs.readFileSync(filePath);
-    const noCache = ext === '.html' || ext === '.json' || ext === '.js' || ext === '.css';
-    res.writeHead(200, {
-      'Content-Type': mime,
-      'Access-Control-Allow-Origin': '*',
-      'Cache-Control': /^assets[\\/]shili[\\/]optimized[\\/].+\.[a-f0-9]{12}\.webp$/.test(relative) ? 'public, max-age=31536000, immutable' : noCache ? 'no-cache, no-store, must-revalidate' : 'public, max-age=86400'
-    });
-    res.end(data);
+    const payload=staticPayload(filePath,relative,ext,mime,req);
+    res.writeHead(payload.status,payload.headers);
+    res.end(req.method==='HEAD'?undefined:payload.data);
   } catch (e) {
     res.writeHead(404);
     res.end('Not Found');

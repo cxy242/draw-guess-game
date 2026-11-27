@@ -73,8 +73,7 @@ window.OrigGames = {
   },
 
   gameUrl: function (kind) {
-    var host = window.location && window.location.hostname ? window.location.hostname : '103.153.36.142';
-    return 'http://' + host + ':' + (kind === 'bar' ? this.BAR_PORT : this.CANDY_PORT) + '/';
+    return '/games/' + (kind === 'bar' ? 'bar' : 'candy') + '/index.html?v=20261128-r6';
   },
 
   apiBase: function (kind) {
@@ -159,7 +158,7 @@ window.OrigGames = {
       list = [];
     }
     return (list || []).filter(function (c) {
-      return !self.isUserRecord(c) && Boolean(c && (c.name || c.id));
+      return !self.isUserRecord(c) && Boolean(c && (c.name || c.id)) && !c.deleted && !c.isDeleted && (c.ownerUid == null || String(c.ownerUid) === String(window._wechatUid));
     });
   },
 
@@ -224,10 +223,11 @@ window.OrigGames = {
     var parts = [];
     try {
       if (window.db && window.db.messages && ch && ch.id != null) {
+        var owner=String(window._wechatUid||''),chats=await window.db.chats?.toArray()||[];
+        var chatIds=new Set(chats.filter(c=>String(c.ownerUid)===owner&&String(c.charId)===String(ch.id)).map(c=>String(c.id)));
         var allMsgs = await window.db.messages.toArray();
-        var related = (allMsgs || []).filter(function (m) {
-          return m && (String(m.charId) === String(ch.id) || String(m.characterId) === String(ch.id) || String(m.chatId) === String(ch.id));
-        });
+        if(String(window._wechatUid)!==owner)throw Error('微信账号已切换');
+        var related = (allMsgs || []).filter(function(m){return m&&!m.deleted&&!m.isDeleted&&chatIds.has(String(m.chatId))&&(m.ownerUid==null||String(m.ownerUid)===owner);});
         var recent = related.slice(-20);
         if (recent.length > 0) {
           var lines = recent.map(function (m) {
@@ -1399,6 +1399,20 @@ window.OrigGames = {
 
     document.body.appendChild(page);
     this.bindGamePageEvents(page, kind, ch);
+    this.observeFrame(page,kind);
+  },
+
+  observeFrame: function(page,kind){
+    var frame=page.querySelector('.og-frame'),note=page.querySelector('[data-og-bubble-text]');
+    frame.title=kind==='bar'?'微醺酒馆':'因果律软糖罐';frame.loading='eager';
+    var timer=setTimeout(function(){if(page.isConnected&&!frame.dataset.ready&&note)note.textContent='画面还在加载，可点刷新重试。';},10000);
+    function receive(event){if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.kind!==kind)return;
+      if(event.data.type==='phone-game:ready'){frame.dataset.ready='1';clearTimeout(timer);}
+      if(event.data.type==='phone-game:graphics-error'&&note)note.textContent='当前浏览器无法启动3D画面，可返回后换用支持3D的浏览器。';
+      if(event.data.type==='phone-game:backend-error'&&note)note.textContent='画面已加载，游戏服务暂未连接，请稍后重试。';
+    }
+    window.addEventListener('message',receive);
+    var observer=new MutationObserver(function(){if(!page.isConnected){clearTimeout(timer);window.removeEventListener('message',receive);observer.disconnect();}});observer.observe(document.body,{childList:true});
   },
 
   bindGamePageEvents: function (page, kind, ch) {

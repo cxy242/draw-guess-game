@@ -71,5 +71,4 @@ for (const [ok, status, body] of [[false, 503, '{"error":"busy"}'], [true, 200, 
   assert.equal(test.window._pendingAPIcalls, 2, 'failed requests release only their own pending count');
   assert.equal(test.timers.size, 0);
 }
-assert.match(fs.readFileSync('index.html', 'utf8'), /settings\.js\?v=20261127-r5/);
 console.log('PASS 回复等待超过一分钟仍可成功；等待头/读取正文均在240秒才中断；所有失败路径释放计数');

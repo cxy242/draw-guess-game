@@ -1,5 +1,5 @@
 /* Display typography is separate from controls. English is used only four times. */
-@font-face{font-family:GardenTitle;src:url(assets/garden-title.woff) format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:GardenTitle;src:url(assets/garden-title-ui.woff) format('woff');font-weight:400;font-display:swap}
 @font-face{font-family:GardenScript;src:url(assets/garden-script.woff) format('woff');font-weight:400;font-display:swap}
 :root{--display:GardenTitle,"Noto Serif CJK SC","Songti SC",serif;--script:GardenScript,Georgia,serif}
 .heading-copy h1,.phone[data-page] .heading-copy h1{font-family:var(--display);font-weight:400;font-size:35px;line-height:1.55;letter-spacing:.115em;word-break:keep-all;overflow-wrap:normal;margin-bottom:5px;font-synthesis:none}

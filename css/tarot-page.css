@@ -1281,3 +1281,6 @@
   .tarot-reveal-card-visual.tarot-reveal-glow { animation: none; }
   .tarot-cursor { animation: none; }
 }
+
+/* Stable backgrounds and lightweight movement on phones. Original art remains visible. */
+.tarot-bg-layer{transform:none;transition:opacity .4s ease;contain:paint}.tarot-bg-layer.tarot-bg-on{transform:none}.tarot-bg::after{animation:none;inset:0}.tarot-arc-card{transition:opacity .2s ease}.tarot-arc-card:active:not(.tarot-arc-picked){filter:none}.tarot-arc-card.tarot-arc-dim{filter:none}.tarot-card-img{object-fit:cover}.tarot-reading-body,.tarot-ai-body{overflow-wrap:anywhere}.tarot-close,.tarot-settings-btn{min-width:44px;min-height:44px}
