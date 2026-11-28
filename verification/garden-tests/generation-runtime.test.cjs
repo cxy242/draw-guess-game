@@ -12,9 +12,9 @@ const output=(portrait='我记得林夏陪我练琴。')=>({people:[{key:'lin',n
 test('one call combines persona and actor-owned memories, generates scored relations and permanent subjective profiles',async()=>{
  const f=setup();f.data.characters[2].description='阿月是一个喜欢钢琴的人。';
  f.data.memories.push({id:20,ownerUid:'11',charId:2,status:'active',sourceAt:123456,content:'林夏陪我练琴，我越来越信任她。'}, {id:21,ownerUid:'11',charId:'02',content:'另一个人的秘密',createdAt:123}, {id:22,ownerUid:'11',charId:2,visibility:'private',content:'用户私有秘密',createdAt:123}, {id:23,ownerUid:'11',charId:2,content:'未来秘密',sourceAt:99999999999999});
- let calls=0,received;f.root.callAI=async(messages,opts)=>{calls++;received=JSON.parse(messages[0].content);assert.equal(opts.maxTokens,12000);return JSON.stringify(output());};
+ let calls=0,received;f.root.callAI=async(messages,opts)=>{calls++;received=JSON.parse(messages[0].content);assert.equal(opts.maxTokens,24000);return JSON.stringify(output());};
  const result=await f.root.RelationshipGeneration.generate('11',actor,{force:true});
- assert.equal(calls,1);assert.equal(result.memoryCount,2);assert.ok(received.sources.some(x=>x.id==='memory:20'));assert.ok(!JSON.stringify(received).includes('别人的秘密'));assert.ok(!JSON.stringify(received).includes('另一个人的秘密'));assert.ok(!JSON.stringify(received).includes('用户私有秘密'));assert.ok(!JSON.stringify(received).includes('未来秘密'));
+ assert.equal(calls,1);assert.equal(result.memoryCount,2);assert.equal(JSON.stringify(received).split('林夏陪我练琴，我越来越信任她。').length-1,1,'memory evidence is sent once, without duplicating the entire source body');assert.ok(received.sources.some(x=>x.id==='memory:20'));assert.ok(!JSON.stringify(received).includes('别人的秘密'));assert.ok(!JSON.stringify(received).includes('另一个人的秘密'));assert.ok(!JSON.stringify(received).includes('用户私有秘密'));assert.ok(!JSON.stringify(received).includes('未来秘密'));
  const lin=f.data.npcCharacters.find(x=>x.name==='林夏');assert.ok(lin);assert.equal(f.data.relationships.find(x=>x.targetId===lin.id).affinity,72);
  const K=f.root.RelationshipKnowledge,views=await K.perspectives('11',actor);assert.equal(views.entries[0].portrait,'我记得林夏陪我练琴。');assert.deepEqual(Array.from(views.entries[0].sourceIds),['memory:20']);
  await f.root.RelationshipGeneration.generate('11',actor);assert.equal(calls,1);
@@ -72,4 +72,43 @@ test('two-day refresh cannot replace fresh chat with an older memory, but a late
  await f.root.RelationshipGeneration.refreshDue('11');assert.equal(f.data.relationships.find(r=>r.id===5).affinity,75);
  f.data.config.find(r=>r.key===stamp).value.updatedAt=Date.now()-3*864e5;f.data.memories.find(m=>m.id===20).sourceAt=600;
  await f.root.RelationshipGeneration.refreshDue('11');assert.equal(f.data.relationships.find(r=>r.id===5).affinity,72);
+});
+
+test('detailed familiarity dossier retains grounded sections and named-person tail beyond the old 1500-character limit',async()=>{
+ const f=setup(),quote='林夏陪我练琴，我越来越信任她。';f.data.memories.push({id:20,ownerUid:'11',charId:2,sourceAt:100,content:quote});
+ const portrait='我眼里的林夏。'.repeat(240)+'【长档案末尾：她愿意陪我练习】';
+ f.root.callAI=async(messages)=>{const prompt=JSON.parse(messages[0].content);assert.match(prompt.perspectiveGuide.lengthGuide,/600–1000/);const o=output(portrait);Object.assign(o.relations[0].perspective,{familiarity:'熟悉',sections:[{title:'相处与习惯',content:'她会陪我练琴，我因此越来越信任她。',evidence:quote,sourceIds:['memory:20']},{title:'伪造私密信息',content:'这是没有证据的秘密',evidence:'不存在的证据'}]});return JSON.stringify(o);};
+ await f.root.RelationshipGeneration.generate('11',actor,{force:true});const views=await f.root.RelationshipKnowledge.perspectives('11',actor);assert.equal(views.entries[0].familiarity,'熟悉');assert.equal(views.entries[0].sections.length,1);assert.equal(views.entries[0].portrait,portrait);
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'林夏是什么样的人？'}],{charId:2});assert.ok(opts.system.includes('【长档案末尾：她愿意陪我练习】'));assert.ok(opts.system.includes('相处与习惯'));assert.ok(!opts.system.includes('没有证据的秘密'));
+ const pub=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'林夏是什么样的人？'}],{charId:2,relationshipScene:'x'});assert.ok(!pub.system.includes('长档案末尾'));
+});
+
+test('long dossiers share one request budget across actors without changing the saved full profiles',async()=>{
+ const f=setup(),other={kind:'character',id:7},target={kind:'npc',id:'lin'};
+ f.data.characters.push({id:7,type:'char',ownerUid:'11',name:'小北'});
+ f.data.npcCharacters.push({id:'lin',ownerUid:'11',name:'林夏'});
+ const entry={to:target,portrait:'长认识'.repeat(4000),knownFacts:['已知事实'.repeat(200)],unknowns:['未知'.repeat(250)],sections:Array.from({length:10},(_,i)=>({title:'维度'+i,content:'相处细节'.repeat(1000),evidence:'原句'.repeat(700)})),generatedAt:Date.now()};
+ for(const a of [actor,other])f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',a),value:{entries:[structuredClone(entry)]}});
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'林夏来找你们。'}],{relationshipActorRefs:[actor,other],relationshipScene:'ensemble'});
+ const facts=JSON.parse(opts.system.match(/\n(\{[^\n]+\})\n<\/relationship-context>/)[1]);
+ assert.equal(facts.roleKnowledge.length,2);
+ assert.ok(facts.roleKnowledge.every(r=>r.subjectiveProfiles.length===1));
+ assert.ok(facts.roleKnowledge.reduce((n,r)=>n+JSON.stringify(r.subjectiveProfiles).length,0)<=32000);
+ assert.ok(facts.roleKnowledge.every(r=>r.subjectiveProfiles[0].portrait.length>1500));
+ assert.equal((await f.root.RelationshipKnowledge.perspectives('11',actor)).entries[0].sections.length,10);
+});
+
+test('historical graph requests cannot borrow a character dossier learned later',async()=>{
+ const f=setup(),r=new C.Repository(f.host.createStorage(C));await r.open('11');await r.snapshot('1970-01-01T01:00:00Z','virtual');
+ f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',actor),value:{entries:[{to:user,portrait:'未来才知道的经历',generatedAt:Date.now()}]}});
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[],{charId:2,shiliAtTime:3600001});
+ assert.ok(opts.system.includes('朋友'));assert.ok(!opts.system.includes('未来才知道的经历'));
+});
+
+test('reusing request options does not treat a previously injected name as a fresh mention or speaker',async()=>{
+ const f=setup();
+ const first=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'阿月今天怎么样？'}],{});
+ assert.ok(first.system.includes('阿月'));
+ const next=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'今天的天气如何？'}],{system:first.system});
+ assert.ok(!next.system.includes('<relationship-context>'));
 });

@@ -1,14 +1,14 @@
 {
   "date": "2026-11-28",
-  "version": "R6",
+  "version": "6.10.0",
   "repository": "cxy242/draw-guess-game",
   "branch": "codex/phone-repair-20261127",
-  "base_commit": "c3e84533e00497604cc011c957ff83ff3a68524c",
+  "base_commit": "2d8fe6a9566801b06e05df53f7f1a0358cd4866c",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
   "apk_rebuilt": false,
-  "file_count_including_manifest": 1656,
+  "file_count_including_manifest": 1710,
   "files": [
     {
       "path": ".github/workflows/lint.yml",
@@ -67,8 +67,8 @@
     },
     {
       "path": "RELATIONSHIP_README_20261127.md",
-      "bytes": 671,
-      "sha256": "b5b6aa8d15f43cca2b5162ff09e5ed97444817a8cb9eb1f1bf59944f3c45271c"
+      "bytes": 1172,
+      "sha256": "2e609adf627e93c9bd844449e1476eff0f42728d829a1ab154c62f3086a5f9f8"
     },
     {
       "path": "_assets/tarot-bg-1.webp",
@@ -887,8 +887,88 @@
     },
     {
       "path": "about.js",
-      "bytes": 6575,
-      "sha256": "224eb9e5deed57ad6fa808ae3b33433a70155d5d6f0ac7be6443961f06565ca3"
+      "bytes": 6521,
+      "sha256": "bb9af6d0d2f3cc8fcd6b51a736298da3ffca1e3ad61a834c0b054ca27f2515a7"
+    },
+    {
+      "path": "assets/opening/v15/GPL-2.txt",
+      "bytes": 17984,
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+    },
+    {
+      "path": "assets/opening/v15/GUST-FONT-LICENSE.TXT",
+      "bytes": 1377,
+      "sha256": "49ea6cb9257bbee0a3979c48a774cd221550ac1c20c95549efe45fc99cc18050"
+    },
+    {
+      "path": "assets/opening/v15/LatinModern-copyright.txt",
+      "bytes": 7332,
+      "sha256": "2551c7f71a86d431aaf15f4e2e9526e2eb0f5532146b33e3f9e4b64bdfe11d08"
+    },
+    {
+      "path": "assets/opening/v15/TimGM6mb-copyright.txt",
+      "bytes": 2307,
+      "sha256": "6ef01652619cf29b289a9403cd2ab59550fa3e2c30844c67292eea5421f993e9"
+    },
+    {
+      "path": "assets/opening/v15/Yueyue_V15_Mix.mp3",
+      "bytes": 491146,
+      "sha256": "469830a43a6dab79f5b3dad6b2e851d633b611c20ed71c287638bf3a5a65d150"
+    },
+    {
+      "path": "assets/opening/v15/assets.js",
+      "bytes": 67432,
+      "sha256": "08364abd5733a7a2cac0357e69ef2c569f107ee458723c0d312b4991244a71aa"
+    },
+    {
+      "path": "assets/opening/v15/audio-events.json",
+      "bytes": 1891,
+      "sha256": "10aef1e85cfdaa145c615b5f89d57dde64e4f5c6c3294b03949b1c05ec7523b5"
+    },
+    {
+      "path": "assets/opening/v15/integration.json",
+      "bytes": 999,
+      "sha256": "cd50d57b22b291993865f5b8adce9904de41644a8bedcd12c6d5e5cfaf8e4e51"
+    },
+    {
+      "path": "assets/opening/v15/moon-new.webp",
+      "bytes": 1165964,
+      "sha256": "0eb2cb5723cab3e86ab022a780e74e4fe62fa5835b04be87f0740216df843583"
+    },
+    {
+      "path": "assets/opening/v15/piano-new.webp",
+      "bytes": 582008,
+      "sha256": "6c9514d433d955d75a7b935fda90af3d71e434495a55f13817b630e9c400092c"
+    },
+    {
+      "path": "assets/opening/v15/player.js",
+      "bytes": 13719,
+      "sha256": "03348cfc431468564ee9d13265297d23c0dd0fe38f559416cf50a03798f87c2d"
+    },
+    {
+      "path": "assets/opening/v15/scene.js",
+      "bytes": 20778,
+      "sha256": "3e2bc4968e07e017e8cff25377f2f78dc2875d0f45dd2c6ae527e42f928df714"
+    },
+    {
+      "path": "assets/opening/v15/splash-model.json",
+      "bytes": 3207,
+      "sha256": "55eefe5c35945903f14b436231cd0d695cd04e635b92a5630e85e4aec76b2b56"
+    },
+    {
+      "path": "assets/opening/v15/先看这里.md",
+      "bytes": 2564,
+      "sha256": "3744d82ce3b6ae1d143957526906fa5e7e8de01af4591f65f6e95ed397fe389f"
+    },
+    {
+      "path": "assets/opening/v15/动作与素材坐标.md",
+      "bytes": 1270,
+      "sha256": "1d97d8d653493d4b2b67006f1752744a3270b80b9626b937dec9bbb14ebe9323"
+    },
+    {
+      "path": "assets/opening/v15/素材与声音来源.md",
+      "bytes": 1269,
+      "sha256": "fa8b416e36b696de6d1e5c99c036bfecaebd8041c08d4968525244dcb2922bba"
     },
     {
       "path": "assets/opening/yueyue-opening-34959.mp4",
@@ -4581,6 +4661,11 @@
       "sha256": "5e38bf9cc56401f3894b73d4025810bc293f34c91a13cb50e5d838cfe2c1f7fa"
     },
     {
+      "path": "css/game-hall-addon.css",
+      "bytes": 2289,
+      "sha256": "c86d228c885ac969fb1f7ef8f531a314d1062d455ea4965704d2dcf6e4f2a093"
+    },
+    {
       "path": "css/game-hall.css",
       "bytes": 6114,
       "sha256": "0457e78f6a52ffc3bee1ddedc55ce77456483c144162068e448b998d7db5d7c6"
@@ -4604,6 +4689,11 @@
       "path": "css/imessage.css",
       "bytes": 20587,
       "sha256": "526e08e8b2286ad80ef66aebbe71997cb8957fb9af7f5099b711c6e57752977c"
+    },
+    {
+      "path": "css/imitator-td.css",
+      "bytes": 15040,
+      "sha256": "8aaff9771182c1bbfbd96aae9e41e6ff7670c34436ebb87b2b0f2ecadd0d9a0d"
     },
     {
       "path": "css/ins-page.css",
@@ -4636,6 +4726,11 @@
       "sha256": "df5f4d0dd1f3cc6c3f8f322b9a5a96d5df693448aac63e9916f6cfbc2fcc66d3"
     },
     {
+      "path": "css/opening-code.css",
+      "bytes": 1277,
+      "sha256": "3d64f275bc984002fb1b77d10988e3f8867d5c2192740edd833ae024d803ece3"
+    },
+    {
       "path": "css/opening-video.css",
       "bytes": 1733,
       "sha256": "a132f153aad0f1d3a494becdc4d57127e7893c1895075ad7fbf8785f9634a071"
@@ -4659,6 +4754,16 @@
       "path": "css/phone.css",
       "bytes": 36695,
       "sha256": "555b7a64a4ed50551efdf2ab295dd6b457091715aaaafdc66e25c66b49bcdfc3"
+    },
+    {
+      "path": "css/pilulier.css",
+      "bytes": 9186,
+      "sha256": "7d74e64c58f86835f4f2f1ae82836070734c3dc4816310876e234434724282f0"
+    },
+    {
+      "path": "css/rainholm-fish.css",
+      "bytes": 10585,
+      "sha256": "eaf978fe1776dd44e64aa6c5437aa5c3b39fb74749f24d21cd360ad960e55042"
     },
     {
       "path": "css/relmap-v4-pages.css",
@@ -4719,6 +4824,11 @@
       "path": "css/terminal.css",
       "bytes": 16408,
       "sha256": "11b709342334ecd9e3a5f9483cd8541f6db68d946606a9e4023b89595b07b144"
+    },
+    {
+      "path": "css/tiaoxiang.css",
+      "bytes": 17930,
+      "sha256": "d8747315ff93c62bb370c21accbc5672203885a75c854240c364b93167027218"
     },
     {
       "path": "css/time-book.css",
@@ -5011,6 +5121,11 @@
       "sha256": "a01302ec4d6761f438bda7c34f84c60ec743faf11071be4d179fdbb430d78c22"
     },
     {
+      "path": "docs/minigames-integration-6.10.0.md",
+      "bytes": 5987,
+      "sha256": "0f1f1038b548abe7606fadc7210d944c3d320254f94f10a34bfc640d898f59cb"
+    },
+    {
       "path": "docs/miss-you-audit-r4-20261127.md",
       "bytes": 7859,
       "sha256": "322a02df00db7c413eb4d8ad0e01da1747df08824ba815c4162dc04a6592e6cf"
@@ -5034,6 +5149,16 @@
       "path": "docs/relationship-r6-20261128.md",
       "bytes": 5954,
       "sha256": "dccaecdd4fde5e1a6cd601d02e5016f0226b89645e9461bc75957acc9f697c61"
+    },
+    {
+      "path": "docs/relationship-r7-6.9.4.md",
+      "bytes": 4989,
+      "sha256": "607068e55f25c455870c052371f1bb346ac8d219702455b95150cdbf31527de1"
+    },
+    {
+      "path": "docs/relationship-resume-6.9.5.md",
+      "bytes": 4158,
+      "sha256": "b10e70f390137fca623019812d3724ef57fb86cdbb48b54a0c77cfe0b0a0a999"
     },
     {
       "path": "docs/relationship-spec.md",
@@ -5472,8 +5597,8 @@
     },
     {
       "path": "games/bar/bar-dice.js",
-      "bytes": 5466,
-      "sha256": "97738341f9b4bbad2752848ca0cba826054ca774445d0a2cb6810e3ea55de412"
+      "bytes": 5711,
+      "sha256": "de0bad5132f8a0145251704998b4221dc91e74ca0f8fa5dcef0b15f05e0938e5"
     },
     {
       "path": "games/bar/bar-flight.css",
@@ -5542,8 +5667,8 @@
     },
     {
       "path": "games/bar/index.html",
-      "bytes": 16747,
-      "sha256": "28fc7a71b9da2b635766b9f2fe2feaa0243fe8794715bf17b1e3330a6e3068cb"
+      "bytes": 16662,
+      "sha256": "0ea19412c2f8c2a5f35059024438d380d16626c1794ee69ed97a5ddb43a912cf"
     },
     {
       "path": "games/candy/assets/candyjar/candies.json",
@@ -5652,13 +5777,13 @@
     },
     {
       "path": "games/candy/index.html",
-      "bytes": 190727,
-      "sha256": "b123fe440f403335287e82df2d10bc7c728782d450d035427b76472e1d7f9c2d"
+      "bytes": 191011,
+      "sha256": "a7b829b3656b1af5c80ca973f0300677d6b5230b72c2699c16e60a53585d0e35"
     },
     {
       "path": "games/game-runtime.js",
-      "bytes": 1602,
-      "sha256": "30920417596790dfca968d2dafd8d3fd94875cc409f9b6458c4c57c0443e53d3"
+      "bytes": 1724,
+      "sha256": "cb3b19d162c82b9ea92eb3040dc75058dc984cb3af0abc015987a60213e7f7ee"
     },
     {
       "path": "games/vendor/OrbitControls-0160.js",
@@ -6482,8 +6607,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 13182,
-      "sha256": "2b771ebebdf25bbe0c026040a0853a76b6de856795d6cae31fbe9de96cdba2f1"
+      "bytes": 13321,
+      "sha256": "6c94cce63cc522ff1a8de5c6a14f665c6138b2f32f06029e57bf9046daadb56a"
     },
     {
       "path": "index.html.bak",
@@ -6492,8 +6617,8 @@
     },
     {
       "path": "js/about.js",
-      "bytes": 6575,
-      "sha256": "2630518784b63c8c894d7317bb9152e111c7da81ff07a4f3970ec14a8d17d042"
+      "bytes": 6521,
+      "sha256": "bb9af6d0d2f3cc8fcd6b51a736298da3ffca1e3ad61a834c0b054ca27f2515a7"
     },
     {
       "path": "js/anime.min.js",
@@ -6636,14 +6761,19 @@
       "sha256": "af9324ce63bb87f330643c04a9062ca17b3be32826234012197ced595eb0f83a"
     },
     {
+      "path": "js/game-hall-addon.js",
+      "bytes": 7941,
+      "sha256": "6a37950670dfa29f3d2bfa67509d2c409fa3b18b8c468acc30ee9e4ce3396f50"
+    },
+    {
       "path": "js/game-hall.js",
       "bytes": 16447,
       "sha256": "835e33a6f8170ecd32b7874410232224227f467b55b998c7384d2590f3d1e510"
     },
     {
       "path": "js/home.js",
-      "bytes": 209982,
-      "sha256": "bc43238e47ee625ad518fef3f451c33f7f00ae9b3f94fe1f9d8217fb472a7b8e"
+      "bytes": 210389,
+      "sha256": "9915df5cd0e9e5e6364f756cad849cbe43b40ca1bb09c734420c321c80947627"
     },
     {
       "path": "js/icity.js",
@@ -6653,17 +6783,22 @@
     {
       "path": "js/ig-page.js",
       "bytes": 193424,
-      "sha256": "6c8127522309aafca04663dc86dd0d414ebf6be8c6b065de8ae84e445d886d6f"
+      "sha256": "187c08b51423165979f561274d1f05c983cf6911845915d5ea7fbcdae4c4aaea"
     },
     {
       "path": "js/imessage.js",
-      "bytes": 70207,
-      "sha256": "5bb7f5e895e807f46dd9e8e2c46d1aa361dd5382c34832651e70bc811fcc9470"
+      "bytes": 70563,
+      "sha256": "1911366b613980f1e2bcc6014d030015ae0c5cdc7693ba8f0405505d65369d9a"
     },
     {
       "path": "js/imessage.js.bak",
       "bytes": 37477,
       "sha256": "38a4e69fbd4c6e0e33e12ea435fc2fed18c57c68b6e5c567d7ff6658e413a273"
+    },
+    {
+      "path": "js/imitator-td.js",
+      "bytes": 100658,
+      "sha256": "22e4bf4e91f6f94d1397d890b4daab1cef28e76c7a6a569f807630148628f987"
     },
     {
       "path": "js/ins-page.js",
@@ -6682,8 +6817,8 @@
     },
     {
       "path": "js/main.js",
-      "bytes": 29866,
-      "sha256": "e79e30aaeca72baf82dd0f85080629bb13a3f038c9b16afd192d8e17cae860ee"
+      "bytes": 29869,
+      "sha256": "d81a44023d54d1c8fe0da4a9f0f36b634620007eb21a3d2b6babdc28548606be"
     },
     {
       "path": "js/memory-maintenance.js",
@@ -6716,6 +6851,11 @@
       "sha256": "666b159689a50f07316f122fffa8be3f1c52de060c2f004deae742a55b7d833d"
     },
     {
+      "path": "js/minigame-ai-bridge.js",
+      "bytes": 10701,
+      "sha256": "6e9aaac605e39a299c43beb33bb6757f76393a5c3572cbfe90ccc75abd22d00d"
+    },
+    {
       "path": "js/miss-you.js",
       "bytes": 108098,
       "sha256": "f61815776a67289056774d12866678642da1cc1060018d349ffe718348f9bc61"
@@ -6736,14 +6876,19 @@
       "sha256": "7f94a2124c0cf7d78256576a0993850b125f1c1c79675b19d0f8d6f00a0a5dd1"
     },
     {
+      "path": "js/opening-code.js",
+      "bytes": 3245,
+      "sha256": "f0a740ec85a0e28051b2e9688fc78828281c71fe0bb411bd9fad674454b1da2c"
+    },
+    {
       "path": "js/opening-video.js",
       "bytes": 5646,
       "sha256": "e3508656b245471bb1c2e36f2e2d9cddedcf6a53c62fe559295fc6eca0a897ab"
     },
     {
       "path": "js/orig-games.js",
-      "bytes": 68418,
-      "sha256": "7718f248c4a626ac77b8a22a53be0fe6d13ebbe5e54f2bb20f8446bc1a044b54"
+      "bytes": 69201,
+      "sha256": "b2d8e3450194062da3cfb43254a8ebd73db2e4871c7f59dc575d0ca33a8ff0d0"
     },
     {
       "path": "js/pet-ball.js",
@@ -6771,9 +6916,19 @@
       "sha256": "64dabda6f2a1206e567b465f68da7c2c17aefcafc2ede48a07690521522c4857"
     },
     {
+      "path": "js/pilulier.js",
+      "bytes": 21989,
+      "sha256": "8ee7a94a347f07e081febd48869467af9fa3c5ebf4002199c147c38dc3231438"
+    },
+    {
+      "path": "js/rainholm-fish.js",
+      "bytes": 51112,
+      "sha256": "eac83f810bee6471f6e282292e6a1942afe0f7974750d3f9891b69791a893c23"
+    },
+    {
       "path": "js/relationship-context-router.js",
-      "bytes": 10626,
-      "sha256": "ff1f3f20c10c466ca803fc0b629dc3722252f5ede08a46572e5669610b2b3158"
+      "bytes": 12695,
+      "sha256": "a5d44c9b33b931c01fcf140329b9d1e76087cf7356e32c676d4eb06a480c6d9b"
     },
     {
       "path": "js/relationship-dynamics.js",
@@ -6787,13 +6942,13 @@
     },
     {
       "path": "js/relationship-generation.js",
-      "bytes": 14932,
-      "sha256": "60eafab74b5cf11c5f52bb1d19789b7510361265107a9a45ed81c6bd81fdc188"
+      "bytes": 16946,
+      "sha256": "2c3d4679c61593534d641baaec6bf12010233bd09f77a96f54e381f5c320f9c5"
     },
     {
       "path": "js/relationship-knowledge.js",
       "bytes": 4474,
-      "sha256": "a385fd985bd983c385441c8856e285d1c5c040b6665cff1e0babed4849e9cf9f"
+      "sha256": "d0add0fd50c401cf0114e7fc65ac7f1a421109a4f313e35f5e6df760711af91e"
     },
     {
       "path": "js/relmap-v4-contract.js",
@@ -6807,8 +6962,8 @@
     },
     {
       "path": "js/relmap-v4-entry.js",
-      "bytes": 4015,
-      "sha256": "8cabb169488c3c69d3b2ed5042e7465accbfe56be870c486d62fab76d37bce53"
+      "bytes": 4010,
+      "sha256": "9705643268bdbc9eec78bb446f36d19c7a12002f8db56f07675655daadf77f7f"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -6832,8 +6987,8 @@
     },
     {
       "path": "js/settings.js",
-      "bytes": 156174,
-      "sha256": "c578382d48705ba9d50a6fa051af2d6ffe301fcbba85b54d211c34f51f43ac3d"
+      "bytes": 157134,
+      "sha256": "a1eaa21f0bc8886a5d9ce3b38cd24218c720013bfb3c8a291a5952c2dc0de9cb"
     },
     {
       "path": "js/shili-assets.js",
@@ -6986,6 +7141,11 @@
       "sha256": "a63fd3aee3b652d34908ed68b15b13fcb97f1683561e1f2d4364550c35dc1d93"
     },
     {
+      "path": "js/tiaoxiang.js",
+      "bytes": 57224,
+      "sha256": "4e6365b76233c2af14b8bf0aa9a24ca681264e4551ab80cff3a5fafbf249780d"
+    },
+    {
       "path": "js/time-book.js",
       "bytes": 71422,
       "sha256": "0b0acf85a4bcbdb81b1bb58e72e7f464584a5232599e5a78e86608705059ecfb"
@@ -7082,13 +7242,13 @@
     },
     {
       "path": "package-lock.json",
-      "bytes": 183,
-      "sha256": "28013c2c4d98db8a48390e629d687c6ad64b1dc8ff4d0d5d514024715592a700"
+      "bytes": 185,
+      "sha256": "091a5a009c90ce628aaca6e168a18b3a6687125835c20c7ab1e1d3a489d14ebb"
     },
     {
       "path": "package.json",
-      "bytes": 168,
-      "sha256": "9aec74597e472002b89ac7661a658fd2120f510229595b8e9041cb9d08f46abe"
+      "bytes": 169,
+      "sha256": "12d63ac115aa9fda5b0ada14b42de5a090f2e29fd4aebdcd071e3c41e3f19cf2"
     },
     {
       "path": "push_github.py",
@@ -7307,8 +7467,8 @@
     },
     {
       "path": "relmap-v4-full/app.js",
-      "bytes": 73949,
-      "sha256": "9b94628d0e2c78e4551b306d9d4aa908d3f5521203893722c692c48884f0302c"
+      "bytes": 74177,
+      "sha256": "91f1fc5b8c22f45299ef336ee4bd57f4fce948f2749a5cd7c9ea5e44e2957db3"
     },
     {
       "path": "relmap-v4-full/assets/analysis-v2.webp",
@@ -7697,8 +7857,8 @@
     },
     {
       "path": "relmap-v4-full/index.html",
-      "bytes": 1413,
-      "sha256": "d5658461054afdf4d437689d0e9cc7614b67a8759fe06ef8f78c0779272f2908"
+      "bytes": 1363,
+      "sha256": "4b15fd6d86eb1da327093be5cb4d022f5d80985c255fcf48278e0b81d57552ae"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -7777,8 +7937,8 @@
     },
     {
       "path": "sw.js",
-      "bytes": 2367,
-      "sha256": "8ec65f8f5ff48d315649181f64697a60d5e391d626f166e29796ba72ca43b448"
+      "bytes": 3182,
+      "sha256": "f9b495eae214eb19a14ee5528e5cb7df34d2e9605610c6d4fd7035cfc846ef08"
     },
     {
       "path": "tarot-page.js",
@@ -8036,14 +8196,24 @@
       "sha256": "302f39ed44c57748279c6d16025c2db57949a50ab26129400ab6ace7d210a6b1"
     },
     {
+      "path": "verification/browser-addon.cjs",
+      "bytes": 18894,
+      "sha256": "c8426f1db4140800509389a4efc1fb2aa06e2fc1d72afe79bf9e66399e435c53"
+    },
+    {
+      "path": "verification/browser-resume.cjs",
+      "bytes": 12324,
+      "sha256": "c81a596886818865a098d68dce433a736f132466cdfcfb5a43842af8b0ce0526"
+    },
+    {
       "path": "verification/check-background-schedulers.mjs",
       "bytes": 3018,
       "sha256": "3df8fd13142368c53fe49f16e35b874c7deb2647c1c0b406958e6a4be6eeb138"
     },
     {
       "path": "verification/check-chat-timeout.mjs",
-      "bytes": 3412,
-      "sha256": "cc3b6d8ca2fbc0eaf701acdc73d065375313bb85bb0853d6c7f1306e0d89db07"
+      "bytes": 4083,
+      "sha256": "1f541810395b1cf00995cc341bf9f26edb3cbb227c3fc7abaa389e0427b06036"
     },
     {
       "path": "verification/check-ensemble-perspective.mjs",
@@ -8076,9 +8246,19 @@
       "sha256": "ca3fe776f02ad0a19dca3aee5c25a6698be15d0b77257b1f743ba608f68478b0"
     },
     {
+      "path": "verification/check-minigame-addon.mjs",
+      "bytes": 5942,
+      "sha256": "5658c0736eba8dcade849e419555c55e7a9de70783bc46ef9c975bc3da9996cf"
+    },
+    {
+      "path": "verification/check-minigame-inventory.mjs",
+      "bytes": 1668,
+      "sha256": "3d30bd53afe8ba65eb146348bf020fcdf664e9d77e0b06622eaab71688904765"
+    },
+    {
       "path": "verification/check-minigame-runtime.mjs",
-      "bytes": 3199,
-      "sha256": "a66c229092ad0c2ced7adb7668630a965ed11de21f8b630aee9883b82ac371a0"
+      "bytes": 5391,
+      "sha256": "824b1c2b432be82e7b9af4d35f66ee80c2ce2368dad5fd0238e4bc4682d6c784"
     },
     {
       "path": "verification/check-miss-you-deep.mjs",
@@ -8097,8 +8277,18 @@
     },
     {
       "path": "verification/check-nohome-edition.mjs",
-      "bytes": 1221,
-      "sha256": "1a44fb9813d949ff1a9e94af002f81da3aa3f8aaa56f6fd5b43609b9adb87b17"
+      "bytes": 1220,
+      "sha256": "4761eec22134d3e8d375db7657d34f9e98625fc28dbdb4459c20553386a879ea"
+    },
+    {
+      "path": "verification/check-opening-host.mjs",
+      "bytes": 2782,
+      "sha256": "b26674f2b2e8777ca19b28d2055c64343cbbaa4a53242cc347df7728396c7d41"
+    },
+    {
+      "path": "verification/check-opening-player.mjs",
+      "bytes": 3551,
+      "sha256": "d967a8a3ba0c9914a3b0c2680b4ac283e2221d2a814bd7fd1f61df9249152d80"
     },
     {
       "path": "verification/check-opening-server.mjs",
@@ -8106,19 +8296,9 @@
       "sha256": "f87ed67e09230084b9b154a557d550d5e34709d30421010b328667406154891a"
     },
     {
-      "path": "verification/check-opening-sound.mjs",
-      "bytes": 2354,
-      "sha256": "f65975561756fc38771914ea1d944e87e3cad4f07a74760ee357682fb7051beb"
-    },
-    {
-      "path": "verification/check-opening-stall.mjs",
-      "bytes": 1145,
-      "sha256": "f5d38c21ae1357320187007a397f189b5c6ad2c07a169abdf3d030a3decb4883"
-    },
-    {
-      "path": "verification/check-opening-video.mjs",
-      "bytes": 1857,
-      "sha256": "8419f0cd2edfefc55258f6ada5c6f3c2346ca9456c9fe1c42ddbe5d8a66d4208"
+      "path": "verification/check-release-guards.mjs",
+      "bytes": 2927,
+      "sha256": "7f0aa1eefb0ac0c5509383e9363c46805519f834d0bc1c10e15143a7d38b9e10"
     },
     {
       "path": "verification/check-relmap-data.mjs",
@@ -8156,9 +8336,19 @@
       "sha256": "4a783c572f956a6f3ac37106ce56a9f1b53b1a1be6e275dbe0bc3633ca268d4a"
     },
     {
+      "path": "verification/continuation-evidence-6.9.5/browser-results.json",
+      "bytes": 2704,
+      "sha256": "420b153f1a58a08454806d93557e1614952403fb794a146cef2c0f697d4edd05"
+    },
+    {
+      "path": "verification/continuation-evidence-6.9.5/project-checks.txt",
+      "bytes": 8124,
+      "sha256": "7c37604db8b194bc55c6543006783b80712a1ae64df76e978d9fcbb46c2afa97"
+    },
+    {
       "path": "verification/garden-browser.html",
-      "bytes": 10375,
-      "sha256": "a0c5f552005a3e93bbaf4c485c9d8fe17ea83c86cef3e1b7847826be950b31b2"
+      "bytes": 11326,
+      "sha256": "7570596aa46813e3475847ff85930d9d891058dc3269357bfbab625ffb691da5"
     },
     {
       "path": "verification/garden-tests/bridge.test.cjs",
@@ -8197,8 +8387,8 @@
     },
     {
       "path": "verification/garden-tests/generation-runtime.test.cjs",
-      "bytes": 11003,
-      "sha256": "3ee92c406f8ba42d48863517fece0d4ef0151a6e58f4ff1d14f82bf06f2d522a"
+      "bytes": 15438,
+      "sha256": "aaab8034fb3adad8abde3cbc1eaff7ce6c8863c17dbdac94fec8c716fb2b437b"
     },
     {
       "path": "verification/garden-tests/host.test.cjs",
@@ -8211,19 +8401,54 @@
       "sha256": "42aa6f447d0df19394ab483a4940aef9d859c89ff85d8724a1f0b5d548ddf0c9"
     },
     {
+      "path": "verification/integration-evidence-6.10.0/addon-browser-results.json",
+      "bytes": 1829,
+      "sha256": "7245238a198e6db5fd16add6b27f385f49eff4f37740e231e86ca185e9ee68eb"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/imitator-td-page-320.png",
+      "bytes": 114380,
+      "sha256": "685e9121c1b1ce6122e2e0826673735aeeeaa2476966ff480a6a203c315823b0"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/pilulier-page-320.png",
+      "bytes": 71107,
+      "sha256": "1778e984a73969da1708dd12da6b4bc77d41dd428a7a96e0878995af9192a19d"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/previous-features-browser-results.json",
+      "bytes": 2704,
+      "sha256": "939d359be884b329167e57ff96c03dc37fbe1ee815ee77462e63eb82dd02fbaa"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/project-checks.txt",
+      "bytes": 8484,
+      "sha256": "01ec049fa19c0b218d96569f969f6c91461b37ac05f2699949718dca84da2a4e"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/rainholm-fish-page-320.png",
+      "bytes": 84767,
+      "sha256": "2a82a28487a2d2c9639135239b839fe4476e09be556fadfc55852b59b39e6a19"
+    },
+    {
+      "path": "verification/integration-evidence-6.10.0/tiaoxiang-page-320.png",
+      "bytes": 151310,
+      "sha256": "3ce6413934cbc1f992225e121a3e08412c5b4dd6fadf6ac588f64cf196bdb7a3"
+    },
+    {
       "path": "verification/memory-source-browser.html",
       "bytes": 4412,
       "sha256": "30f203c86d25485f5601b98dff7f5e5ce9f484c627d38b80e44223cbf8015f7f"
     },
     {
       "path": "verification/minigame-backend-fixture.js",
-      "bytes": 1670,
-      "sha256": "2d27a90ab2f473e7d2ffc95d14085f4f153b1cd5fd550b9f1a79d94d5e3a59e0"
+      "bytes": 2240,
+      "sha256": "dd81cbadc6bf1968de911519af568fe405d30365c6308e4b292064ae447b9e3c"
     },
     {
       "path": "verification/minigame-browser.html",
-      "bytes": 2444,
-      "sha256": "407fb72163991fd73c27810123606cf4922ae246da9bc19bcbccb1edb8a0882a"
+      "bytes": 2576,
+      "sha256": "238620b457ab00c3c84a20516f6abfb6ec4edaa888614e48c48c894cfd0c613e"
     },
     {
       "path": "verification/miss-you-browser.html",
@@ -8236,6 +8461,11 @@
       "sha256": "12143f1bfdd382e00787a2d0b4221084e5e577d97b89d88c2acb52340844c5a2"
     },
     {
+      "path": "verification/opening-browser.html",
+      "bytes": 1226,
+      "sha256": "0517639ee37e8ef9f7e467e873626076b2ae8931b86edc81dff43d28ea8296d7"
+    },
+    {
       "path": "verification/r6-evidence/R6_Checked_Pages.jpg",
       "bytes": 202706,
       "sha256": "35862626b977e4454edfe48ecb6e29010e0962e7707ff7cbfbf1236f023206c5"
@@ -8246,9 +8476,49 @@
       "sha256": "48e74dc4ce32cb6b27a14ec7a9598fe6893115c49048ff9bfe36857180fd185f"
     },
     {
+      "path": "verification/r7-evidence/R7_Checked_Pages.jpg",
+      "bytes": 178234,
+      "sha256": "e6b620fa319128370964b883f0014daec4de94b3e617ff8335a113ad24926e36"
+    },
+    {
+      "path": "verification/r7-evidence/project-checks.txt",
+      "bytes": 7813,
+      "sha256": "657a6536b480fb4ca6cd12ab95cd94a428739fbdbe86a9044877e45f4cc114dc"
+    },
+    {
+      "path": "verification/r7-evidence/r7-character-impression.jpg",
+      "bytes": 106713,
+      "sha256": "1b5b18a99aeb6f37030cea2b2e93107009175d916a8bb2bbf88f4e936271d32b"
+    },
+    {
+      "path": "verification/r7-evidence/r7-character-sections.jpg",
+      "bytes": 114902,
+      "sha256": "331af6f7571676a7f54a41c358fdbd4515ab5e2b06480596d0a3d8c7e1dd98e0"
+    },
+    {
+      "path": "verification/r7-evidence/r7-opening-desktop.jpg",
+      "bytes": 45811,
+      "sha256": "fc0b254338af08a98cb829e0678763eef565f14ec19c6ac12c2da0d688b8a8fb"
+    },
+    {
+      "path": "verification/r7-evidence/r7-opening-finale.jpg",
+      "bytes": 59854,
+      "sha256": "fa04bdd9291e0a3bc72c889361dba5b026924aa60a0db179aa330e32547540ae"
+    },
+    {
+      "path": "verification/r7-evidence/r7-opening-play.jpg",
+      "bytes": 39623,
+      "sha256": "2d03f8a7eb3cc49c1996b734490e3377e215bd4568bd57eb4fc6d3a13457d604"
+    },
+    {
+      "path": "verification/r7-evidence/r7-opening-small.jpg",
+      "bytes": 53054,
+      "sha256": "3907c992ff4b2c553ffee453f9bc6fee3b7ef976bb6daf61c943dcac81c093f7"
+    },
+    {
       "path": "version.json",
-      "bytes": 153,
-      "sha256": "435cd0a3f6f6473e92d8d1870c2f009a3b5fa712599204ddbec196e73f736861"
+      "bytes": 239,
+      "sha256": "055ac46cc610b8f881748908f92e9a11a42ecc2ff5c898b21d47abd3899c853a"
     },
     {
       "path": "wanwan.apk",
@@ -8396,5 +8666,8 @@
   "api_requests_per_manual_generation": 1,
   "extra_api_requests_per_chat_change": 0,
   "subjective_profiles": "persisted; existing profiles regenerated only by user",
-  "webgl_cloud_verification": "unsupported; Android 3D untested"
+  "webgl_cloud_verification": "unsupported; Android 3D untested",
+  "main_workflow_fix_commit": "016942d6f328e04d171f672b8d8619e1662ba43d",
+  "addon_input_sha256": "255bb84dc8b50e15ad7ca95d8e65d0f70138a3d9894b103ccab3884ed2484cbc",
+  "previous_checked_version": "6.9.5"
 }

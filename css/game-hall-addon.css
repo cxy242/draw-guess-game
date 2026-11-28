@@ -1,0 +1,79 @@
+/* ============================================================
+   游戏大厅新增双游戏卡片样式（随机模仿者塔防 & 调香工坊）
+   零 Emoji · 零外部图片 · 纯矢量精绘卡片图标
+   ============================================================ */
+
+.game-card-imitator {
+  background: linear-gradient(135deg, rgba(35, 58, 37, 0.96) 0%, rgba(22, 36, 24, 0.98) 100%) !important;
+  border: 1px solid rgba(196, 174, 114, 0.34) !important;
+  color: #f4eedf !important;
+}
+
+.game-card-imitator .game-card-title {
+  color: #f8f2e4 !important;
+}
+
+.game-card-imitator .game-card-meta {
+  color: #b7c8ae !important;
+}
+
+.game-card-imitator .game-card-status {
+  background: rgba(124, 178, 102, 0.22) !important;
+  color: #d6f0c6 !important;
+  border: 1px solid rgba(145, 201, 122, 0.38) !important;
+}
+
+.game-card-tiaoxiang {
+  background: linear-gradient(135deg, rgba(250, 243, 232, 0.98) 0%, rgba(235, 220, 198, 0.98) 100%) !important;
+  border: 1px solid rgba(173, 134, 82, 0.42) !important;
+  color: #2e2116 !important;
+}
+
+.game-card-tiaoxiang .game-card-title {
+  color: #2c1f14 !important;
+}
+
+.game-card-tiaoxiang .game-card-meta {
+  color: #7d6245 !important;
+}
+
+.game-card-tiaoxiang .game-card-status {
+  background: rgba(54, 37, 23, 0.1) !important;
+  color: #4f3720 !important;
+  border: 1px solid rgba(154, 116, 66, 0.35) !important;
+}
+
+.gh-custom-svg-art {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+
+.game-card-rainholm {
+  background: linear-gradient(135deg, rgba(22, 42, 52, 0.96) 0%, rgba(13, 25, 33, 0.98) 100%) !important;
+  border: 1px solid rgba(136, 198, 198, 0.36) !important;
+  color: #eaf4f3 !important;
+}
+
+.game-card-rainholm .game-card-title {
+  color: #f0faf9 !important;
+}
+
+.game-card-rainholm .game-card-meta {
+  color: #9dc2c6 !important;
+}
+
+.game-card-rainholm .game-card-status {
+  background: rgba(94, 174, 172, 0.22) !important;
+  color: #c8f7f2 !important;
+  border: 1px solid rgba(132, 212, 206, 0.38) !important;
+}
+
+/* Keep game controls clear; restore the floating pet on exit without changing its preference. */
+body.yy-sidegame-open .pet-ball-wrap,
+body.yy-sidegame-open .global-floating-ball { display: none !important; }

@@ -3157,7 +3157,7 @@ function getApiConsoleErrorMessage(parsed, rawText, fallback) {
   return String(detail || rawText || fallback || '请求失败')
 }
 
-async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) {
+async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled, externalSignal) {
   var startedAt = Date.now()
   var response
   // 后台保护：追踪API调用数量，防止页面被杀死
@@ -3169,6 +3169,12 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   if (abortController) {
     abortTimer = setTimeout(function() { try { abortController.abort() } catch (e) {} }, fetchTimeoutMs)
   }
+  var onExternalAbort = function() { if (abortController) abortController.abort() }
+  if (externalSignal) {
+    if (externalSignal.aborted) onExternalAbort()
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+  var removeExternalAbort = function() { if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort) }
   try {
     response = await fetch(cfg.url + '/chat/completions', {
       method: 'POST',
@@ -3178,7 +3184,9 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
     })
   } catch (networkError) {
     if (abortTimer) { clearTimeout(abortTimer); abortTimer = null }
-    if (networkError && networkError.name === 'AbortError') {
+    removeExternalAbort()
+    if (externalSignal && externalSignal.aborted) { var cancelError = new Error('请求已取消'); cancelError.name = 'AbortError'; networkError = cancelError }
+    if (networkError && networkError.name === 'AbortError' && !(externalSignal && externalSignal.aborted)) {
       var timeoutError = new Error('请求超时：' + (fetchTimeoutMs / 1000) + ' 秒内 API 无响应，已自动中断')
       timeoutError.name = 'TimeoutError'
       timeoutError.status = 0
@@ -3211,7 +3219,8 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   try {
     rawText = await response.text()
   } catch (readError) {
-    if (readError && readError.name === 'AbortError') {
+    if (externalSignal && externalSignal.aborted) { parseError = new Error('请求已取消'); parseError.name = 'AbortError' }
+    else if (readError && readError.name === 'AbortError') {
       var readTimeoutError = new Error('请求超时：' + (fetchTimeoutMs / 1000) + ' 秒内响应体未读完，已自动中断')
       readTimeoutError.name = 'TimeoutError'
       readTimeoutError.status = 0
@@ -3221,6 +3230,8 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
     }
   }
   if (abortTimer) { clearTimeout(abortTimer); abortTimer = null }
+  removeExternalAbort()
+  if (parseError && parseError.name === 'AbortError') { window._pendingAPIcalls = Math.max(0, (window._pendingAPIcalls || 1) - 1); throw parseError }
   // 网络请求已经结束；解析失败和 HTTP 错误也必须释放后台保护计数。
   window._pendingAPIcalls = Math.max(0, (window._pendingAPIcalls || 1) - 1)
   if (!parseError && rawText) {
@@ -3303,12 +3314,13 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   return parsed
 }
 
-window.runTrackedChatCompletion = async function(cfg, body, apiType) {
+window.runTrackedChatCompletion = async function(cfg, body, apiType, signal) {
   return await performTrackedChatCompletion(
     cfg,
     body,
     apiType || '文本生成 API',
-    await isApiConsoleCaptureEnabled()
+    await isApiConsoleCaptureEnabled(),
+    signal
   )
 }
 
@@ -3342,7 +3354,7 @@ async function fetchAI(cfg, messages, opts) {
     return body
   }
   var doFetch = function(b) {
-    return window.runTrackedChatCompletion(cfg, b, apiType)
+    return window.runTrackedChatCompletion(cfg, b, apiType, opts.signal)
   }
   var originalMessages = Array.isArray(messages) ? messages.slice() : []
   var activeMessages = originalMessages.slice()

@@ -73,7 +73,7 @@ window.OrigGames = {
   },
 
   gameUrl: function (kind) {
-    return '/games/' + (kind === 'bar' ? 'bar' : 'candy') + '/index.html?v=20261128-r6';
+    return '/games/' + (kind === 'bar' ? 'bar' : 'candy') + '/index.html?v=6.10.0';
   },
 
   apiBase: function (kind) {
@@ -605,6 +605,7 @@ window.OrigGames = {
     if (sheet) {
       sheet.hidden = false;
       this.renderPlaySheetBody(page);
+      this.syncFrameActivity(page);
     }
   },
 
@@ -625,6 +626,7 @@ window.OrigGames = {
       if (inp) {
         setTimeout(function () { inp.focus(); }, 60);
       }
+      this.syncFrameActivity(page);
     }
   },
 
@@ -638,6 +640,14 @@ window.OrigGames = {
     for (var i = 0; i < sheets.length; i++) {
       sheets[i].hidden = true;
     }
+    this.syncFrameActivity(page);
+  },
+
+  syncFrameActivity: function(page){
+    var frame=page&&page.querySelector('.og-frame');
+    if(!frame||!frame.contentWindow)return;
+    var covered=Array.from(page.querySelectorAll('[data-og-sheet]')).some(function(sheet){return !sheet.hidden;});
+    frame.contentWindow.postMessage({type:document.hidden||covered?'phone-game:pause':'phone-game:resume'},location.origin);
   },
 
   renderPlaySheetBody: function (page) {
@@ -1403,16 +1413,19 @@ window.OrigGames = {
   },
 
   observeFrame: function(page,kind){
+    var self=this;
     var frame=page.querySelector('.og-frame'),note=page.querySelector('[data-og-bubble-text]');
     frame.title=kind==='bar'?'微醺酒馆':'因果律软糖罐';frame.loading='eager';
     var timer=setTimeout(function(){if(page.isConnected&&!frame.dataset.ready&&note)note.textContent='画面还在加载，可点刷新重试。';},10000);
     function receive(event){if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.kind!==kind)return;
-      if(event.data.type==='phone-game:ready'){frame.dataset.ready='1';clearTimeout(timer);}
+      if(event.data.type==='phone-game:ready'){frame.dataset.ready='1';clearTimeout(timer);self.syncFrameActivity(page);}
       if(event.data.type==='phone-game:graphics-error'&&note)note.textContent='当前浏览器无法启动3D画面，可返回后换用支持3D的浏览器。';
       if(event.data.type==='phone-game:backend-error'&&note)note.textContent='画面已加载，游戏服务暂未连接，请稍后重试。';
     }
     window.addEventListener('message',receive);
-    var observer=new MutationObserver(function(){if(!page.isConnected){clearTimeout(timer);window.removeEventListener('message',receive);observer.disconnect();}});observer.observe(document.body,{childList:true});
+    var sync=function(){self.syncFrameActivity(page);};
+    document.addEventListener('visibilitychange',sync);frame.addEventListener('load',sync);
+    var observer=new MutationObserver(function(){if(!page.isConnected){clearTimeout(timer);window.removeEventListener('message',receive);document.removeEventListener('visibilitychange',sync);frame.removeEventListener('load',sync);observer.disconnect();}});observer.observe(document.body,{childList:true,subtree:true});
   },
 
   bindGamePageEvents: function (page, kind, ch) {

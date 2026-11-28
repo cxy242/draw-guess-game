@@ -22,7 +22,7 @@ function harness(fetchImpl) {
   vm.runInNewContext(fn + '\nthis.run = performTrackedChatCompletion;', context);
   return {
     window, timers,
-    run: () => context.run({ url: 'https://test.invalid', key: 'test', model: 'test' }, {}, 'test', false),
+    run: signal => context.run({ url: 'https://test.invalid', key: 'test', model: 'test' }, {}, 'test', false, signal),
     advance: async ms => {
       now += ms;
       for (const [id, timer] of timers) if (timer.at <= now) { timers.delete(id); timer.callback(); }
@@ -72,3 +72,12 @@ for (const [ok, status, body] of [[false, 503, '{"error":"busy"}'], [true, 200, 
   assert.equal(test.timers.size, 0);
 }
 console.log('PASS 回复等待超过一分钟仍可成功；等待头/读取正文均在240秒才中断；所有失败路径释放计数');
+
+// A page or account can cancel either response headers or the response body immediately.
+for (const phase of ['headers','body']) {
+ const test=harness(async(_url,opts)=>phase==='headers'?abortable(opts.signal):{ok:true,status:200,text:()=>abortable(opts.signal)});
+ const controller=new AbortController();const result=test.run(controller.signal).catch(e=>e);
+ await test.advance(1);controller.abort();const error=await result;
+ assert.equal(error.name,'AbortError');assert.equal(test.window._pendingAPIcalls,2);assert.equal(test.timers.size,0);
+}
+console.log('PASS 关闭页面/切换账号可取消等待头与读取正文，释放计时器和API计数');

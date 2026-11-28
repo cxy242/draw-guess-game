@@ -1,6 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 assert.equal(fs.existsSync('home3d'),false);
-const html=fs.readFileSync('index.html','utf8');assert.doesNotMatch(html,/home3d\//i);assert.match(html,/opening-video/);
+const html=fs.readFileSync('index.html','utf8');assert.doesNotMatch(html,/home3d\//i);assert.match(html,/opening-code/);
 assert.doesNotMatch(fs.readFileSync('js/home.js','utf8'),/id: 'home3d'/);
 assert.doesNotMatch(fs.readFileSync('js/settings.js','utf8'),/Home3DPhoneApp/);
 // Execute the real DB declarations without opening IndexedDB: v23 must survive

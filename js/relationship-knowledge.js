@@ -12,14 +12,14 @@
     const profile=await db.characters.get(person.id);if(!profile||profile.deleted||profile.isDeleted||profile.ownerUid!=null&&s(profile.ownerUid)!==s(uid))throw Error('角色档案不可用');
     let lore='';
     const sources=[];
-    let profileText=[profile.description,profile.personality,profile.scenario,profile.role,lore].filter(Boolean).join('\n').slice(0,18000);
+    let profileText=[profile.description,profile.personality,profile.scenario,profile.role,lore].filter(Boolean).join('\n').slice(0,36000);
 
     let memories=[];if(db.memories?.where){const ids=[person.id];if(typeof person.id==='number')ids.push(s(person.id));memories=await db.memories.where('charId').anyOf(ids).toArray();}else memories=await db.memories?.toArray()||[];
     active(uid);const now=root.TimeWorld?.getNow?.()??Date.now();
     const ambiguousActor=state.people.filter(p=>p.kind==='character'&&s(p.id)===s(person.id)).length>1;
     memories=memories.filter(m=>(m.charId===person.id||!ambiguousActor&&s(m.charId)===s(person.id))&&s(m.ownerUid)===s(uid)&&s(m.charId)===s(person.id)&&!m.deleted&&!m.isDeleted&&m.status!=='archived'&&m.visibility!=='private'&&(!m.replacedAt||Number(m.replacedAt)>now)&&Number(m.sourceEndTime||m.sourceAt||m.createdAt||0)<=(m.timeMode==='real'?Date.now():now));
     if(root.getLorebookContext)lore=s(await root.getLorebookContext(person.id,[{role:'user',content:profileText+'\n'+memories.slice(-20).map(m=>s(m.title)+' '+s(m.content||m.summary)).join('\n').slice(0,10000)}]));active(uid);
-    profileText=[profileText,lore].filter(Boolean).join('\n').slice(0,24000);
+    profileText=[profileText,lore].filter(Boolean).join('\n').slice(0,48000);
     if(profileText.trim())sources.push({id:'profile:'+key(actor),kind:'profile',text:profileText});
     const aliases=state.people.filter(p=>key(p)!==key(actor)).map(p=>[p.name,...(p.aliases||[])].filter(Boolean));
     const text=m=>[m.title,m.content||m.summary||m.text].filter(Boolean).join('\n');

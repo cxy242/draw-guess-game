@@ -1,4 +1,4 @@
-<!doctype html><html data-phone-game="candy" lang="zh"><head><script src="/games/game-runtime.js?v=20261128-r6"></script><meta charset="utf-8">
+<!doctype html><html data-phone-game="candy" lang="zh"><head><script src="/games/game-runtime.js?v=6.10.0"></script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>因果律软糖罐 · Causality Candy Jar</title>
 <style>
@@ -1306,7 +1306,7 @@ let CATALOG=null, DEF=new Map();
 const MM_ID={'#7e5135':'mm_choco','#b43d22':'mm_red','#ffb10a':'mm_yellow','#709dff':'mm_blue','#f4efe6':'mm_white',
   '#d8a93e':'mm_gold','#cbb289':'mm_hourglass','#5a5450':'mm_swap'};   // 2026-09-01 新三颗(交换=深灰当双色近似)
 let SERVER=null;   // 后端真账本(罐内容/图鉴/勇气/药效);拿不到就退回本地样机数据
-fetch('/games/candy/assets/candyjar/candies.json?v=20261128-r6').then(r=>r.json()).then(d=>{
+fetch('/games/candy/assets/candyjar/candies.json?v=6.10.0').then(r=>r.json()).then(d=>{
   CATALOG=d;
   for(const c of d.candies) DEF.set(c.scheme+'|'+c.shape, c);
   return fetch('/candyjar').then(r=>r.ok?r.json():null).catch(()=>null);
@@ -2044,7 +2044,7 @@ function serverEat(cat, feed, msg){
       if(res.active) applyServerEffects(res.active);   // 后端才是权威:用它的真实剩余时间校准牌子
       if(it) SERVER.jar.candies=SERVER.jar.candies.filter(x=>x!==it);
       try{ if(window.parent!==window) parent.postMessage({type:'candyjar:ate'},location.origin); }catch(e){}
-    }).catch(()=>{});
+    }).catch(()=>rollbackLocalEat(cat,feed,'这一口没能确认记账，已撤回本地效果，请联网后重试'));
 }
 function consumePocket(cat){ /* 储藏罐消耗改由后端回执同步(res.reserve),本地不再自记 */ }
 /* Figma AI 动画的 14 片彩纸：位置/尺寸/颜色来自 1155:824–837；
@@ -2786,6 +2786,7 @@ const BASE_SPIN=controls.autoRotateSpeed;   // 记住原始转速,收住后要�
 const FRAME_MS=1000/30;          // 透射材质每帧成本高，30fps 与 60fps 观感差别很小、功耗减半
 const IDLE_SLEEP_MS=45000;       // 静置 45s 后彻底停渲染（任何触摸/消息唤醒）
 function wake(){
+  if(document.hidden||window.PhoneGameRuntime?.paused)return;
   idleSince=performance.now();
   controls.autoRotateSpeed=BASE_SPIN;   // 醒来恢复转速
   if(asleep){ asleep=false; renderer.setAnimationLoop(frame); }
@@ -2806,6 +2807,7 @@ function overlayOpen(){
   return g('shop')||g('dex')||g('dexDetail')||g('fxdt');
 }
 function frame(){
+  if(document.hidden||window.PhoneGameRuntime?.paused){sleep();return;}
   const now=performance.now();
   if(overlayOpen()) return;   // 商店/图鉴/详情全屏盖着,3D 一帧都不画(逛商店=发烫大户,mamo 报复热)
   if(now-lastFrame<FRAME_MS) return;   // 限帧
@@ -2824,6 +2826,7 @@ function frame(){
   render();
 }
 renderer.setAnimationLoop(frame);
+if(document.hidden||window.PhoneGameRuntime?.paused)sleep();
 function render(){
   const dt=Math.min(.05,clock.getDelta()), t=clock.elapsedTime;
   warm.intensity=2+Math.sin(t*1.2)*.35;

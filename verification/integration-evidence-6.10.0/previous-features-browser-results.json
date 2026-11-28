@@ -1,0 +1,124 @@
+{
+  "results": [
+    {
+      "phase": "opening-start",
+      "status": "playing",
+      "canvas": true,
+      "video": false
+    },
+    {
+      "phase": "opening-desktop",
+      "apps": 30,
+      "closed": "closed"
+    },
+    {
+      "phase": "opening-small-skip",
+      "overflow": false
+    },
+    {
+      "phase": "candy-3d",
+      "ready": true,
+      "frames": 5,
+      "canvas": [
+        391,
+        850
+      ],
+      "error": null
+    },
+    {
+      "phase": "candy-layout",
+      "size": "320x640",
+      "dimensions": {
+        "width": 320,
+        "scroll": 320,
+        "height": 465,
+        "style": "position: absolute; margin: 0px; width: 393px; height: 852px; left: 53px; top: 0px; transform-origin: 0px 0px; transform: scale(0.545775);"
+      }
+    },
+    {
+      "phase": "candy-layout",
+      "size": "360x800",
+      "dimensions": {
+        "width": 360,
+        "scroll": 360,
+        "height": 625,
+        "style": "position: absolute; margin: 0px; width: 393px; height: 852px; left: 36px; top: 0px; transform-origin: 0px 0px; transform: scale(0.733568);"
+      }
+    },
+    {
+      "phase": "candy-layout",
+      "size": "390x844",
+      "dimensions": {
+        "width": 390,
+        "scroll": 390,
+        "height": 673,
+        "style": "position: absolute; margin: 0px; width: 393px; height: 852px; left: 40px; top: 0px; transform-origin: 0px 0px; transform: scale(0.789906);"
+      }
+    },
+    {
+      "phase": "candy-layout",
+      "size": "430x932",
+      "dimensions": {
+        "width": 430,
+        "scroll": 430,
+        "height": 761,
+        "style": "position: absolute; margin: 0px; width: 393px; height: 852px; left: 39px; top: 0px; transform-origin: 0px 0px; transform: scale(0.893192);"
+      }
+    },
+    {
+      "phase": "candy-chat-overlay",
+      "before": 32,
+      "after": {
+        "frames": 32,
+        "asleep": true
+      }
+    },
+    {
+      "phase": "dice-3d",
+      "face": "6",
+      "canvas": true,
+      "size": [
+        160,
+        160
+      ],
+      "disposed": true
+    },
+    {
+      "phase": "dice-gameplay",
+      "faces": [
+        1,
+        4
+      ],
+      "result": "真心话 · 你赢了"
+    },
+    {
+      "phase": "tarot-draw",
+      "deferredBefore": 21,
+      "revealed": 3,
+      "overflow": false
+    },
+    {
+      "phase": "relation-generation",
+      "sections": 2,
+      "portraits": 6
+    },
+    {
+      "phase": "relation-pages",
+      "routes": 23
+    },
+    {
+      "phase": "relation-chat-update",
+      "affinity": 74,
+      "stableImpression": true
+    },
+    {
+      "phase": "account-switch",
+      "closed": true
+    },
+    {
+      "phase": "runtime-errors",
+      "errors": []
+    }
+  ],
+  "errors": []
+}

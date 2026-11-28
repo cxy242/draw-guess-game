@@ -1,16 +1,33 @@
 import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {gunzipSync} from 'node:zlib';
 const require=createRequire(path.resolve('server.js'));
 for(const kind of ['bar','candy']){
- const requests=[],events=[],window={fetch:async(input,opts)=>{requests.push({input,opts});return new Response('{}');}};
+ const requests=[],events=[],listeners={},window={fetch:async(input,opts)=>{requests.push({input,opts});return new Response('{}');}};
  const document={documentElement:{dataset:{phoneGame:kind}},baseURI:'https://phone.test/games/'+kind+'/index.html'};
- const context={window,document,URL,Request,Response,location:{origin:'https://phone.test'},parent:{postMessage:(...x)=>events.push(x)},addEventListener(){},dispatchEvent(){},MessageEvent};
+ const context={window,document,URL,Request,Response,location:{origin:'https://phone.test'},parent:{postMessage:(...x)=>events.push(x)},addEventListener(name,handler){listeners[name]=handler;},dispatchEvent(){},MessageEvent};
  vm.runInNewContext(fs.readFileSync('games/game-runtime.js','utf8'),context);
  await window.fetch(kind==='bar'?'/bar/serve':'/candyjar/eat',{method:'POST',body:'{}'});
  assert.equal(requests[0].input,kind==='bar'?'https://phone.test/bar-api/bar/serve':'https://phone.test/candy-api/candyjar/eat');assert.equal(requests[0].opts.method,'POST');
  await window.fetch('https://api.other.test/bar/serve');assert.equal(requests[1].input,'https://api.other.test/bar/serve');
  await window.fetch('/games/'+kind+'/assets/art.webp');assert.ok(requests[2].input.includes('/games/'+kind+'/assets/art.webp'));
  const html=fs.readFileSync('games/'+kind+'/index.html','utf8');assert.match(html,/data-phone-game=/);assert.ok(!html.includes("candies.json?v='+Date.now()"));
+ assert.equal(window.PhoneGameRuntime.paused,false);
+ listeners.message({source:context.parent,origin:'https://phone.test',data:{type:'phone-game:pause'}});assert.equal(window.PhoneGameRuntime.paused,true);
+ listeners.message({source:{},origin:'https://phone.test',data:{type:'phone-game:resume'}});assert.equal(window.PhoneGameRuntime.paused,true);
+ listeners.message({source:context.parent,origin:'https://other.test',data:{type:'phone-game:resume'}});assert.equal(window.PhoneGameRuntime.paused,true);
+ listeners.message({source:context.parent,origin:'https://phone.test',data:{type:'phone-game:resume'}});assert.equal(window.PhoneGameRuntime.paused,false);
 }
+const sends=[],sheet={hidden:false},frame={contentWindow:{postMessage:(data,origin)=>sends.push({data,origin})}};
+const host={window:{},document:{hidden:false},location:{origin:'https://phone.test'}};
+vm.runInNewContext(fs.readFileSync('js/orig-games.js','utf8'),host);
+const page={querySelector:selector=>selector==='.og-frame'?frame:null,querySelectorAll:()=>[sheet]};
+host.window.OrigGames.syncFrameActivity(page);assert.equal(sends.at(-1).data.type,'phone-game:pause');
+host.window.OrigGames.closeSheets(page);assert.equal(sheet.hidden,true);assert.equal(sends.at(-1).data.type,'phone-game:resume');
+host.document.hidden=true;host.window.OrigGames.syncFrameActivity(page);assert.equal(sends.at(-1).data.type,'phone-game:pause');assert.equal(sends.at(-1).origin,'https://phone.test');
+const candySource=fs.readFileSync('games/candy/index.html','utf8');let rollback=null;
+const eatContext=vm.createContext({SERVER:{jar:{candies:[{i:1,id:'mathteacher'}]}},viewMine:false,fetch:async()=>{throw Error('offline')},rollbackLocalEat:(cat,feed,message)=>{rollback={cat,feed,message}}});
+vm.runInContext(candySource.slice(candySource.indexOf('function serverEat('),candySource.indexOf('function consumePocket(')),eatContext);
+eatContext.serverEat({id:'mathteacher'},true,'');await new Promise(resolve=>setImmediate(resolve));
+assert.ok(rollback,'a network failure must undo the local eating animation/effect');assert.equal(rollback.feed,true);assert.equal(rollback.cat.id,'mathteacher');
 const {staticPayload}=require('./server-static-cache.cjs');
 const file=path.resolve('games/vendor/three-0160.module.min.js'),raw=fs.readFileSync(file);
 const encoded=staticPayload(file,'games/vendor/three-0160.module.min.js','.js','application/javascript',{headers:{'accept-encoding':'gzip'}});

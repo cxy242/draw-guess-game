@@ -1,7 +1,14 @@
 // about.js - 关于本机页面
 // 依赖：main.js (免责声明)、settings.js (子页面构建器)
 
-var APP_VERSION = '6.9.0'
+var APP_VERSION = '6.10.0'
+function isNewerAppVersion(remote, local) {
+    if (!/^\d+\.\d+\.\d+$/.test(String(remote))) return false
+    var a=remote.split('.').map(Number), b=local.split('.').map(Number)
+    for (var i=0;i<3;i++) { if(a[i]!==b[i]) return a[i]>b[i] }
+    return false
+}
+
 
 window.openAboutDevicePage = function() {
     var existing = document.getElementById('sub-about-device')
@@ -54,7 +61,7 @@ window.openAboutDevicePage = function() {
         fetch('/version.json?' + Date.now(), { cache: 'no-store' })
             .then(function(r) { return r.json() })
             .then(function(data) {
-                if (data.version && data.version !== APP_VERSION) {
+                if (isNewerAppVersion(data.version, APP_VERSION)) {
                     valEl.textContent = '有新版本 v' + data.version + ' (当前 v' + APP_VERSION + ')'
                     valEl.style.color = '#34c759'
                 } else {
@@ -76,7 +83,8 @@ window.openAboutDevicePage = function() {
         fetch(baseUrl + '/version.json?' + Date.now(), { cache: 'no-store' })
             .then(function(r) { return r.json() })
             .then(function(ver) {
-                var newVer = ver.version || Date.now()
+                if (!/^\d+\.\d+\.\d+$/.test(String(ver.version))) throw new Error('版本号格式无效')
+                var newVer = isNewerAppVersion(ver.version, APP_VERSION) ? ver.version : APP_VERSION
                 window.toast && window.toast('获取到 v' + newVer + '，正在清除缓存...')
                 var tasks = []
                 // 2. 清除所有 Cache Storage
@@ -92,14 +100,8 @@ window.openAboutDevicePage = function() {
                     }))
                 }
                 Promise.all(tasks).then(function() {
-                    // 4. 更新所有JS/CSS文件的?v=参数 (关键！只改页面URL不够)
+                    // 静态资源版本由新首页统一声明；这里只清缓存后重载，避免二次执行旧页面脚本。
                     var ts = Date.now()
-                    document.querySelectorAll('script[src]').forEach(function(s) {
-                        s.src = s.src.replace(/[?&]v=[^&]*/g, '').replace(/[?&]t=[^&]*/g, '') + (s.src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + newVer + '&t=' + ts
-                    })
-                    document.querySelectorAll('link[rel="stylesheet"]').forEach(function(l) {
-                        l.href = l.href.replace(/[?&]v=[^&]*/g, '').replace(/[?&]t=[^&]*/g, '') + (l.href.indexOf('?') >= 0 ? '&' : '?') + 'v=' + newVer + '&t=' + ts
-                    })
                     // 5. 显示加载遮罩，防止闪屏
                     var overlay = document.createElement('div')
                     overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0a0a1a;display:flex;align-items:center;justify-content:center;'
@@ -110,13 +112,13 @@ window.openAboutDevicePage = function() {
                         window.location.replace(window.location.pathname + '?v=' + newVer + '&t=' + ts)
                     }, 500)
                 }).catch(function() {
-                    window.location.replace(window.location.pathname + '?v=' + Date.now())
+                    window.location.replace(window.location.pathname + '?v=' + APP_VERSION + '&t=' + Date.now())
                 })
             })
             .catch(function() {
                 // version.json拉不到就用时间戳保底
                 window.toast && window.toast('获取版本失败，强制刷新...')
-                window.location.replace(window.location.pathname + '?v=' + Date.now())
+                window.location.replace(window.location.pathname + '?v=' + APP_VERSION + '&t=' + Date.now())
             })
     })
 }
