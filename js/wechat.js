@@ -471,7 +471,7 @@ function normalizeDayTimeValue(value, fallback = '00:00') {
 function normalizeChatActiveReplySettings(value) {
   const intervalMinutes = parseInt(value?.intervalMinutes, 10)
   return {
-    enabled: !!value?.enabled,
+    enabled: value?.enabled === true,
     intervalMinutes: Number.isFinite(intervalMinutes) ? Math.max(1, intervalMinutes) : CHAT_ACTIVE_REPLY_DEFAULT.intervalMinutes,
     dndEnabled: value?.dndEnabled !== undefined ? !!value.dndEnabled : CHAT_ACTIVE_REPLY_DEFAULT.dndEnabled,
     dndStart: normalizeDayTimeValue(value?.dndStart, CHAT_ACTIVE_REPLY_DEFAULT.dndStart),
@@ -3682,7 +3682,7 @@ async function openPrivateChat(wechatPage, charId, chatId) {
         '{"mem_wearing":"具体穿着描述","mem_activity":"当前在做什么","mem_location":"当前在哪里","mem_mood":"自然的心情描述","mem_next":"接下来打算做什么","mem_health_ai":"身体状况描述","mem_health_user":"用户身体状况","mem_schedule_past":[{"date":"2026年X月X日","events":[{"time":"时间","event":"事件"}]}],"mem_schedule_today":[{"time":"时间","event":"事件"}],"mem_schedule_tomorrow":[{"time":"时间","event":"事件"}],"mem_agreements":[{"event":"约定内容","time":"时间","status":"状态"}]}'
         var _msgs = _recentMsgs.slice(-20).map(function(m) { return m.role + ': ' + m.content.slice(0, 200) }).join('\n')
         if (_memContext) _msgs += '\n\n记忆库：\n' + _memContext
-        var _raw = await window.callAI([{ role: 'user', content: _msgs }], { system: _sysPrompt, responseFormat: 'json_object', charAntiDrift: true })
+        var _raw = await window.callAI([{ role: 'user', content: _msgs }], { system: _sysPrompt, responseFormat: 'json_object', charAntiDrift: true,noRelationshipContext:true })
         var _data = typeof _raw === 'string' ? JSON.parse(_raw.replace(/```json?\s*/g, '').replace(/```/g, '').trim()) : _raw
         if (_data) {
           window.toast && window.toast('[MemoryPanel] API返回: ' + JSON.stringify(_data).slice(0, 100))
@@ -6656,7 +6656,7 @@ async function generateCharThought(char, userText, templateConfig) {
     ? `\n\n本次必须按以下要求生成心声原文：${cfg.promptSuffix}\n这些内容只输出为心声本身，不要写进聊天回复。`
     : ''
   const prompt = `你扮演${charName}，性格：${char.description?.slice(0, 200) || ''}。刚才用户回复了"${userText}"，请用第一人称写出${charName}此刻的内心独白（${_WECHAT_THOUGHT_MAX}字以内）。直接给出独白本身，不要加引号、不要加旁白说明。${templateRule}`
-  const result = await window.callAI([{ role: 'user', content: prompt }])
+  const result = await window.callAI([{ role: 'user', content: prompt }],{charId:char.id,shiliOwnerUid:window._wechatUid,relationshipScene:'thought'})
   // 去掉 AI 可能附加的引号 / 前缀
   return (result || '').trim().replace(/^["'""''「」]+|["'""''「」]+$/g, '').trim()
 }
@@ -6989,7 +6989,7 @@ async function runWechatActiveReplyCheck() {
       Promise.resolve(startPrivateAIReply(chat.id, chat.charId, {
         idleTriggerMode: lastMessage.role === 'assistant' ? 'followup' : 'auto_reply',
         idleMinutes: Math.max(1, Math.floor(idleMs / 60000))
-      })).finally(() => { setTimeout(() => { if (_activeReplyTriggeredFingerprints.get(chat.id) === fingerprint) _activeReplyTriggeredFingerprints.delete(chat.id) }, 60000) }).catch(err => console.warn('[wechat] 主动回复待重试',err))
+      })).catch(err => console.warn('[wechat] 此条消息的主动回复已停止重试',err))
     } catch (err) {
       console.warn('[wechat] 主动回复巡检失败:', err)
     }
@@ -7096,7 +7096,8 @@ async function loadWechatContextRoundWindow(chatId, charId, historyLimit, ownerU
 async function buildUnifiedChatTimeline(chatId, charId, historyLimit, ownerUid = _wechatUid, options = {}) {
   const contextWindow = await loadWechatContextRoundWindow(chatId, charId, historyLimit, ownerUid)
   const msgs = contextWindow.messages
-  const offlineRows = contextWindow.offlineRows
+  const excludedOfflineIds=new Set((options.excludeOfflineIds || []).map(String))
+  const offlineRows = contextWindow.offlineRows.filter(row=>!excludedOfflineIds.has(String(row.id)))
   // 重新关联已加载消息中的 callRecordId，同时仍只保留当前时间窗内的通话。
   const linkedCallRows = await readWechatContextRows(() =>
     getWechatContextCallRows(
@@ -7303,7 +7304,7 @@ async function estimateWechatPromptContext(chatId, charId, ownerUid = _wechatUid
   }
 
   let memoryCtx = window.WanWanMemory?.getMemoryContext
-    ? await window.WanWanMemory.getMemoryContext(chatId, charId, ownerUid, context.loreMessages)
+    ? await window.WanWanMemory.getMemoryContext(chatId, charId, ownerUid, context.loreMessages, {skipEmbedding:true,readOnly:true})
     : ''
   summary.memoryChars = countPromptTextChars(memoryCtx)
   const loreCtx = await getChatLorebookContext(chatId, charId, context.loreMessages)
@@ -13292,7 +13293,7 @@ image_desc 字段：当 images > 0 时，用一句话描述配图内容。`
   const raw = await window.callAI([{ role: 'user', content: prompt }], {
     temperature: await window.getAITemperaturePreset('wechatMoments'),
     charId: char.id,
-    shiliOwnerUid: ownerUid,
+    shiliOwnerUid: ownerUid, relationshipScene:'moments',shiliPublicOnly:true,
     responseFormat: 'json_object'
   })
   const parsed = extractAIJson(raw)
@@ -13697,7 +13698,7 @@ ${normalCandidateLines.length ? normalCandidateLines.join('\n') : '- (没有普�
     const raw = await window.callAI([{ role: 'user', content: userContent }], {
       system: systemPrompt,
       temperature: await window.getAITemperaturePreset('wechatMoments'),
-      responseFormat: 'json_object'
+      responseFormat: 'json_object',shiliOwnerUid:ownerUid,shiliActorIds:friendRows.map(r=>r.friend.id),relationshipScene:'moments',shiliPublicOnly:true
     })
     const arr = parseAICommentArray(raw)
     if (!Array.isArray(arr) || !arr.length) return
@@ -13784,7 +13785,7 @@ ${existingCommentsText}
       const userContent = imageContentParts.length ? [{ type: 'text', text: prompt }, ...imageContentParts] : prompt
       const raw = await window.callAI([{ role: 'user', content: userContent }], {
         temperature: await window.getAITemperaturePreset('wechatMoments'),
-        responseFormat: 'json_object'
+        responseFormat: 'json_object',shiliOwnerUid:ownerUid,shiliActorIds:friends.map(c=>c.id),relationshipScene:'moments',shiliPublicOnly:true
       })
       const arr = parseAICommentArray(raw)
       if (!Array.isArray(arr) || !arr.length) continue

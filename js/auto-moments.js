@@ -28,6 +28,7 @@ var MODES = [
 ];
 
 var _timer = null;
+var _schedulerEpoch = 0;
 var _lastChatPost = 0;
 
 /* ── DB工具 ─────────────────────────────────────── */
@@ -70,7 +71,7 @@ if (typeof window.showToastLong !== 'function') {
    设置面板（嵌入朋友圈页面）
    ══════════════════════════════════════════════════ */
 window.renderAutoMomentsPanel = async function (container) {
-  var enabled    = await getCfg(AM.enabled);
+  var enabled    = await getCfg(AM.enabled) === true;
   var chars      = await getCfg(AM.chars) || [];
   var interval   = await getCfg(AM.interval) || 4;
   var mode       = await getCfg(AM.mode) || 'daily';
@@ -146,10 +147,10 @@ function bindPanelEvents(panel) {
   var enCb = panel.querySelector('#am-enabled');
   var detail = panel.querySelector('.am-detail');
   if (enCb) {
-    enCb.addEventListener('change', function () {
+    enCb.addEventListener('change', async function () {
       var on = this.checked;
       if (detail) detail.style.display = on ? '' : 'none';
-      setCfg(AM.enabled, on);
+      await setCfg(AM.enabled, on);
       if (on) startScheduler(); else stopScheduler();
     });
   }
@@ -201,16 +202,23 @@ var _LAST_MOMENT_KEY = 'autoMomentsLastPost';
 var _inflight = false; /* [v1.1修复·竞态] tick 在途标志 */
 
 async function startScheduler(){
-  stopScheduler();if(!await getCfg(AM.enabled))return;
-  try{await catchUpMoments(10)}catch(e){console.warn('[AutoMoments] 积压保留待重试',e);window.toast&&toast('朋友圈补回未完成，稍后重试')}
+  stopScheduler();var epoch=_schedulerEpoch;if(await getCfg(AM.enabled)!==true||epoch!==_schedulerEpoch)return;
+  try{await catchUpMoments(10)}catch(e){await pauseFailedMoments(e);return;}
+  if(epoch!==_schedulerEpoch||await getCfg(AM.enabled)!==true)return;
   _timer=setTimeout(async function tick(){
-    if(!await getCfg(AM.enabled))return;
-    try{await catchUpMoments(10)}catch(e){console.warn('[AutoMoments] 待重试',e)}
-    _timer=setTimeout(tick,60000);
+    if(epoch!==_schedulerEpoch||await getCfg(AM.enabled)!==true)return;
+    try{await catchUpMoments(10)}catch(e){await pauseFailedMoments(e);return;}
+    if(epoch===_schedulerEpoch&&await getCfg(AM.enabled)===true)_timer=setTimeout(tick,60000);
   },60000);
+}
+async function pauseFailedMoments(error){
+  stopScheduler();await setCfg(AM.enabled,false);
+  await setCfg('autoMomentsLastError',String(error.message||error));
+  window.toast?.('朋友圈自动发帖失败，已暂停。检查 API 后可在设置中重新开启。');
 }
 
 function stopScheduler() {
+  _schedulerEpoch++;
   if (_timer) { clearTimeout(_timer); _timer = null; }
 }
 
@@ -277,17 +285,21 @@ async function getRecentChat(charId, charName) {
 }
 
 async function catchUpMoments(count){
+  if(await getCfg(AM.enabled)!==true||!window._wechatUid)return 0;
   var user=await WanWanIdentity.currentUser();
   return WanWanRuntime.withLock('moments-schedule:'+user.id,async function(){
     var ids=await getCfg(AM.chars)||[];var chars=[];
-    for(var id of ids){var c=await db.characters.get(Number(id)||id);if(c&&c.type!=='user')chars.push(c)}
+    for(var id of ids){var c=await db.characters.get(Number(id)||id);if(c&&c.type!=='user'&&(!c.ownerUid||String(c.ownerUid)===String(user.id)))chars.push(c)}
     if(!chars.length)return 0;
     var interval=Math.max(1,Number(await getCfg(AM.interval))||4)*3600000;
     var key='schedule:moments:'+user.id;var state=await WanWanRuntime.config(key,null),now=WanWanRuntime.now();
-    if(!state){var old=Number(localStorage.getItem(_LAST_MOMENT_KEY));state={lastPlan:old?old+(now-Date.now()):now};await WanWanRuntime.put(key,state)}
+    if(!state){state={lastPlan:now};await WanWanRuntime.put(key,state)}
+    // 回拨视作新的计划起点，避免旧游标停在未来而永久停发。
+    if(Number(state.lastPlan)>now){state={lastPlan:now};await WanWanRuntime.put(key,state)}
     var n=0;_inflight=true;
     try{
       while(state.lastPlan+interval<=now&&n<Math.min(10,count||10)){
+        if(await getCfg(AM.enabled)!==true||String(window._wechatUid)!==String(user.id))break;
         var slot=state.lastPlan+interval;var c=chars[Math.floor(slot/interval)%chars.length];
         await postMoment({charId:c.id,slot:slot,ownerUid:user.id,jobId:'am_'+user.id+'_'+slot});
         state={lastPlan:slot};await WanWanRuntime.put(key,state);n++;
@@ -553,7 +565,7 @@ window.AutoMoments = {
   post:       postMoment,
 
   checkChat:  async function (charId) {
-    if (!await getCfg(AM.enabled)) return;
+    if (await getCfg(AM.enabled) !== true) return;
     // 有感而发对所有角色都生效，不限于自动发帖角色
     if (Date.now() - _lastChatPost < 7200000) return;
     if (Math.random() > 0.03) return;
@@ -642,7 +654,7 @@ observer.observe(document.body, { childList: true, subtree: true });
 
 async function initScheduler() {
   try {
-    if (await getCfg(AM.enabled)) {
+    if (await getCfg(AM.enabled) === true) {
       console.log('[AutoMoments] 启动调度器');
       startScheduler();
     }
@@ -687,7 +699,7 @@ if ('serviceWorker' in navigator) {
     if (e.data && e.data.type === 'keepalive-ping') {
       (async function () {
         try {
-          if (!await getCfg(AM.enabled)) return;
+          if (await getCfg(AM.enabled) !== true) return;
           if (_inflight) { return; } /* [v1.1修复·竞态] 发帖在途，跳过防双发 */
           var now = Date.now();
           var last = parseInt(localStorage.getItem(_LAST_MOMENT_KEY) || '0');

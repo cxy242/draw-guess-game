@@ -333,34 +333,9 @@
     panel.querySelectorAll('[data-action="view"]').forEach(function(btn) {
       btn.addEventListener('click', async function() {
         var memId = btn.getAttribute('data-id');
-        var originalText = '';
         try {
-          const run = await db.memoryRuns.where('memoryId').equals(memId).first();
-          if (run && run.originalText) {
-            originalText = run.originalText;
-          }
-        } catch(e) {}
-        if (!originalText) {
-          try {
-            const runs = await db.memoryRuns.toArray();
-            const found = (runs || []).find(function(r) { return r.memoryId === memId || String(r.id) === String(memId); });
-            if (found) originalText = found.originalText || found.text || '';
-          } catch(e2) {}
-        }
-        if (!originalText) originalText = '未找到原文';
-
-        var popup = document.createElement('div');
-        popup.className = 'mp-popup-overlay';
-        popup.innerHTML = '<div class="mp-popup">' +
-          '<div class="mp-popup-header">' +
-            '<span>原文内容</span>' +
-            '<button class="mp-popup-close">&times;</button>' +
-          '</div>' +
-          '<div class="mp-popup-body">' + escMemHtml(originalText) + '</div>' +
-        '</div>';
-        document.body.appendChild(popup);
-        popup.querySelector('.mp-popup-close').addEventListener('click', function() { popup.remove(); });
-        popup.addEventListener('click', function(e) { if (e.target === popup) popup.remove(); });
+          if (window.WanWanMemory && window.WanWanMemory.showOriginal) await window.WanWanMemory.showOriginal(memId);
+        } catch(e) { window.toast && window.toast(e.message || '无法读取原文'); }
       });
     });
 

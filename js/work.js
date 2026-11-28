@@ -224,7 +224,7 @@
       var userMsg = '请评估以下角色的工作能力：\n' + JSON.stringify(charList, null, 2)
       var result = await window.callAI(
         [{ role: 'user', content: userMsg }],
-        { system: EVAL_SYSTEM_PROMPT, responseFormat: 'json_object', temperature: await window.getAITemperaturePreset('qianjiWorkEvaluation') }
+        { system: EVAL_SYSTEM_PROMPT, shiliOwnerUid:uid, shiliActorIds:batch.map(c=>c.id), relationshipScene:'work', responseFormat: 'json_object', temperature: await window.getAITemperaturePreset('qianjiWorkEvaluation') }
       )
 
       var parsed

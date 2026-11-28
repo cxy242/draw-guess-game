@@ -304,6 +304,7 @@ function buildPopupHTML() {
     '<div class="pet-popup-section">' +
       '<div class="pet-popup-label">最近调用</div>' +
       '<div class="pet-api-log"></div>' +
+      '<button class="pet-sync-btn" id="pet-source-records">经历原始记录 · 重新总结</button>' +
     '</div>' +
     '<div class="pet-popup-section" style="display:flex;gap:8px">' +
       '<button class="pet-model-btn" id="pet-switch-type" style="flex:1;justify-content:center">' +
@@ -493,6 +494,12 @@ function bindPetEvents(wrap, popup, config) {
     });
   }
 
+  var sourceBtn = popup.querySelector('#pet-source-records');
+  if (sourceBtn) sourceBtn.addEventListener('click',async function(){
+    hidePopup(popup,wrap);
+    try { if(window.WanWanMemory) await window.WanWanMemory.showSourceRecords(); }
+    catch(e){window.toast && window.toast(e.message || '无法读取记录');}
+  });
   var syncBtn = popup.querySelector('#pet-sync-btn');
   if (syncBtn) {
     syncBtn.addEventListener('click', function() {

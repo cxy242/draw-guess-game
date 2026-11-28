@@ -1,0 +1,86 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> wanwan-app@6.7.0 test
+> node scripts/check-project.cjs
+
+PASS 自动朋友圈/X：关闭及字符串 false 不调用 API；失败立即暂停，不再每分钟重试
+PASS 回复等待超过一分钟仍可成功；等待头/读取正文均在240秒才中断；所有失败路径释放计数
+PASS 群像双角色私有心声、在场时间、旁白、跨账号及生成中切号隔离
+✔ bridge refuses registration without login-change contract (4.155029ms)
+✔ bridge accepts only saved current-owner events and disconnect clears context (4.366183ms)
+✔ session change during asynchronous profile fetch blocks stale login (8.461339ms)
+✔ numeric/string identities and identical names stay distinct (2.940954ms)
+✔ zero affinity survives save, reverse direction stays independent (3.710824ms)
+✔ duplicate event and delta only apply once; zero delta remains zero (2.972222ms)
+✔ manual locks prevent event deltas and large changes require review (1.156291ms)
+✔ no saved event, no affinity update; unrelated people rejected (0.914348ms)
+✔ accounts cannot read or import each other (0.811277ms)
+✔ private notes never enter role context; public scene strips participant facts (1.933442ms)
+✔ first login baseline and repeat day do not return events for API work (1.040874ms)
+✔ plan completion requires a persisted event (2.110551ms)
+✔ invalid mutation rolls back fully and queue remains usable (1.471452ms)
+✔ backup recovery persists across reopening account (2.084662ms)
+✔ login epoch blocks queued old account writes (0.269136ms)
+✔ media cannot refer to missing events or executable SVG data (0.636974ms)
+✔ snapshot captures saved directed values and does not mutate current graph (0.489707ms)
+✔ plan cannot complete with another time system or unrelated event (0.493418ms)
+✔ one call combines persona and actor-owned memories, generates scored relations and permanent subjective profiles (32.012684ms)
+✔ memory edited/deleted during generation cannot commit stale profiles or relationships; disk failure rolls everything back (7.675409ms)
+✔ reply metadata is stripped, never changes relations before persistence, then changes next request and stays idempotent (11.155848ms)
+✔ failed writes, locked relations, fabricated proof, another actor and account changes cannot overwrite a relation (6.512536ms)
+✔ actual strict JSON chat transport requests metadata legally and strips it before the original chat parser (9.379589ms)
+✔ format retries describing the same saved sentence cannot apply intimacy twice (6.505777ms)
+✔ two-day refresh cannot replace fresh chat with an older memory, but a later memory can update that relationship (8.8744ms)
+✔ native typed refs, ambiguous old IDs quarantined, zero and privacy retained (18.022874ms)
+✔ forward/reverse independence, repeated reopen, stale writes and quota rollback (14.585864ms)
+✔ same-name/native string IDs, session changes, profiles round trip and deletion (7.012114ms)
+✔ external sources read only, manual records durable, real/virtual clock and analysis cache (7.352466ms)
+✔ NPC creation cannot collide with native numeric IDs; private notes never become AI facts (6.56645ms)
+✔ profile writes roll back atomically; deleted actors and switched-account AI results cannot leak (3.033474ms)
+✔ legacy profile-only relations remain editable; deleting the final canonical edge does not resurrect them (5.422987ms)
+✔ manual event editing/removal preserves source facts and repairs dependent plans/media (5.889438ms)
+✔ multiple identities persist together and one-sided love does not become public or reciprocal (26.6626ms)
+✔ name/alias resolution is scoped, respects longest names, and keeps ambiguous names separate (5.407665ms)
+✔ mentioned supporting-cast names retrieve existing relations; invalid explicit actor IDs never become another speaker (5.681792ms)
+✔ historical requests use saved relationships at that time, and summaries can opt out completely (8.151935ms)
+✔ persona generation creates only evidence-backed NPCs, both base avatars, multi-label edges, and cached retries (7.535996ms)
+✔ failed generation pauses and an account switch or edited persona cannot commit stale cast data (6.097947ms)
+✔ the actual shared transport injects resolved relations before sending and rejects switched-account responses (5.323088ms)
+✔ the tarot streaming bypass also sends relationship context through its real request body (6.762348ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 228.732831
+PASS 关系花园 23 页资源、原有核心规则及最新小手机数据桥回归
+PASS 设置页上下文统计不调用向量API、不唤醒或改写记忆；真实聊天的向量检索仍保留
+PASS 无长期记忆时仍注入账号内已发生的普通与匿名 X 动态
+PASS 原文/重总结统一来源：跨软件、场次、会话、账号、编号碰撞、歧义旧档、保留元数据、失败与中途切号；过往见面确实重算且不重复新增
+PASS R4：真实场次快照双重校验、缺失原时间修复、面具署名保持及生成中删除原文拒绝覆盖
+PASS R4：同一场失败记录复用并转成功、模型明确返回其他角色视角时保留原记忆
+PASS R4：首次总结请求实际包含原时间、面具名和超过4000字的消息尾部
+[memory] 总结第1次失败： API 失败
+[memory] 总结第2次失败： API 失败
+PASS 用户公开 X 帖分别进入两角色的下一次总结及记忆；匿名/其他账号/未来隔离；重复、失败与重试写入安全
+PASS 原版小游戏本地资源、固定游戏服务路由、POST载荷保留、gzip与ETag缓存；塔罗/字体/图片资源可用
+PASS 想见你全面流程：原消息时间/面具署名/自定义状态、导入ID、时钟回拨、原文不预删、重回成功与断线/写盘回滚/并发、结束锁/取消/先归档/失败提示/场次唯一、历史原文防复活及跨账号编辑保护
+PASS R4：仅状态栏、无正文的模型返回不落成空白消息
+PASS 真实统一聊天历史入口：重回上下文排除旧分支，持久化原文保持，普通请求不受影响
+PASS 想见你：恢复登录、发送落盘、API上下文归属、续写、错误角色与中途切号保护
+PASS 无小家启动资源/入口/AI接入；保留 v23 与旧数据兼容结构
+PASS 开屏 MP4 常规请求及移动端 Range 分段请求
+PASS 开屏前移、依赖顺序 defer、手势同刻解锁原声、画面开声、静音切换及浏览器拒绝恢复
+PASS play() 永久 pending 时显示手动播放/跳过，视频失败仍能进入
+PASS 视频结束后进入、数据库未就绪时等待、重复点击只启动一次
+PASS 账号隔离、事件新增编辑删除、AI 分析按事实缓存、私密笔记不进提示词
+PASS: 20 groups / 22 screen routes, current account data, close
+PASS 未登录不默认选择唯一账号；背景任务与陌生账号角色不可串用
+PASS 塔罗流式文本节流、末帧无光标残留、完整200字尾包；等待响应头也受四分钟保护
+PASS 时间写盘失败回滚界面状态，后续可重试并持久化
+PASS 关系网 22 页、3 原始弹层及 2 个实际编辑弹层在双人真实数据快照下逐个渲染
+PASS 仅有本人账号时 22 页不因缺少双人档案而崩溃
+PASS 手动 X 帖保存当前账号归属，匿名仍保留内部真实作者且公开身份不暴露
+All local project checks passed

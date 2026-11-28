@@ -126,7 +126,7 @@
   async function put(name, rows) {
     if (!rows.length || !db[name]) return
     if (name === 'config') rows = rows.filter(function(row) {
-      return row && ['memoryEmbeddingStatus', 'memoryLastError'].indexOf(String(row.key)) < 0
+      return row && ['memoryEmbeddingStatus', 'memoryLastError'].indexOf(String(row.key)) < 0 && !/^memoryLastError:/.test(String(row.key))
     })
     if (name === 'memories') rows = rows.map(function(memory) {
       var row = Object.assign({}, memory), source = Number(row.sourceAt), created = Number(row.createdAt)

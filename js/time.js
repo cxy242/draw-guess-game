@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var enabled = false, speed = 1, offset = 0, realAnchor = Date.now(), virtualAnchor = realAnchor;
-  var listeners = [], logs = [], initializing;
+  var listeners = [], logs = [], initializing, committed = null, writeQueue = Promise.resolve(), revision = 0;
   var speeds = [0,1,2,10];
   function getNow() { return enabled ? virtualAnchor + (Date.now() - realAnchor) * speed : Date.now(); }
   function anchor(ts) { realAnchor = Date.now(); virtualAnchor = ts; offset = ts - realAnchor; }
@@ -15,9 +15,33 @@
   function emit() { var value=snapshot();listeners.slice().forEach(function(cb){try{cb(value)}catch(e){console.warn('[TimeWorld] 监听异常',e)}}); }
   async function get(k,def) { if(window.db){var r=await db.config.get(k);return r?r.value:def} var s=localStorage.getItem(k);return s==null?def:JSON.parse(s); }
   async function put(k,v) { if(window.db)await db.config.put({key:k,value:v});else localStorage.setItem(k,JSON.stringify(v)); }
+  function stateCopy() { return {enabled:enabled,speed:speed,offset:offset,realAnchor:realAnchor,virtualAnchor:virtualAnchor,logs:logs.slice()}; }
+  function restore(state) {
+    if (!state) return;
+    enabled=state.enabled;speed=state.speed;offset=state.offset;realAnchor=state.realAnchor;virtualAnchor=state.virtualAnchor;logs=state.logs.slice();emit();
+  }
   function persist() {
-    var state={enabled:enabled,speed:speed,offset:offset,realAnchor:realAnchor,virtualAnchor:virtualAnchor};
-    return put('tw_state_v3',state).then(function(){return Promise.all([put('tw_enabled',enabled),put('tw_speed',speed),put('tw_offset',offset),put('tw_frozen',speed===0?virtualAnchor:null),put('tw_audit',logs.slice())])}).catch(function(e){console.error('[TimeWorld] 保存失败',e);window.toast&&toast('时间设置保存失败，请检查存储空间');throw e});
+    var state=stateCopy(),rev=++revision;
+    var task=writeQueue.then(async function(){
+      var entries=[{key:'tw_state_v3',value:{enabled:state.enabled,speed:state.speed,offset:state.offset,realAnchor:state.realAnchor,virtualAnchor:state.virtualAnchor}},
+        {key:'tw_enabled',value:state.enabled},{key:'tw_speed',value:state.speed},{key:'tw_offset',value:state.offset},
+        {key:'tw_frozen',value:state.speed===0?state.virtualAnchor:null},{key:'tw_audit',value:state.logs}];
+      if(window.db){
+        await db.transaction('rw',db.config,async function(){for(var row of entries)await db.config.put(row)});
+      }else{
+        // canonical state first; legacy keys are only compatibility mirrors.
+        localStorage.setItem(entries[0].key,JSON.stringify(entries[0].value));
+        entries.slice(1).forEach(function(row){try{localStorage.setItem(row.key,JSON.stringify(row.value))}catch(_){}});
+      }
+      committed=state;
+    }).catch(function(e){
+      if(rev===revision)restore(committed);
+      console.error('[TimeWorld] 保存失败',e);
+      if(rev===revision)window.toast&&window.toast('时间设置保存失败，已恢复上次保存的设置');
+      throw e;
+    });
+    writeQueue=task.catch(function(){});
+    return task;
   }
   function audit(action,detail) { logs.push({action:action,detail:detail||'',virtualTs:getNow(),realTs:Date.now()});if(logs.length>50)logs.splice(0,logs.length-50); }
   function save(action,detail) { audit(action,detail);persist().catch(function(){});emit(); }
@@ -37,7 +61,7 @@
         enabled=await get('tw_enabled',false)===true;speed=Number(await get('tw_speed',1));if(speeds.indexOf(speed)<0)speed=1;offset=Number(await get('tw_offset',0))||0;
         anchor(speed===0?(Number(await get('tw_frozen',0))||Date.now()+offset):Date.now()+offset);
       }
-      logs=await get('tw_audit',[]);if(!Array.isArray(logs))logs=[];emit();
+      logs=await get('tw_audit',[]);if(!Array.isArray(logs))logs=[];committed=stateCopy();emit();
     })().catch(function(e){enabled=false;console.error('[TimeWorld] 初始化失败',e);window.toast&&toast('虚拟时间未能恢复，请检查存储');throw e});
     return initializing;
   }
@@ -51,6 +75,7 @@
     if(!msgs.length)return '';var last=Math.max.apply(null,msgs.map(function(m){return Number(m.createdAt)||0}));var mins=Math.floor(Math.max(0,getNow()-last)/60000);
     return mins<1?'刚刚':mins<60?mins+'分钟前':mins<1440?Math.floor(mins/60)+'小时前':Math.floor(mins/1440)+'天前';
   }
+  committed=stateCopy();
   window.TimeWorld={getNow:getNow,getFormattedNow:fmt,getDayString:function(ts){var d=new Date(ts==null?getNow():ts);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 星期'+'日一二三四五六'[d.getDay()]},
     getTimeRange:function(last){return{startTime:Math.min(last||getNow(),getNow()),endTime:getNow()}},getTimeSinceLastChat:since,
     getOffset:function(){return enabled?getNow()-Date.now():offset},setOffset:setOffset,addOffset:addOffset,reset:reset,isEnabled:function(){return enabled},setEnabled:setEnabled,

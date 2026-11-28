@@ -171,7 +171,11 @@ function bindCharListEvents(page) {
 
 // ===== 打开角色编辑页 =====
 async function openCharacterEdit(listPage, charId) {
-  const char = charId ? await db.characters.get(charId) : null
+  let char = charId ? await db.characters.get(charId) : null
+  if(char?.type==='char' && window._wechatUid && window.RelationshipGardenHost){
+    const relations=await window.RelationshipGardenHost.profileRelations(char.id)
+    char={...char,relations}
+  }
   const editPage = buildCharEditPage(char)
   window.openPage(editPage)
   // 关闭编辑页时刷新列表
@@ -796,13 +800,11 @@ async function saveCharacter(page, originalChar) {
     relations: collectRelations(page)
   }
 
-  if (originalChar) {
-    await db.characters.update(originalChar.id, charData)
-  } else {
-    await db.characters.add(charData)
-  }
-
-  const lastId = originalChar?.id || (await db.characters.toCollection().lastKey())
+  let lastId
+  if(window._wechatUid && window.RelationshipGardenHost){
+    lastId=await window.RelationshipGardenHost.saveProfile(originalChar,charData)
+  }else if(originalChar){await db.characters.update(originalChar.id,charData);lastId=originalChar.id}
+  else{lastId=await db.characters.add(charData)}
   await window.refreshCharCache(lastId)
   window.toast('角色已保存')
   page.querySelector('.header-back').click()
@@ -867,14 +869,6 @@ function bindRelationButtons(list, currentChar) {
     btn.addEventListener('click', async () => {
       const row = btn.closest('.relation-row')
       const targetCharId = parseInt(row.dataset.charId)
-      if (currentChar?.id && targetCharId) {
-        const target = await db.characters.get(targetCharId)
-        if (target?.relations) {
-          await db.characters.update(targetCharId, {
-            relations: target.relations.filter(r => r.charId !== currentChar.id)
-          })
-        }
-      }
       row.remove()
     })
   })
@@ -908,6 +902,7 @@ async function showEditRelationModal(row, currentChar) {
   let target = null
   if (currentChar?.id && targetCharId) {
     target = await db.characters.get(targetCharId)
+    if(target?.type==='char'&&window._wechatUid&&window.RelationshipGardenHost)target={...target,relations:await window.RelationshipGardenHost.profileRelations(target.id)}
     if (target?.relations) {
       reverseRelation = target.relations.find(r => r.charId === currentChar.id) || null
     }
@@ -954,13 +949,13 @@ async function showEditRelationModal(row, currentChar) {
     if (reverseRelation && target) {
       const newReverseType = sheet.querySelector('#edit-reverse-type-input')?.value.trim()
       if (newReverseType) {
-        await db.characters.update(targetCharId, {
-          relations: target.relations.map(r =>
+        const reverseRows=target.relations.map(r =>
             r.charId === currentChar.id
               ? { ...r, type: newReverseType, ...(newDesc ? { desc: newDesc } : {}) }
               : r
           )
-        })
+        if(window._wechatUid&&window.RelationshipGardenHost)await window.RelationshipGardenHost.saveProfile(target,{...target,relations:reverseRows})
+        else await db.characters.update(targetCharId,{relations:reverseRows})
       }
     }
 
@@ -981,6 +976,7 @@ async function showAddRelationModal(page, currentChar) {
 
   // 过滤：排除自身和已有关系的角色
   const availChars = allChars.filter(c => {
+    if(window._wechatUid&&(c.type==='user'?String(c.id)!==String(window._wechatUid):c.ownerUid!=null&&String(c.ownerUid)!==String(window._wechatUid)))return false
     if (currentChar?.id && c.id === currentChar.id) return false
     if (existingCharIds.has(c.id)) return false
     return true
@@ -1038,13 +1034,14 @@ async function showAddRelationModal(page, currentChar) {
     await appendRelationRow(page, charId, type, desc, currentChar)
 
     if (addReverse && currentChar?.id) {
-      const target = await db.characters.get(charId)
+      let target = await db.characters.get(charId)
+      if(target?.type==='char'&&window._wechatUid&&window.RelationshipGardenHost)target={...target,relations:await window.RelationshipGardenHost.profileRelations(target.id)}
       if (target) {
         // 移除旧的反向关系（防止重复），再写入新的（使用相同的 desc）
         const filtered = (target.relations || []).filter(r => r.charId !== currentChar.id)
-        await db.characters.update(charId, {
-          relations: [...filtered, { charId: currentChar.id, type: reverseType, ...(desc ? { desc } : {}) }]
-        })
+        const reverseRows=[...filtered,{charId:currentChar.id,type:reverseType,...(desc?{desc}:{})}]
+        if(window._wechatUid&&window.RelationshipGardenHost)await window.RelationshipGardenHost.saveProfile(target,{...target,relations:reverseRows})
+        else await db.characters.update(charId,{relations:reverseRows})
       }
     }
     close()

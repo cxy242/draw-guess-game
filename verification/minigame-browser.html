@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><base href="../"><title>小游戏 · 隔离验收</title><style>body{margin:0;background:#dedfd7;color:#34432f;font:14px sans-serif}#tools{position:fixed;left:12px;top:12px;width:285px}button,select{padding:10px;margin:4px}#app{position:relative;isolation:isolate;transform:translate(0);width:390px;height:844px;margin:24px 0 24px 334px;overflow:hidden}#app>section{position:absolute!important;inset:0!important;height:100%!important}iframe{display:block;border:0;width:100%;height:100%}</style><div id="tools"><h2>小游戏 · 隔离验收</h2><p>使用生产前端、原版资源与合成后端数据，不调用正式服务或付费 API。</p><button data-game="bar">打开微醺酒馆</button><button data-game="candy">打开软糖罐</button><button id="tarot">打开塔罗</button><label>屏幕尺寸<select id="size"><option>390x844</option><option>360x800</option><option>320x640</option><option>430x932</option></select></label><pre id="result"></pre></div><div id="app"></div>
+<style>#app>.og-game-page{position:absolute!important;inset:0!important;height:100%!important;min-height:0!important}</style>
+<link rel="stylesheet" href="/css/orig-games.css?v=6.9.5"><link rel="stylesheet" href="/css/tarot-page.css?v=6.9.5">
+<script>window._wechatUid='11';window.db={characters:{where:()=>({equals:()=>({toArray:async()=>[]})})}};window.loadGameApiConfig=async()=>({});</script><script src="/js/orig-games.js?v=r6"></script><script src="/js/tarot-page.js?v=r6"></script>
+<script>
+const app=document.getElementById('app');
+for(const b of document.querySelectorAll('[data-game]'))b.onclick=async()=>{
+ const kind=b.dataset.game;app.replaceChildren();OrigGames.mountGame(kind,{id:2,name:'名字比较长的测试角色'});const page=document.querySelector('.og-game-page');app.append(page);const f=page.querySelector('iframe');f.removeAttribute('src');
+ const response=await fetch('/games/'+kind+'/index.html');let html=await response.text();html=html.replace('<head>','<head><base href="'+location.origin+'/games/'+kind+'/"><script src="/verification/minigame-backend-fixture.js"><'+'/script>');f.srcdoc=html;
+ document.getElementById('result').textContent='生产前端：'+kind+'；仅后端请求使用隔离模拟数据';
+};
+document.getElementById('tarot').onclick=()=>{document.querySelectorAll('.og-game-page').forEach(p=>p.remove());showTarotPage();};
+document.getElementById('size').onchange=e=>{const [w,h]=e.target.value.split('x');Object.assign(app.style,{width:w+'px',height:h+'px'});};
+</script></html>

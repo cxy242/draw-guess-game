@@ -1,0 +1,30 @@
+﻿软件,检查入口或关联路径,关联方式与边界
+微信,js/wechat.js,私聊/群聊按实际角色和账号；朋友圈发帖评论为公开场景
+角色档案,js/character.js,编辑关系写统一 relationships，保留类型和双向方向
+世界书,js/relationship-generation.js,人物设定/世界观为剧情背景；补充NPC要求档案原文证据
+查看记录,js/phone-apps.js;js/phone-wechat.js,手机内容生成使用角色账号；私密快照与公开动态区分
+网易云音乐,js/music-page.js,播放和收藏沿用原逻辑，无新增关系推演请求
+iCity,js/icity.js,日记按所选人物关系视角
+X,js/x-page.js,发帖评论注入公开关系；账号过滤，匿名不暴露真实作者
+Instagram,js/ig-page.js,当前账号角色池及公开关系
+想见你,js/miss-you.js;js/memory.js,线下剧情共用关系入口；记忆原文和重算绑定场次
+群像,js/ensemble.js;js/ensemble-chat.js;js/ensemble-script.js,多人各自知情关系，记忆按角色在场证据
+关系图谱,js/relationship-garden-host.js;relmap-v4-full/,23页同源数据桥、多重身份、时间快照和事件
+信格,js/xinge.js,既有生成请求经共用入口；不另建人物关系库
+拾光,js/time-book.js,所选人物的故事关系；过去时刻不倒灌当前关系
+记忆,js/memory.js;js/memory-panel.js,事实来源进入图谱；总结禁额外关系注入，防编造历史
+钱迹,js/work.js;js/wallet.js,工作生成按角色批次；真实余额不由关系推断改写
+淘宝,js/taobao.js,沿用订单和收礼数据，不伪造已收到礼物
+Readen,js/bookstore.js,故事共用名字定位；文本压缩总结跳过关系注入
+YumYum,js/yumyum.js,沿用订单记录；实际生成调用共用 fetchAI
+任意门,js/anywhere-door.js,所选角色的故事场景
+游戏大厅,js/orig-games.js;js/bar-ai.js;js/candy-ai.js;js/tarot-page.js,角色小游戏、酒馆、糖果和塔罗共用关系；塔罗SSE补接
+拾礼,js/shili-integration.js;js/relationship-garden-host.js,保留送礼/纪念日上下文；仅已确认礼物进入事件来源
+教程,js/tutorial.js,说明页面，无生成入口新增
+恋爱记,js/spicy-task.js;js/spicy-monopoly.js,按本次参与角色ID；不把单向感情强制改成情侣
+月月农场,js/home.js,当前底座入口为空动作，无可接入的剧情生成路径；本轮未实现农场
+橙光,js/avg.js,共用文本请求按人名解析；独立架空人物不强制映射同名角色
+终端,js/terminal.js,模型请求经共同传输层；测试/配置不注入剧情关系
+设置,js/settings.js,主模型/游戏模型/MCP统一请求入口；连接测试保持独立
+iScreens,js/home.js,个性化组件与外观页面，无新增剧情生成请求
+信息,js/imessage.js,短信角色回复经共用关系；短信总结保持原文事实

@@ -3,6 +3,7 @@
 // 功能：账号选择、角色多选、见面模式、剧本模式、动态人员
 
 window.showEnsemblePage = async function() {
+  if (!window._wechatUid) { window.toast && window.toast('请先登录微信账号'); return; }
   window.toast && window.toast('群像打开中...');
   try {
     var old = document.getElementById('ens-page');
@@ -25,13 +26,6 @@ window.showEnsemblePage = async function() {
     // Load user avatar and name from database
     try {
       var uid = window._wechatUid;
-      if (!uid) {
-        // Fallback: find user from db.characters
-        try {
-          var users = await db.characters.where('type').equals('user').toArray();
-          if (users.length === 1) uid = users[0].id;
-        } catch(e2) {}
-      }
       if (uid) {
         _state.uid = uid;
         var user = await window.getCharacter(uid);
@@ -50,7 +44,7 @@ window.showEnsemblePage = async function() {
       var reloadedChars = [];
       try {
         var fullChars = await Promise.all(activeSession.chars.map(function(c) { return window.getCharacter(c.id); }));
-        reloadedChars = fullChars.filter(Boolean).map(function(ch) { return { char: ch }; });
+        reloadedChars = fullChars.filter(function(ch) { return ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid)); }).map(function(ch) { return { char: ch }; });
       } catch(e) {}
       if (reloadedChars.length) {
         _state._historyLoaded = false;
@@ -68,6 +62,11 @@ window.showEnsemblePage = async function() {
 
 // ===== 状态 =====
 var _state = {};
+document.addEventListener('wanwan-wechat-identity-changed', function() {
+  var page = document.getElementById('ens-page');
+  if (page) page.remove();
+  _state = {};
+});
 
 function setState(page, s) {
   _state = Object.assign({}, _state, s);
@@ -196,15 +195,15 @@ async function renderAccounts(page) {
   if (!body) return;
   body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
 
-  var users = await db.characters.where('type').equals('user').toArray();
+  var users = (await db.characters.where('type').equals('user').toArray()).filter(function(u) { return String(u.id) === String(window._wechatUid || ''); });
   users.sort(function(a,b) { return (b.id||0)-(a.id||0); });
 
   if (!users.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
         '<div class="ens-empty-icon"><i class="fa fa-user-plus"></i></div>' +
-        '<div class="ens-empty-title">还没有微信账号</div>' +
-        '<div class="ens-empty-desc">请先在微信里创建账号</div>' +
+        '<div class="ens-empty-title">请先登录微信账号</div>' +
+        '<div class="ens-empty-desc">登录后使用当前身份进入群像</div>' +
       '</div>';
     return;
   }
@@ -243,17 +242,18 @@ async function renderAccounts(page) {
 
 // ===== 角色选择 =====
 async function renderChars(page, uid) {
+  if (!window._wechatUid || String(uid) !== String(window._wechatUid)) throw new Error('当前微信账号已切换');
   setState(page, { view: 'chars', uid: uid });
   setTitle(page, '选择角色');
   var body = page.querySelector('#ens-body');
   if (!body) return;
   body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
 
-  var chats = (await db.chats.toArray()).filter(function(c) { return c.ownerUid === uid; });
+  var chats = (await db.chats.toArray()).filter(function(c) { return String(c.ownerUid) === String(uid); });
   var items = [];
   for (var i = 0; i < chats.length; i++) {
     var ch = await window.getCharacter(chats[i].charId);
-    if (ch) items.push({ chat: chats[i], char: ch });
+    if (ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid))) items.push({ chat: chats[i], char: ch });
   }
 
   if (!items.length) {
@@ -452,13 +452,15 @@ async function doAIGenerate(page) {
   if (_state.sending) return;
   _state.sending = true;
   showTyping(page);
+  var requestOwner = _state.uid, requestSession = getSessionId();
   try {
     var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
     var msgs = [{ role: 'system', content: sys }];
     var hist = (_state.history || []).slice(-20);
     msgs = msgs.concat(hist);
     msgs.push({ role: 'user', content: '\u7ee7\u7eed\u5267\u60c5\uff0c\u8ba9\u89d2\u8272\u4eec\u81ea\u7136\u4e92\u52a8\u3002' });
-    var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
     _state.history = (_state.history || []).concat([
       { role: 'user', content: '\u7ee7\u7eed\u5267\u60c5' },
       { role: 'assistant', content: reply }
@@ -487,6 +489,7 @@ async function doSend(page) {
   addMsg(page, 'user', text);
   _state.sending = true;
   showTyping(page);
+  var requestOwner = _state.uid, requestSession = getSessionId();
 
   try {
     var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
@@ -495,7 +498,8 @@ async function doSend(page) {
     msgs = msgs.concat(hist);
     msgs.push({ role: 'user', content: text });
 
-    var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+    if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
     _state.history = (_state.history || []).concat([
       { role: 'user', content: text },
       { role: 'assistant', content: reply }
@@ -770,10 +774,10 @@ function parseNarrationSegments(text, chars) {
   function flush() {
     if (!cur) return;
     // 已离场角色的段落整段丢弃，绝不顶着别人的头像出现
-    if (!cur.removed && cur.char && cur.lines.length) {
+    if (!cur.removed && cur.lines.length) {
       segments.push({
-        name: chName(cur.char),
-        avatarHtml: avatarHtml(cur.char.avatar, chName(cur.char)),
+        name: cur.char ? chName(cur.char) : '未归属叙述',
+        avatarHtml: cur.char ? avatarHtml(cur.char.avatar, chName(cur.char)) : '',
         bodyHtml: renderNarrLines(cur.lines)
       });
     }
@@ -788,7 +792,7 @@ function parseNarrationSegments(text, chars) {
       cur = { char: ch, removed: !ch, lines: [] };
       if (hit.rest) cur.lines.push(hit.rest);
     } else {
-      if (!cur) cur = { char: (chars && chars.length ? chars[0].char : null), removed: false, lines: [] };
+      if (!cur) cur = { char: null, removed: false, lines: [] };
       cur.lines.push(line);
     }
   });
@@ -1084,7 +1088,7 @@ async function generateScript(page, uid, chars) {
     try { if (window._BUILTIN_PLOT_FIRST_LORE) sys += '\n\n' + window._BUILTIN_PLOT_FIRST_LORE; } catch(e) { /* ignore */ }
     if (cfg.wb && window._APOLLO_PROTOCOL) sys += '\n\n' + window._APOLLO_PROTOCOL;
 
-    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { responseFormat:'json_object', charAntiDrift:true });
+    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
     var data = JSON.parse(reply.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
     await saveScriptHist(uid, data);
     showScriptPreview(page, uid, chars, cfg, data);
@@ -1194,7 +1198,7 @@ function queryMsgRows() {
   var sessCharIds = (_state.chars || _state.current || []).map(function(c) { return c.char.id; });
   return db.offlineChats.toArray().then(function(all) {
     return all.filter(function(m) {
-      if (m.ownerUid !== _state.uid || m.mode !== 'ensemble' || m.ended) return false;
+      if (String(m.ownerUid) !== String(_state.uid) || m.mode !== 'ensemble' || m.ended) return false;
       if (m.sessionId) return m.sessionId === sid;
       return sessCharIds.indexOf(m.charId) !== -1;
     }).sort(function(a, b) { return (a.createdAt||0) - (b.createdAt||0); });
@@ -1209,7 +1213,7 @@ function saveChatMsg(role,text){
 async function persistOfflineEdit(id,patch){var result=await db.offlineChats.update(id,patch);var row=await db.offlineChats.get(id);if(row&&window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,row.ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下消息已保存，礼物待补扫',e.message||e);}return result;}
 async function saveChatMsgInternal(role, text) {
   try {
-    if (!_state.uid || !db.offlineChats || _state._loading) return null;
+    if (!_state.uid || String(window._wechatUid) !== String(_state.uid) || !db.offlineChats || _state._loading) throw new Error('微信账号已切换，记录未保存');
     var id = await db.offlineChats.add({
       ownerUid: _state.uid,
       chatId: 0,
@@ -1241,7 +1245,7 @@ async function loadChatHistory(page) {
 
     var rows = await queryMsgRows();
 
-    if (!rows.length) { _state._loading = false; return; }
+    if (!rows.length) { _state.history = []; _state._loading = false; return; }
 
     _state.history = [];
     var userName = _state.userName || '\u6211';
@@ -1435,7 +1439,8 @@ function bindMsgActions(page) {
           var hist = (_state.history || []).slice(-20);
           msgs = msgs.concat(hist);
           msgs.push({ role: 'user', content: '\u91cd\u65b0\u751f\u6210\u4e0a\u4e00\u6761\u56de\u590d\u3002' });
-          var reply = await window.callAI(msgs, { charAntiDrift:true,shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+          var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
+          if (String(window._wechatUid) !== String(_state.uid)) throw new Error('账号已切换');
           _state.history.pop(); // Remove old AI reply
           _state.history.push({ role: 'assistant', content: reply });
           hideTyping(page);
@@ -1674,12 +1679,24 @@ function _ensShowHistoryDay(page, dateStr, history) {
     try {
       if (!window.WanWanMemory || !window.WanWanMemory.summarizeMeeting) throw new Error('记忆系统未加载');
       var uid = _state.uid;
-      var chars = _state.current || [];
-      var sessionId = 'ensemble_' + uid + '_resum_' + new Date(dateStr).getTime();
-      var msgs = dayMsgs.map(function(m) { return { role: m.role, content: m.content }; });
-      for (var i = 0; i < chars.length; i++) {
-        var ch = chars[i].char;
-        await window.WanWanMemory.summarizeMeeting(ch.id, ch.id, uid, sessionId, msgs, (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()));
+      var groups = new Map();
+      dayMsgs.filter(function(m) { return String(m.ownerUid) === String(uid) && m.mode === 'ensemble'; }).forEach(function(m) {
+        (m.presentCharIds || m.participantIds || []).forEach(function(id) {
+          var key = String(id) + ':' + String(m.sessionId || 'legacy');
+          if (!groups.has(key)) groups.set(key, { charId: id, sessionId: m.sessionId || 'legacy', rows: [] });
+          groups.get(key).rows.push(m);
+        });
+      });
+      if (!groups.size) throw new Error('当天记录缺少在场角色，无法安全重新总结');
+      for (var group of groups.values()) {
+        var ch = await db.characters.get(Number(group.charId) || group.charId);
+        if (!ch || ch.type === 'user') continue;
+        var chat = await db.chats.where('[ownerUid+charId]').equals([uid, ch.id]).first();
+        var chatId = chat && chat.id || await db.chats.add({ownerUid:uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
+        var records = group.rows.sort(function(a,b){return Number(a.createdAt)-Number(b.createdAt)});
+        var sourceId = group.sessionId + ':' + records[0].id + '-' + records[records.length-1].id;
+        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true});
+        if (!result || !result.ok) throw new Error((ch.name || '角色') + '总结失败，原文已保留');
       }
       btn.innerHTML = '<i class="fa fa-check" style="margin-right:8px"></i>总结完成';
       window.toast && window.toast('已重新总结当天的见面记录'); // 日期不进toast，防二次解析

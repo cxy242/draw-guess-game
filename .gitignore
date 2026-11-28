@@ -38,3 +38,11 @@ pnpm-debug.log*
 wanwan.apk
 backups/*.tgz
 *.zip
+
+# gemini-cli settings
+
+# GitHub App credentials
+gha-creds-*.json
+.gemini/*
+!.gemini/commands/
+!.gemini/commands/*.toml

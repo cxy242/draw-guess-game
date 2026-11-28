@@ -138,6 +138,7 @@ window.BarAI = {
     } catch (error) {
       relation = null;
     }
+    if(typeof relation==='string'&&relation.trim())return relation;
     if (!relation || typeof relation !== 'object') return '暂无可见的关系数据。';
     const relationName = relation.relationship || relation.relationName || relation.relation || relation.name;
     const intimacy = relation.intimacy ?? relation.closeness ?? relation.level;
@@ -229,7 +230,7 @@ window.BarAI = {
         '\n游戏内临时知情：\n' + tempContext +
         '\n只输出一个 JSON 对象。骰子用 me=1..6，猜拳用 me=0..2，轮盘用 accept=true/false，盲品用 pick，递酒用 drink=true/false；所有结果都带 reply。';
       const raw = await window.callGameAI(messages, {
-        system,
+        system, charId:character?.id, shiliOwnerUid:window._wechatUid, relationshipScene:'game',
         temperature: 0.9,
         charAntiDrift: true
       });

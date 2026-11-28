@@ -1,0 +1,8 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync('js/wechat.js','utf8'),a=s.indexOf('async function buildUnifiedChatTimeline('),b=s.indexOf('async function buildWechatReplyContext(',a);
+const rows=[{id:1,content:'保留用户原话',role:'user'},{id:2,content:'即将替换的旧回复',role:'assistant'},{id:3,content:'同一重回分支后文',role:'user'}];let seen;
+const context=vm.createContext({_wechatUid:11,Date,Number,Map,Set,loadWechatContextRoundWindow:async()=>({messages:[],offlineRows:rows,callRows:[]}),readWechatContextRows:async fn=>fn(),getWechatContextCallRows:async()=>[],buildWechatTimelineRounds:(_online,offline)=>{seen=offline;return offline.map(row=>({kind:'offline-round',session:{messages:[row]},row}))},buildWechatRoundTimeline:units=>units.map(u=>({...u.row,kind:'offline'})),getChatStickerImageInputEnabled:async()=>false,getMountedStickerMap:async()=>({}),buildWechatTextFallbackContent:item=>item.content,buildWechatAIHistoryMessage:item=>item,injectWechatHistoryTimeAnchors:x=>x});
+vm.runInContext(s.slice(a,b)+'\nthis.build=buildUnifiedChatTimeline',context);
+let result=await context.build(5,7,100,11,{includeMultimodal:false,excludeOfflineIds:['2','3']});assert.deepEqual(Array.from(seen,r=>r.id),[1]);assert.deepEqual(Array.from(result.textHistory,r=>r.content),['保留用户原话']);assert.equal(rows.length,3,'history filtering cannot delete persisted rows');
+result=await context.build(5,7,100,11,{includeMultimodal:false});assert.equal(result.textHistory.length,3,'ordinary phone contexts unchanged');
+console.log('PASS 真实统一聊天历史入口：重回上下文排除旧分支，持久化原文保持，普通请求不受影响');

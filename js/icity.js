@@ -676,7 +676,7 @@ ${ctx.loreText ? `\n这是和你相关的背景设定（世界书），请把它
       const prompt = buildICityPrompt(ctx)
       const raw = await window.callAI(
         [{ role: 'user', content: prompt.userPrompt }],
-        { system: prompt.systemPrompt, temperature: await window.getAITemperaturePreset('icityDiary'), responseFormat: 'json_object' }
+        { system: prompt.systemPrompt, charId:friendId, shiliOwnerUid:ownerUid, relationshipScene:'diary', temperature: await window.getAITemperaturePreset('icityDiary'), responseFormat: 'json_object' }
       )
       const data = parseICityJSON(raw)
       applyICityGenerated(ctx, data)

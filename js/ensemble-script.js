@@ -136,7 +136,7 @@ window.EnsembleScript = (function() {
 
       var reply = await window.callAI(
         [{ role:'system', content:sys }, { role:'user', content:prompt }],
-        { responseFormat:'json_object', charAntiDrift:true }
+        { responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' }
       );
 
       var clean = reply.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();

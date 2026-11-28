@@ -1,0 +1,75 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const copy=x=>x==null?x:structuredClone(x);
+const data={characters:[{id:11,type:'user',name:'月汐'},{id:7,type:'char',ownerUid:11,name:'艾因'}],chats:[{id:5,ownerUid:11,charId:7},{id:6,ownerUid:11,charId:7}],memories:[],memoryRuns:[],config:[],messages:[],xPosts:[],offlineChats:[]};
+const db={};
+for(const [name,rows] of Object.entries(data)) {
+ const key=name==='config'?'key':'id';
+ const query=()=>{let filtered=rows.slice();const q={equals(value){filtered=filtered.filter(r=>Array.isArray(value)?String(r.ownerUid)===String(value[0])&&String(r.charId)===String(value[1]):r[q.index]===value);return q},filter(fn){filtered=filtered.filter(fn);return q},toArray:async()=>copy(filtered),first:async()=>copy(filtered[0]),sortBy:async field=>copy(filtered.sort((a,b)=>a[field]-b[field]))};return q};
+ db[name]={get:async id=>copy(rows.find(r=>r[key]===id)),toArray:async()=>copy(rows),where(index){const q=query();q.index=index;return q},async add(r){const next=copy(r);if(next[key]==null)next[key]=Math.max(0,...rows.map(r=>Number(r[key])||0))+1;rows.push(next);return next[key]},async put(r){const i=rows.findIndex(x=>x[key]===r[key]);if(i>=0)rows[i]=copy(r);else rows.push(copy(r));return r[key]},async update(id,p){const i=rows.findIndex(r=>r[key]===id);if(i>=0)rows[i]={...rows[i],...copy(p)};return i>=0?1:0},async delete(id){const i=rows.findIndex(r=>r[key]===id);if(i>=0)rows.splice(i,1)},async bulkAdd(items){const out=[];for(const r of items)out.push(await db[name].add(r));return out}};
+}
+db.transaction=async(_mode,...args)=>{const before=copy(data);try{return await args.at(-1)()}catch(e){for(const k of Object.keys(data))data[k].splice(0,data[k].length,...before[k]);throw e}};
+let sent=[],calls=0;
+const window={_wechatUid:11,WanWanRuntime:{now:()=>190000,withLock:async(_k,fn)=>fn()},getAITemperaturePreset:async()=>.5,toast(){},callMemoryAI:async(messages,opts)=>{calls++;sent.push({messages,opts});return JSON.stringify({memories:[{title:'重写本段',content:'2026年11月27日，艾因和月汐一起看雨。',keywords:['雨']}]})}};
+vm.runInNewContext(fs.readFileSync('js/memory.js','utf8'),{window,db,console,Date,Math,Set,Map,fetch:async()=>({}),sessionStorage:{getItem:()=>null},localStorage:{getItem:()=>null}});
+const api=window.WanWanMemory;
+const base={ownerUid:11,charId:7,chatId:5,sourceType:'offlineMeet',sourceSessionId:'meet-new',sourceMsgStartId:10,sourceMsgEndId:20,sourceAt:170000,sourceStartTime:150000,sourceEndTime:170000,sourceEndedAt:170000,title:'原记忆',content:'看雨',status:'archived',isLongTerm:true,decayPercent:77,participants:[7,11]};
+await db.memories.add({...base,id:101});
+await db.memoryRuns.add({id:1,ownerUid:11,charId:7,chatId:5,sourceType:'ensemble',sourceSessionId:'ens-old',fromMsgId:1,toMsgId:1000,memoryIds:[9],originalText:'旧群像：在海边捡贝壳',status:'success'});
+await db.memoryRuns.add({id:2,ownerUid:11,charId:7,chatId:5,sourceType:'offlineMeet',sourceSessionId:'meet-other',fromMsgId:10,toMsgId:20,originalText:'另一场见面：吃面',status:'success'});
+await db.memoryRuns.add({id:3,ownerUid:11,charId:7,chatId:6,sourceType:'offlineMeet',sourceSessionId:'meet-new',fromMsgId:10,toMsgId:20,originalText:'同角色不同会话',status:'success'});
+await db.memoryRuns.add({id:4,ownerUid:22,charId:7,chatId:5,sourceType:'offlineMeet',sourceSessionId:'meet-new',originalText:'其他账号',status:'success'});
+await db.memoryRuns.add({id:5,ownerUid:11,charId:7,chatId:5,sourceType:'offlineMeet',sourceSessionId:'meet-new',fromMsgId:10,toMsgId:20,memoryIds:[101,102],originalText:'本段经历：艾因和月汐一起看雨。',status:'success',sourceAt:170000,createdAt:180000});
+await db.memories.add({...base,id:102,title:'同段另一条',content:'保留第二条'});
+assert.equal((await api.resolveSourceRun(101)).id,5,'overlapping old ensemble, other session/chat/account cannot win');
+assert.equal((await api.resummarizeMemory(101)).ok,true);
+assert.match(sent[0].messages[0].content,/本段经历：艾因和月汐一起看雨/);
+assert.doesNotMatch(sent[0].messages[0].content,/捡贝壳|吃面|不同会话|其他账号/);
+assert.equal(sent[0].opts.noRelationshipContext,true);
+let m=await db.memories.get(101);
+for(const k of ['sourceType','sourceSessionId','sourceMsgStartId','sourceMsgEndId','sourceAt','sourceStartTime','sourceEndTime','sourceEndedAt','status','isLongTerm','decayPercent','participants'])assert.deepEqual(m[k],base[k],k+' retained');
+assert.equal(m.sourceRunId,5);assert.deepEqual((await db.memoryRuns.get(5)).memoryIds,[101,102]);assert.equal((await db.memories.get(102)).content,'保留第二条');
+assert.equal((await api.resolveSourceRun(101)).id,5,'subsequent view uses same binding');
+await assert.rejects(api.retrySummary(1,101),/来源|不匹配/);
+await db.memories.add({...base,id:103,sourceRunId:999});assert.equal(await api.resolveSourceRun(103),null,'broken explicit binding fails closed');
+await db.memories.add({...base,id:104,sourceSessionId:null,sourceType:'wechat',chatId:5,sourceMsgStartId:31,sourceMsgEndId:40});
+await db.memoryRuns.add({id:6,ownerUid:11,charId:7,chatId:5,sourceType:'wechat',fromMsgId:30,toMsgId:41,originalText:'contains range only'});
+assert.equal(await api.resolveSourceRun(104),null,'range containment rejected');
+await db.memoryRuns.add({id:7,ownerUid:11,charId:7,chatId:5,sourceType:'wechat',fromMsgId:31,toMsgId:40,originalText:'exact range'});
+assert.equal((await api.resolveSourceRun(104)).id,7,'unique exact legacy source works');
+await db.memoryRuns.add({id:8,ownerUid:11,charId:7,chatId:5,sourceType:'wechat',fromMsgId:31,toMsgId:40,originalText:'conflicting snapshot'});
+assert.equal(await api.resolveSourceRun(104),null,'ambiguous legacy source rejected');
+window.callMemoryAI=async()=>{throw Error('断线')};const before=await db.memories.get(101);assert.equal((await api.resummarizeMemory(101)).ok,false);assert.deepEqual(await db.memories.get(101),before);
+window.callMemoryAI=async()=>{window._wechatUid=22;return JSON.stringify({memories:[{content:'不能保存'}]})};await assert.rejects(api.resummarizeMemory(101),/账号已切换/);assert.deepEqual(await db.memories.get(101),before);window._wechatUid=11;
+window.callMemoryAI=async()=>JSON.stringify({memories:[{title:'整段重写',content:'2026年11月27日 艾因和月汐一起看雨'}]});
+const count=data.memories.length;
+const result=await api.summarizeMeeting(5,7,11,'meet-new',[{id:10,role:'user',content:'一起看雨',createdAt:150000}],170000,{sourceType:'offlineMeet',force:true});
+assert.equal(result.ok,true);assert.equal(data.memories.length,count,'record resummary replaces existing source rather than duplicate');assert.match((await db.memories.get(101)).title,/整段重写/);
+assert.ok(!(await db.config.get('chatLongMemory_5')),'offline retry never changes WeChat cursor');
+console.log('PASS 原文/重总结统一来源：跨软件、场次、会话、账号、编号碰撞、歧义旧档、保留元数据、失败与中途切号；过往见面确实重算且不重复新增');
+
+// R4: the actual persisted encounter is checked before and after AI, and can
+// repair R3 snapshots whose summarizer had dropped message timestamps.
+const sourceRows=[{id:501,ownerUid:11,charId:7,chatId:5,mode:'meet',sessionId:'meet-new',endedAt:170000,role:'user',content:'一起看雨',createdAt:150000,sessionMaskUserId:11},{id:502,ownerUid:11,charId:7,chatId:5,mode:'meet',sessionId:'meet-new',endedAt:170000,role:'assistant',content:'明天再见',createdAt:160000,sessionMaskUserId:11}];
+for(const r of sourceRows)await db.offlineChats.add(r);
+const sourceMessages=sourceRows.map(r=>({...r,speakerName:r.role==='user'?'月汐':'艾因'}));
+window.callMemoryAI=async messages=>{assert.match(messages[0].content,/1970\/01\/01/);assert.match(messages[0].content,/月汐：一起看雨/);return JSON.stringify({memories:[{title:'修复原时间',content:'当时一起看雨'}]})};
+let repaired=await api.summarizeMeeting(5,7,11,'meet-new',sourceMessages,170000,{sourceType:'offlineMeet',force:true,sourceSnapshot:sourceRows});assert.equal(repaired.ok,true,repaired.reason);
+assert.match((await db.memoryRuns.get(5)).originalText,/1970\/01\/01/);assert.equal((await db.memories.get(101)).sourceStartTime,150000);assert.equal((await db.memories.get(101)).sourceEndTime,160000);
+const retained=await db.memories.get(101),retainedRun=await db.memoryRuns.get(5);
+window.callMemoryAI=async()=>{await db.offlineChats.delete(501);return JSON.stringify({memories:[{content:'不能保存过期文本'}]})};
+await assert.rejects(api.summarizeMeeting(5,7,11,'meet-new',sourceMessages,170000,{sourceType:'offlineMeet',force:true,sourceSnapshot:sourceRows}),/原文已变更/);assert.deepEqual(await db.memories.get(101),retained);assert.deepEqual(await db.memoryRuns.get(5),retainedRun);
+const callBefore=calls;await assert.rejects(api.summarizeMeeting(5,7,11,'meet-new',sourceMessages,170000,{sourceType:'offlineMeet',force:true,sourceSnapshot:sourceRows}),/原文已变更/);assert.equal(calls,callBefore);
+console.log('PASS R4：真实场次快照双重校验、缺失原时间修复、面具署名保持及生成中删除原文拒绝覆盖');
+const failedSource=[{id:601,ownerUid:11,charId:7,chatId:5,mode:'meet',sessionId:'failed-once',endedAt:190000,role:'user',content:'另一场见面',createdAt:180000}];await db.offlineChats.add(failedSource[0]);await db.memoryRuns.add({id:20,ownerUid:11,charId:7,chatId:5,sourceType:'offlineMeet',sourceSessionId:'failed-once',fromMsgId:601,toMsgId:601,status:'failed',memoryIds:[],originalText:'[] 月汐：另一场见面',sourceAt:190000});
+const runCount=data.memoryRuns.length;window.callMemoryAI=async()=>JSON.stringify({memories:[{title:'已恢复',content:'另一场见面恢复成功'}]});
+assert.equal((await api.summarizeMeeting(5,7,11,'failed-once',failedSource,190000,{sourceType:'offlineMeet',force:true,sourceSnapshot:failedSource})).ok,true);assert.equal(data.memoryRuns.length,runCount);assert.equal((await db.memoryRuns.get(20)).status,'success','manual retry reuses failed run instead of leaving an obsolete failure');
+const recovered=(await db.memoryRuns.get(20)).memoryIds[0],beforeWrong=await db.memories.get(recovered);window.callMemoryAI=async()=>JSON.stringify({memories:[{charName:'另一个角色',content:'不属于艾因的经历'}]});
+assert.equal((await api.resummarizeMemory(recovered)).ok,false);assert.deepEqual(await db.memories.get(recovered),beforeWrong,'wrong explicit perspective never overwrites memory');
+console.log('PASS R4：同一场失败记录复用并转成功、模型明确返回其他角色视角时保留原记忆');
+
+const longSource=[{id:701,ownerUid:11,charId:7,chatId:5,mode:'meet',sessionId:'fresh-time',endedAt:190000,role:'user',speakerName:'面具名',content:'开场'+ '原文'.repeat(2500)+'末尾重要约定',createdAt:181000}];await db.offlineChats.add(longSource[0]);
+window.callMemoryAI=async messages=>{assert.match(messages[0].content,/1970\/01\/01/);assert.match(messages[0].content,/面具名/);assert.match(messages[0].content,/末尾重要约定/);return JSON.stringify({memories:[{title:'完整来源',content:'记下末尾重要约定'}]})};
+assert.equal((await api.summarizeMeeting(5,7,11,'fresh-time',longSource,190000,{sourceType:'offlineMeet',sourceSnapshot:longSource})).ok,true);
+console.log('PASS R4：首次总结请求实际包含原时间、面具名和超过4000字的消息尾部');

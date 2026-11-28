@@ -1,0 +1,850 @@
+/* ============================================================
+   调香工坊 (Atelier de Parfum · 调香) - 格拉斯高定调香台风格
+   零 Emoji · 全自绘矢量器皿与水晶液面 · 零外部图片 · 极速秒开
+   ============================================================ */
+
+.tx-page {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(255, 241, 214, 0.85) 0%, rgba(255, 241, 214, 0) 45%),
+    radial-gradient(circle at 86% 18%, rgba(226, 198, 154, 0.35) 0%, rgba(226, 198, 154, 0) 48%),
+    linear-gradient(180deg, #f6efe4 0%, #ece1d1 52%, #e2d3be 100%);
+  color: #2c2118;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Songti SC", serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  box-sizing: border-box;
+}
+
+.tx-page *,
+.tx-page *::before,
+.tx-page *::after {
+  box-sizing: border-box;
+}
+
+/* 顶部大理石与香槟金页头 */
+.tx-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  background: linear-gradient(180deg, rgba(251, 246, 238, 0.94) 0%, rgba(242, 233, 219, 0.9) 100%);
+  border-bottom: 1px solid rgba(154, 121, 78, 0.24);
+  box-shadow: 0 4px 14px rgba(68, 48, 28, 0.07);
+}
+
+.tx-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 121, 78, 0.32);
+  background: rgba(255, 253, 248, 0.78);
+  color: #4b3826;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+}
+
+.tx-back-btn:active {
+  transform: scale(0.96);
+}
+
+.tx-brand {
+  text-align: center;
+}
+
+.tx-brand-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #2c2015;
+}
+
+.tx-brand-sub {
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #8c7050;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tx-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tx-pill-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 121, 78, 0.34);
+  background: rgba(255, 253, 248, 0.8);
+  color: #4b3826;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.tx-pill-btn.is-active {
+  background: #332519;
+  color: #f7ebd7;
+  border-color: #332519;
+}
+
+/* 模式切换条 */
+.tx-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 7px 12px;
+  background: rgba(244, 236, 224, 0.76);
+  border-bottom: 1px solid rgba(154, 121, 78, 0.16);
+}
+
+.tx-tab {
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6f5841;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tx-tab.is-active {
+  background: #fffdf9;
+  color: #2b1f14;
+  border-color: rgba(164, 129, 84, 0.34);
+  box-shadow: 0 2px 8px rgba(72, 50, 26, 0.08);
+}
+
+/* 主内容滚动区 */
+.tx-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 委托任务卡 */
+.tx-order-card {
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, rgba(255, 253, 249, 0.92), rgba(247, 238, 225, 0.92));
+  border: 1px solid rgba(166, 130, 84, 0.3);
+  box-shadow: 0 4px 16px rgba(68, 48, 28, 0.06);
+}
+
+.tx-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tx-order-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #2c2015;
+}
+
+.tx-order-switch {
+  border: 1px solid rgba(154, 121, 78, 0.35);
+  background: rgba(255, 255, 255, 0.8);
+  color: #5e4730;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+}
+
+.tx-order-brief {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #5f4b37;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  margin: 0 0 6px;
+}
+
+.tx-order-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tx-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(166, 130, 84, 0.14);
+  color: #6b4f32;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+}
+
+/* 核心调香台：左侧水晶瓶 + 右侧实时香调金字塔与控制 */
+.tx-bench {
+  position: relative;
+  display: grid;
+  grid-template-columns: 152px 1fr;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 250, 240, 0.95), rgba(235, 222, 203, 0.88) 70%),
+    linear-gradient(180deg, #f3eadc 0%, #dfd0ba 100%);
+  border: 1px solid rgba(162, 126, 80, 0.34);
+  box-shadow:
+    0 12px 28px rgba(64, 44, 24, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.tx-flacon-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 212px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(255, 252, 245, 0.95) 0%, rgba(232, 219, 199, 0.72) 72%, rgba(196, 174, 144, 0.55) 100%);
+  border: 1px solid rgba(166, 130, 84, 0.22);
+  overflow: hidden;
+}
+
+.tx-flacon-canvas {
+  width: 148px;
+  height: 204px;
+  display: block;
+}
+
+.tx-spray-btn {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(145, 111, 69, 0.42);
+  background: rgba(255, 252, 246, 0.88);
+  color: #4a3521;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+}
+
+.tx-bench-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tx-name-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid rgba(142, 110, 72, 0.36);
+  background: transparent;
+  padding: 3px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2b1f14;
+  font-family: "Songti SC", "STSong", Georgia, serif;
+  outline: none;
+}
+
+.tx-name-input:focus {
+  border-bottom-color: #9e6e32;
+}
+
+.tx-conc-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.tx-conc-btn {
+  padding: 4px 2px;
+  border-radius: 7px;
+  border: 1px solid rgba(154, 121, 78, 0.26);
+  background: rgba(255, 252, 247, 0.72);
+  color: #654e37;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+  text-align: center;
+}
+
+.tx-conc-btn.is-active {
+  background: #332417;
+  color: #f6e7ce;
+  border-color: #332417;
+}
+
+/* 三段香调金字塔比例条 */
+.tx-pyramid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.tx-pyr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #54402d;
+}
+
+.tx-pyr-lbl {
+  width: 30px;
+  font-weight: 700;
+}
+
+.tx-pyr-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(128, 99, 66, 0.14);
+  overflow: hidden;
+}
+
+.tx-pyr-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.tx-pyr-val {
+  width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #3a2a1c;
+}
+
+.tx-drops-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #6b543c;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tx-shape-row {
+  display: flex;
+  gap: 5px;
+}
+
+.tx-shape-btn {
+  flex: 1;
+  padding: 4px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(154, 121, 78, 0.28);
+  background: rgba(255, 252, 247, 0.72);
+  color: #5d4630;
+  font-size: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+}
+
+.tx-shape-btn.is-active {
+  background: rgba(154, 112, 58, 0.2);
+  border-color: #9e6e32;
+  color: #2d1f12;
+  font-weight: 700;
+}
+
+/* 调香风琴台：香料架 */
+.tx-organ-card {
+  border-radius: 16px;
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(255, 252, 247, 0.92), rgba(244, 236, 224, 0.94));
+  border: 1px solid rgba(162, 126, 80, 0.26);
+}
+
+.tx-tier-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.tx-tier-btn {
+  padding: 6px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(154, 121, 78, 0.24);
+  background: rgba(248, 242, 232, 0.8);
+  color: #624c36;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+}
+
+.tx-tier-btn.is-active {
+  background: #332417;
+  color: #f9eedc;
+  border-color: #332417;
+}
+
+.tx-vial-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.tx-vial-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 3px 5px;
+  border-radius: 11px;
+  border: 1px solid rgba(154, 121, 78, 0.22);
+  background: linear-gradient(180deg, #fffefb 0%, #f5ece0 100%);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tx-vial-btn:active {
+  transform: scale(0.95);
+}
+
+.tx-vial-btn.has-drops {
+  border-color: #b58342;
+  box-shadow: 0 3px 10px rgba(158, 110, 50, 0.18);
+  background: linear-gradient(180deg, #fffdf8 0%, #f5e6cf 100%);
+}
+
+.tx-vial-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #332417;
+  color: #f8ebd4;
+  font-size: 9.5px;
+  font-weight: 800;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tx-vial-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #2e2217;
+  margin-top: 3px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  white-space: nowrap;
+}
+
+.tx-vial-fam {
+  font-size: 9px;
+  color: #846c52;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 底部操作条 */
+.tx-action-bar {
+  display: grid;
+  grid-template-columns: 74px 74px 1fr;
+  gap: 8px;
+}
+
+.tx-ghost-btn {
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid rgba(154, 121, 78, 0.36);
+  background: rgba(255, 252, 246, 0.85);
+  color: #543f2b;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+}
+
+.tx-seal-btn {
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid #966b35;
+  background: linear-gradient(180deg, #4b3522 0%, #2d1f14 100%);
+  color: #faeed9;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(45, 31, 20, 0.25);
+}
+
+.tx-seal-btn:active {
+  transform: scale(0.98);
+}
+
+/* 配方明细胶囊 */
+.tx-formula-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tx-fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.88);
+  border: 1px solid rgba(154, 121, 78, 0.3);
+  font-size: 10.5px;
+  color: #3f2f20;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+}
+
+.tx-fchip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* 香谱藏柜 */
+.tx-cabinet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.tx-cabinet-card {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 10px;
+  padding: 11px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffdf9 0%, #f5ebdc 100%);
+  border: 1px solid rgba(162, 126, 80, 0.3);
+  box-shadow: 0 5px 14px rgba(64, 44, 24, 0.07);
+}
+
+.tx-cabinet-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tx-cabinet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tx-cabinet-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2a1e14;
+}
+
+.tx-cabinet-grade {
+  font-size: 11px;
+  font-weight: 800;
+  color: #96642a;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tx-cabinet-notes {
+  font-size: 11px;
+  color: #634d38;
+  line-height: 1.45;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 封瓶鉴香证书弹层 */
+.tx-modal-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(34, 24, 15, 0.68);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.tx-modal-mask.is-hidden {
+  display: none;
+}
+
+.tx-cert {
+  width: 100%;
+  max-width: 344px;
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 16px;
+  background:
+    radial-gradient(circle at 50% 0%, #fffdf8 0%, #f5ebdb 100%);
+  border: 1.5px solid rgba(168, 128, 76, 0.5);
+  box-shadow: 0 24px 50px rgba(24, 16, 9, 0.45);
+  color: #2b1f14;
+}
+
+.tx-cert-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(154, 121, 78, 0.25);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.tx-cert-grade {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b83b2e 0%, #7d1e17 75%, #55120d 100%);
+  color: #fbead0;
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(125, 30, 23, 0.35), inset 0 1px 2px rgba(255, 224, 188, 0.4);
+}
+
+.tx-cert-review {
+  font-size: 12px;
+  line-height: 1.65;
+  color: #463525;
+  margin: 8px 0 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(154, 121, 78, 0.2);
+}
+
+.tx-cert-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tx-cert-m {
+  text-align: center;
+  padding: 6px 4px;
+  border-radius: 9px;
+  background: rgba(166, 130, 84, 0.11);
+}
+
+.tx-cert-mv {
+  font-size: 15px;
+  font-weight: 800;
+  color: #362516;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tx-cert-ml {
+  font-size: 9.5px;
+  color: #775d43;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tx-empty-note {
+  text-align: center;
+  padding: 26px 14px;
+  font-size: 12px;
+  color: #7a6249;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+
+/* ---------- 单人 / AI 共玩切换与调香搭档栏 ---------- */
+.tx-playmode-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(250, 244, 234, 0.9);
+  border-bottom: 1px solid rgba(154, 121, 78, 0.16);
+}
+
+.tx-mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(154, 121, 78, 0.14);
+  border: 1px solid rgba(154, 121, 78, 0.22);
+}
+
+.tx-mode-opt {
+  border: none;
+  background: transparent;
+  color: #6b533b;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tx-mode-opt.is-active {
+  background: #332417;
+  color: #f8ecd6;
+}
+
+.tx-buddy-select {
+  flex: 1;
+  max-width: 170px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 121, 78, 0.34);
+  background: rgba(255, 253, 249, 0.9);
+  color: #3a291a;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  outline: none;
+}
+
+.tx-ai-panel {
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, rgba(255, 253, 248, 0.95), rgba(244, 234, 219, 0.94));
+  border: 1px solid rgba(168, 130, 82, 0.36);
+  box-shadow: 0 5px 16px rgba(68, 48, 28, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tx-ai-panel.is-hidden {
+  display: none;
+}
+
+.tx-ai-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.tx-ai-speech {
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-ai-who {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7d5b34;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  margin-bottom: 2px;
+}
+
+.tx-ai-line {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #312317;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.tx-ai-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.tx-ai-mini-btn {
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(154, 118, 72, 0.38);
+  background: rgba(255, 252, 246, 0.9);
+  color: #46321f;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+}
+
+.tx-ai-mini-btn.is-primary {
+  background: #3a291a;
+  color: #f8ecd6;
+  border-color: #3a291a;
+}
+
+.tx-ai-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.tx-ai-chat-row {
+  display: flex;
+  gap: 6px;
+}
+
+.tx-ai-chat-input {
+  flex: 1;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(154, 121, 78, 0.3);
+  background: rgba(255, 255, 255, 0.85);
+  color: #2f2115;
+  font-size: 11.5px;
+  padding: 0 9px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  outline: none;
+}
+
+.tx-ai-chat-send {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #8c6332;
+  background: #47321f;
+  color: #faf0de;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  cursor: pointer;
+}

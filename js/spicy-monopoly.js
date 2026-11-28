@@ -585,7 +585,7 @@
                 }
               }, 1200)
               var prompt = selfName+'向你发起了「星途财弈」对局邀请。这是一款双人棋盘游戏，掷骰子走格子，踩到任务格完成趣味任务，有真心话大冒险、抽卡等玩法。\n\n请用你的角色语气做以下事情：\n1. 先发2-3条消息表达你对邀请的态度（惊讶/感兴趣/犹豫等）\n2. 最后决定是否同意参加\n\n返回JSON格式：\n{"messages": ["消息1", "消息2", "消息3"], "decision": "同意或拒绝"}\n只返回JSON，不要其他内容。'
-              window.callGameAI([{role:'user',content:prompt}],{temperature:0.85}).then(function(reply) {
+              window.callGameAI([{role:'user',content:prompt}],{temperature:0.85,charId:selected.id,shiliOwnerUid:window._wechatUid,relationshipScene:'game'}).then(function(reply) {
                 // 恢复顶栏名字
                 var hn = document.querySelector('.chat-header-name')
                 if(hn && hn.textContent === '对方正在输入…') {
@@ -1043,7 +1043,7 @@
         var prompt=buildAIPrompt(gs, toPos, tile, result)
 
         window.callGameAI([{role:'user',content:prompt}],{
-          system:buildAISystemPrompt(gs), temperature:0.85
+          system:buildAISystemPrompt(gs), temperature:0.85,charId:gs.aiCharId,shiliOwnerUid:window._wechatUid,relationshipScene:'game'
         }).then(function(reply) {
           if(window.SpicyAIThinking) window.SpicyAIThinking.hide()
           var decision=parseAIReply(reply, tile)

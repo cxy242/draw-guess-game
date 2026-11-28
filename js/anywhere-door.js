@@ -548,7 +548,7 @@
       validateHtmlInput(module.htmlTemplate, true)
       var context = await collectDoorContext(state.userId, state.characterId)
       var prompt = buildUserPrompt(module, context, state.topic, state.extraRequest)
-      var raw = await window.callAI([{ role: 'user', content: prompt }], { system: DOOR_SYSTEM_PROMPT, temperature: await window.getAITemperaturePreset('anywhereDoorHtml') })
+      var raw = await window.callAI([{ role: 'user', content: prompt }], { system: DOOR_SYSTEM_PROMPT, charId:state.characterId, shiliOwnerUid:state.userId, relationshipScene:'story', temperature: await window.getAITemperaturePreset('anywhereDoorHtml') })
       if (request.cancelled) return
       var html = extractGeneratedHtml(raw)
       var now = Date.now()

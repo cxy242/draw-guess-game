@@ -1,0 +1,13 @@
+6.10.0：整合塔防、调香工坊、寻霖塘与桌面药盒；修复账号隔离、实际AI动作结算、单轮提示、存档和取消流程。
+当前说明：docs/minigames-integration-6.10.0.md；验证记录：verification/integration-evidence-6.10.0/。
+正式入口 index.html，版本 6.10.0；沿用 v23 数据库，无清库或默认替换账号。以下为历史记录。
+
+6.9.5：继续完成原任务，修复长人物认识读取、历史认识隔离、小游戏遮挡暂停、骰子资源与吃糖断网回滚。
+当前说明：docs/relationship-resume-6.9.5.md。以下保留上一轮记录。
+
+6.9.4：在 R6 上对齐线上 6.9.3 的匿名短信默认关闭；统一语义版本与检查更新；丰富长期人物认识；使用用户 V15 源码开屏。
+入口 index.html。关系网保留原背景与 v23 数据库。
+说明：docs/relationship-r7-6.9.4.md；原 R6 说明仍保留。
+测试：npm test。截图与日志：verification/r7-evidence/。
+目标分支 codex/phone-repair-20261127。main 仅独立修复两份恶意工作流，未覆盖其余功能。
+本次更新网页和主服务源码；未部署服务器，APK 未重新构建。

@@ -361,6 +361,20 @@ function initDB() {
     giftGenerationJobs: '++id, giftId, ownerUid, status, createdAt'
   })
   db.version(21).stores({shiliAnniversaries: '++id, ownerUid, charId, timeMode, date, enabled'})
+  // 已安装版本的兼容表：停用应用后仍保留 v23 结构，避免降级或删除已有存档。
+  db.version(23).stores({
+ home3dItems:'&[ownerUid+instanceId], ownerUid, instanceId, assetId, roomId, [ownerUid+roomId], updatedAt',
+ home3dEvents:'&[ownerUid+eventKey], ownerUid, eventKey, type, virtualTs, realTs, [ownerUid+type]',
+ home3dPets:'&[ownerUid+petId], ownerUid, petId, modelAssetId, species',
+ home3dCharacters:'&[ownerUid+charId], ownerUid, charId, currentRoom',
+ home3dInventory:'&[ownerUid+itemKey], ownerUid, itemKey, species',
+ home3dFeedIntents:'&[ownerUid+intentKey], ownerUid, intentKey, petId, status, expiresAt',
+ home3dLocks:'&lockKey, ownerUid, resourceKey, holderId, expiresAt',
+ home3dQuotaLogs:'++id, ownerUid, kind, realTs, [ownerUid+kind]',
+ home3dStates:'&[ownerUid+key], ownerUid, key',
+ home3dOutbox:'&[ownerUid+eventKey], ownerUid, eventKey, status',
+ home3dBackups:'&key, createdAt, tableName'
+})
   installWanWanDBRecovery()
 }
 

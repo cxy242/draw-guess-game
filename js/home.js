@@ -79,7 +79,7 @@ var DESKTOP_ICONS = [
   { id: 'instagram', svg: SVG_ICONS.instagram,          label: 'Instagram', action: function() { window.showIGPage && showIGPage() } },
   { id: 'miss-you',  fa: 'fa-solid fa-fire-flame-curved', label: '想见你',  action: function() { window.showMissYouPage && showMissYouPage() } },
   { id: 'ensemble',  fa: 'fa-solid fa-users', label: '群像',  action: function() { window.showEnsemblePage && showEnsemblePage() } },
-  { id: "relmap", svg: SVG_ICONS.relmap, label: "关系图谱", action: function() { try { if (window.showRelationshipPage) showRelationshipPage(); else window.toast && window.toast("关系图谱未加载"); } catch(e) { window.toast && window.toast("关系图谱错误: " + e.message); } } },
+  { id: "relmap", svg: SVG_ICONS.relmap, label: "关系图谱", action: function() { window.showRelationshipV4Page && window.showRelationshipV4Page(); } },
   { id: 'xinge', svg: SVG_ICONS.xinge, label: '信格', action: function() { window.showXingePage && showXingePage() } },
   { id: 'timebook', svg: SVG_ICONS.timebook, label: '拾光', action: function() { window.showTimeBook && showTimeBook() } },
   { id: 'memory',    fa: 'fa-brands fa-deezer',         label: '记忆',     action: function() { window.showMemoryPage && showMemoryPage() } },
@@ -93,6 +93,7 @@ var DESKTOP_ICONS = [
 ]
 
 var DESKTOP_PAGE2_ICONS = [
+  { id: 'pilulier', svg: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="24" height="20" rx="5"/><path d="M4 13h24M10 10h1m5 0h1m5 0h1"/><g transform="rotate(-24 16 20)"><rect x="9" y="16" width="14" height="7" rx="3.5"/><path d="M16 16v7"/></g></svg>', label: '药盒', action: function() { window.showPilulierPage && window.showPilulierPage(); } },
   { id: 'tutorial', img: 'img/wanwan.png', label: '教程', action: function() { window.showTutorialPage && showTutorialPage() } },
   { id: 'loveDiary', fa: 'fa-solid fa-heart-pulse', label: '恋爱记', action: function() {} },
   { id: 'wanwanFarm', fa: 'fa-solid fa-seedling', label: '月月农场', action: function() {} },

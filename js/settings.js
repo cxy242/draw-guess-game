@@ -2560,6 +2560,7 @@ function openApiConsoleModal() {
     '<div class="api-console-records" id="api-console-records"></div>' +
     '<div class="api-console-actions">' +
       '<button type="button" class="btn-ghost" id="api-console-clear">清空记录</button>' +
+      '<button type="button" class="btn-ghost" id="api-source-records">经历原文 / 重新总结</button>' +
       '<button type="button" class="btn-pill" id="api-console-done">关闭</button>' +
     '</div>'
   app.appendChild(overlay)
@@ -2577,6 +2578,7 @@ function openApiConsoleModal() {
   overlay.addEventListener('click', close)
   modal.querySelector('#api-console-close').addEventListener('click', close)
   modal.querySelector('#api-console-done').addEventListener('click', close)
+  modal.querySelector('#api-source-records').addEventListener('click',async function(){close();try{if(window.WanWanMemory)await window.WanWanMemory.showSourceRecords()}catch(e){window.toast(e.message || '无法读取记录')}})
   modal.querySelector('#api-console-clear').addEventListener('click', clearApiConsoleRecords)
 }
 
@@ -3155,18 +3157,24 @@ function getApiConsoleErrorMessage(parsed, rawText, fallback) {
   return String(detail || rawText || fallback || '请求失败')
 }
 
-async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) {
+async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled, externalSignal) {
   var startedAt = Date.now()
   var response
   // 后台保护：追踪API调用数量，防止页面被杀死
   window._pendingAPIcalls = (window._pendingAPIcalls || 0) + 1
-  // 慢回复修复C-1：fetch 60秒超时快失败，卡住不再永远"正在输入"
-  var fetchTimeoutMs = 60000
+  // 给推理模型完整的四分钟；同一计时覆盖等待响应和读取响应体。
+  var fetchTimeoutMs = 240000
   var abortTimer = null
   var abortController = typeof AbortController !== 'undefined' ? new AbortController() : null
   if (abortController) {
     abortTimer = setTimeout(function() { try { abortController.abort() } catch (e) {} }, fetchTimeoutMs)
   }
+  var onExternalAbort = function() { if (abortController) abortController.abort() }
+  if (externalSignal) {
+    if (externalSignal.aborted) onExternalAbort()
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+  var removeExternalAbort = function() { if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort) }
   try {
     response = await fetch(cfg.url + '/chat/completions', {
       method: 'POST',
@@ -3176,7 +3184,9 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
     })
   } catch (networkError) {
     if (abortTimer) { clearTimeout(abortTimer); abortTimer = null }
-    if (networkError && networkError.name === 'AbortError') {
+    removeExternalAbort()
+    if (externalSignal && externalSignal.aborted) { var cancelError = new Error('请求已取消'); cancelError.name = 'AbortError'; networkError = cancelError }
+    if (networkError && networkError.name === 'AbortError' && !(externalSignal && externalSignal.aborted)) {
       var timeoutError = new Error('请求超时：' + (fetchTimeoutMs / 1000) + ' 秒内 API 无响应，已自动中断')
       timeoutError.name = 'TimeoutError'
       timeoutError.status = 0
@@ -3209,7 +3219,8 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   try {
     rawText = await response.text()
   } catch (readError) {
-    if (readError && readError.name === 'AbortError') {
+    if (externalSignal && externalSignal.aborted) { parseError = new Error('请求已取消'); parseError.name = 'AbortError' }
+    else if (readError && readError.name === 'AbortError') {
       var readTimeoutError = new Error('请求超时：' + (fetchTimeoutMs / 1000) + ' 秒内响应体未读完，已自动中断')
       readTimeoutError.name = 'TimeoutError'
       readTimeoutError.status = 0
@@ -3219,6 +3230,10 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
     }
   }
   if (abortTimer) { clearTimeout(abortTimer); abortTimer = null }
+  removeExternalAbort()
+  if (parseError && parseError.name === 'AbortError') { window._pendingAPIcalls = Math.max(0, (window._pendingAPIcalls || 1) - 1); throw parseError }
+  // 网络请求已经结束；解析失败和 HTTP 错误也必须释放后台保护计数。
+  window._pendingAPIcalls = Math.max(0, (window._pendingAPIcalls || 1) - 1)
   if (!parseError && rawText) {
     try { parsed = JSON.parse(rawText) } catch (jsonError) { parseError = jsonError }
   } else if (!parseError) {
@@ -3276,7 +3291,6 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   }
 
   // API成功
-  window._pendingAPIcalls = Math.max(0, (window._pendingAPIcalls || 1) - 1)
   if (window.PetBall) PetBall.setApiStatus('ok')
   if (window.PetBall) PetBall.addApiLog({ model: cfg.model || '?', ok: true, time: new Date().toLocaleTimeString() })
   if (window.PetBall) PetBall.happy()
@@ -3300,12 +3314,13 @@ async function performTrackedChatCompletion(cfg, body, apiType, captureEnabled) 
   return parsed
 }
 
-window.runTrackedChatCompletion = async function(cfg, body, apiType) {
+window.runTrackedChatCompletion = async function(cfg, body, apiType, signal) {
   return await performTrackedChatCompletion(
     cfg,
     body,
     apiType || '文本生成 API',
-    await isApiConsoleCaptureEnabled()
+    await isApiConsoleCaptureEnabled(),
+    signal
   )
 }
 
@@ -3314,6 +3329,7 @@ window.runTrackedChatCompletion = async function(cfg, body, apiType) {
 async function fetchAI(cfg, messages, opts) {
   opts = opts || {}
   if (!cfg.url || !cfg.key) throw new Error('API未配置')
+  if (window.RelationshipContextRouter && window.db) opts = await window.RelationshipContextRouter.prepare(window.db, messages, opts)
   var apiType = opts.apiConsoleType || '文本生成 API'
   var system = opts.system
   var temperature = opts.temperature
@@ -3338,7 +3354,7 @@ async function fetchAI(cfg, messages, opts) {
     return body
   }
   var doFetch = function(b) {
-    return window.runTrackedChatCompletion(cfg, b, apiType)
+    return window.runTrackedChatCompletion(cfg, b, apiType, opts.signal)
   }
   var originalMessages = Array.isArray(messages) ? messages.slice() : []
   var activeMessages = originalMessages.slice()
@@ -3350,6 +3366,7 @@ async function fetchAI(cfg, messages, opts) {
   var toolSession = getToolSession(opts)
 
   while (true) {
+    window.RelationshipContextRouter?.assertActive(opts)
     var body = baseBody(activeMessages)
     if (toolsEnabled && toolCallCount < maxToolCalls) {
       body.tools = tools
@@ -3368,6 +3385,7 @@ async function fetchAI(cfg, messages, opts) {
       throw error
     }
 
+    window.RelationshipContextRouter?.assertActive(opts)
     var assistantMessage = getChatCompletionMessage(json)
     var requestedCalls = assistantMessage && Array.isArray(assistantMessage.tool_calls)
       ? assistantMessage.tool_calls.filter(function(call) {
@@ -3378,7 +3396,10 @@ async function fetchAI(cfg, messages, opts) {
           })
         })
       : []
-    if (!requestedCalls.length || !toolsEnabled) return readAIResponseText(json)
+    if (!requestedCalls.length || !toolsEnabled) {
+      var responseText = readAIResponseText(json)
+      return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
+    }
 
     var assistantToolMessage = {
       role: 'assistant',
@@ -3664,6 +3685,7 @@ function showApiTestModal(title, ok, message, detail) {
 window.callAI = async function(messages, opts) {
   opts = opts || {}
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
+  if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)
   if (!opts.noApollo && window._APOLLO_PROTOCOL && String(opts.system || '').indexOf('APOLLO PROTOCOL') === -1) {
     opts.system = (opts.system || '') + '\n\n' + window._APOLLO_PROTOCOL
   }
@@ -3689,7 +3711,8 @@ window.callAI = async function(messages, opts) {
 // ===== 记忆总结 AI 调用 =====
 // 专属 API 只有在 URL、Key、模型均完整时启用；请求失败时不回退主 API。
 window.callMemoryAI = async function(messages, opts) {
-  opts = Object.assign({}, opts || {}, { noShiliContext: true })
+  // Summarization indexes what happened; relationship setup must not invent events inside a summary.
+  opts = Object.assign({}, opts || {}, { noShiliContext: true, noRelationshipContext: true })
   var cfg = await window.loadMemoryApiConfig()
   if (cfg.complete) {
     return await fetchAI(cfg, messages, Object.assign({}, opts, { apiConsoleType: '记忆专属 API' }))
@@ -3713,6 +3736,7 @@ window.callMcpAI = async function(messages, opts) {
 window.callGameAI = async function(messages, opts) {
   opts = opts || {}
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
+  if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)
   if (!opts.noApollo && window._APOLLO_PROTOCOL && String(opts.system || '').indexOf('APOLLO PROTOCOL') === -1) {
     opts.system = (opts.system || '') + '\n\n' + window._APOLLO_PROTOCOL
   }

@@ -169,7 +169,7 @@ window.EnsembleChat = (function() {
       var recent = _history.slice(-20);
       messages = messages.concat(recent);
 
-      var reply = await window.callAI(messages, { charAntiDrift: true });
+      var reply = await window.callAI(messages, { charAntiDrift:true, shiliOwnerUid:_ownerUid, shiliActorIds:_characters.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
 
       _history.push({ role: 'assistant', content: reply });
       await addOfflineMessage('assistant', reply);

@@ -140,7 +140,7 @@ window.showMessagePage = async function() {
   loadSmsConversations(page)
 
   // Anonymous SMS timer notification
-  if (!_smsSessionTriggered) {
+  if (!_smsSessionTriggered && localStorage.getItem(ANON_SMS_ENABLED_KEY) === 'true') {
     var remaining = Math.max(0, 25 * 60 * 1000 - (Date.now() - _smsSessionStart))
     var minutes = Math.ceil(remaining / 60000)
     window.toast && window.toast('匿名短信将在' + minutes + '分钟后触发')
@@ -768,7 +768,7 @@ window.showAnonSmsSettings = function() {
   var existing = document.getElementById('anon-sms-settings-panel')
   if (existing) { existing.remove(); return }
 
-  var enabled = localStorage.getItem(ANON_SMS_ENABLED_KEY) !== 'false'
+  var enabled = localStorage.getItem(ANON_SMS_ENABLED_KEY) === 'true'
   var interval = parseInt(localStorage.getItem(ANON_SMS_INTERVAL_KEY)) || 180
   var dailyLimit = parseInt(localStorage.getItem(ANON_SMS_DAILY_LIMIT_KEY)) || 3
   var dedup = localStorage.getItem(ANON_SMS_DEDUP_KEY) !== 'false'
@@ -1301,7 +1301,7 @@ function startAnonSmsScheduler(){return checkAnonymousSmsDue();}
 
 async function sendAnonymousCharSMS(user, jobId) {
   try {
-    if(localStorage.getItem(ANON_SMS_ENABLED_KEY)==='false')return {ok:false,skipped:true,reason:'匿名短信已关闭'};
+    if(localStorage.getItem(ANON_SMS_ENABLED_KEY)!=='true')return {ok:false,skipped:true,reason:'匿名短信已关闭'};
     user=await WanWanIdentity.currentUser(user);
     var phone=user.identity&&user.identity.phone;if(!phone) return {ok:false,skipped:true,reason:'当前账号未设置手机号'};
     jobId=jobId||'anon_'+user.id+'_'+Date.now();
@@ -1331,7 +1331,9 @@ async function sendAnonymousCharSMS(user, jobId) {
         (probe?'可自然表达关心或试探，但不得违背人设。':'只允许自然日常、问候或生活分享，禁止试探、套话、猜测秘密。')+
         '\n只使用这个账号的记忆：'+memory+'\n当前时间：'+(window.TimeWorld?TimeWorld.getFormattedNow():new Date().toLocaleString())+
         '\n返回JSON：{"messages":["消息1","消息2","消息3"]}，生成3到5条自然短信，不代用户发言。';
+      if(localStorage.getItem(ANON_SMS_ENABLED_KEY)!=='true')return {ok:false,skipped:true,reason:'匿名短信已关闭'};
       var raw=await callAI([{role:'user',content:prompt}],{responseFormat:'json_object',charId:char.id,shiliOwnerUid:user.id});
+      if(localStorage.getItem(ANON_SMS_ENABLED_KEY)!=='true')return {ok:false,skipped:true,reason:'匿名短信已关闭'};
       var data=typeof raw==='string'?JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g,'')):raw;
       var messages=(data.messages||[]).filter(function(m){return typeof m==='string'&&m.trim()}).slice(0,5);
       if(!messages.length)throw new Error('模型未返回有效短信');
@@ -1445,7 +1447,7 @@ window.summarizeSmsToMemory = async function(conversationId) {
   for (var attempt = 1; attempt <= 2; attempt++) {
     try {
       if (!window.callAI) { lastError = 'AI不可用'; break }
-      var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object' })
+      var raw = await window.callAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', noRelationshipContext:true })
       data = typeof raw === 'string' ? JSON.parse(raw.replace(/```json?\s*/g, '').replace(/```/g, '').trim()) : raw
       if (data && data.content) break
       lastError = 'AI返回为空或格式错误'
@@ -1654,7 +1656,7 @@ function startWechatBlockSmsTimer(charId, charName) {
 // First delivery is due after 25 real minutes. A failure never consumes the task.
 var _smsTaskStates=new Map();
 async function checkAnonymousSmsDue(){
-  if(document.hidden)return;
+  if(document.hidden||localStorage.getItem(ANON_SMS_ENABLED_KEY)!=='true')return;
   try{
     var user=await WanWanIdentity.currentUser();
     var state=_smsTaskStates.get(user.id);

@@ -1,0 +1,42 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const people=[{id:11,type:'user',name:'我'},{id:1,type:'char',ownerUid:11,name:'阿月'},{id:2,type:'char',ownerUid:11,name:'小星'}];
+const memories=[],runs=[], config=new Map();
+const db={
+ characters:{get:async id=>people.find(c=>String(c.id)===String(id)),toArray:async()=>people},
+ chats:{get:async id=>({id,ownerUid:11,charId:id===21?1:2})},
+ config:{get:async k=>config.get(k),put:async r=>config.set(r.key,r),delete:async k=>config.delete(k)},
+ memories:{where:()=>({equals:()=>({filter:()=>({toArray:async()=>[]})})}),bulkAdd:async rows=>rows.map((r,i)=>{memories.push(r);return i+1})},
+ memoryRuns:{where:()=>({equals:()=>({filter:()=>({first:async()=>null})})}),add:async r=>runs.push(r)},
+ transaction:async(_mode,...args)=>args.pop()()
+};
+const window={_wechatUid:'11',WanWanRuntime:{withLock:async(_k,fn)=>fn()},getAITemperaturePreset:async()=>0.5};
+const context={window,db,console,Date,Math,Set,Map,fetch:async()=>({}),localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null}};
+vm.runInNewContext(fs.readFileSync('js/memory.js','utf8'),context);
+const prompts=[];
+window.callMemoryAI=async messages=>{prompts.push(messages[0].content);return JSON.stringify({memories:[{title:'见面',content:'【当前状态】阿月和小星在场。'}]})};
+const source=[
+ {id:1,ownerUid:11,role:'user',speakerName:'我',content:'你们好',createdAt:1000,presentCharIds:[1,2]},
+ {id:2,ownerUid:11,role:'assistant',content:'阿月\n（心）喜欢雨\n（言）你好\n小星\n（心）藏着礼物\n（动）挥手\n未知旁白\n（言）不应归属\n阿月\n（动）开门',createdAt:1200,presentCharIds:[1,2]},
+ {id:3,ownerUid:11,role:'assistant',content:'小星\n（言）再见',createdAt:1400,presentCharIds:[2]},
+ {id:4,ownerUid:22,role:'assistant',content:'阿月\n（心）隔壁账号秘密',createdAt:1500,presentCharIds:[1,2]},
+ {id:5,ownerUid:11,role:'assistant',content:'阿月\n（心）未来秘密',createdAt:8000,presentCharIds:[1,2]}
+];
+let result=await window.WanWanMemory.summarizeMeeting(21,1,11,'session-a',source,2000,{sourceType:'ensemble'});
+assert.equal(result.ok,true);assert.match(prompts[0],/喜欢雨|开门/);
+assert.doesNotMatch(prompts[0],/藏着礼物|再见|不应归属|隔壁账号秘密|未来秘密/);
+assert.ok(memories.some(m=>m.sourceType==='ensemble'&&m.charId===1));
+result=await window.WanWanMemory.summarizeMeeting(22,2,11,'session-b',source,2000,{sourceType:'ensemble'});
+assert.equal(result.ok,true);assert.match(prompts[1],/藏着礼物|再见/);
+assert.doesNotMatch(prompts[1],/喜欢雨|未来秘密/);
+window.callMemoryAI=async()=>{window._wechatUid='22';return JSON.stringify({memories:[{title:'错误',content:'错误'}]})};
+await assert.rejects(()=>window.WanWanMemory.summarizeMeeting(21,1,11,'session-switch',source,2000,{sourceType:'ensemble'}),/账号已切换/);
+assert.equal(memories.length,2);
+const ensembleContext=vm.createContext({window:{},document:{addEventListener:()=>{}},console});
+vm.runInContext(fs.readFileSync('js/ensemble.js','utf8'),ensembleContext);
+const parsed=ensembleContext.parseNarrationSegments('未署名的开场\n阿月\n（言）我在这里',[{char:people[1]}]);
+assert.equal(parsed[0].name,'未归属叙述');
+assert.equal(parsed[1].name,'阿月');
+console.log('PASS 群像双角色私有心声、在场时间、旁白、跨账号及生成中切号隔离');

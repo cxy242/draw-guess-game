@@ -531,6 +531,7 @@ html.has-android-bottom-inset .miss-compose {
 
 .miss-input {
   flex: 1;
+  min-width: 0;
   min-height: 38px;
   max-height: 120px;
   resize: none;
@@ -616,6 +617,36 @@ html.has-android-bottom-inset .miss-compose {
 
 .miss-end-meet:disabled {
   opacity: 0.45;
+}
+
+/* 四个控件固定同一行，避免其他小游戏的通用类名覆盖见面输入区。 */
+.miss-page .miss-compose {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 6px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.miss-page .miss-compose .miss-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+}
+.miss-page .miss-compose .miss-send,
+.miss-page .miss-compose .miss-continue {
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  margin: 0;
+}
+.miss-page .miss-compose .miss-end-meet {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  margin: 0;
 }
 
 .miss-edit-modal {
@@ -912,3 +943,7 @@ html.has-android-bottom-inset .miss-compose {
   0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
   40% { transform: translateY(-3px); opacity: 1; }
 }
+
+/* 历史记录保留完整原文与重算入口，窄屏标题让出操作空间。 */
+#miss-you-record-page .page-header .header-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#miss-you-record-page .miss-record-summary-btn{min-height:44px;max-width:92px;padding:6px 10px;white-space:normal;font-size:12px;line-height:1.4}

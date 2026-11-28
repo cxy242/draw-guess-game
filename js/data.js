@@ -18,7 +18,7 @@ var BACKUP_EXCLUDED_CONFIG_KEYS = [
 ]
 
 function isBackupConfigRow(row) {
-  return row && BACKUP_EXCLUDED_CONFIG_KEYS.indexOf(String(row.key)) < 0
+  return row && BACKUP_EXCLUDED_CONFIG_KEYS.indexOf(String(row.key)) < 0 && !/^memoryLastError:/.test(String(row.key))
 }
 
 function filterBackupConfigRows(rows) {
