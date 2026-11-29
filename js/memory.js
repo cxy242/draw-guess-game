@@ -40,6 +40,7 @@
     resummarizeMemory: resummarizeMemory,
     resolveSourceRun: resolveSourceRun,
     showOriginal: showMemoryOriginal,
+    showRunOriginal: showRunOriginal,
     showSourceRecords: showSourceRecords,
     logStructuredEvent: logStructuredEvent,
     getStructuredEvents: getStructuredEvents,
@@ -253,27 +254,17 @@
   }
 
   // 自动回忆：AI回复后检查是否引用了记忆内容
-  async function autoRecallMemories(chatId, charId, ownerUid, aiReplyText) {
-    if (!db.memories || !aiReplyText) return
+  async function autoRecallMemories(chatId, charId, ownerUid, text) {
     try {
-      // 搜索该角色的所有记忆（不限chatId）
-      var rows = await db.memories.where('charId').equals(charId).filter(function(m) {
-        return m.ownerUid === ownerUid && m.status !== 'archived'
-      }).toArray()
-      if (!rows.length) return
-      var now = (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
-      rows.forEach(function(m) {
-        var score = getKeywordScore(m, aiReplyText)
-        if (score > 0.25) {
-          recallMemory(m)
-          db.memories.update(m.id, {
-            decayPercent: m.decayPercent,
-            lastRecalledAt: now,
-            status: m.status
-          }).catch(function() {})
-        }
-      })
-    } catch(e) {}
+    if (!db.memories || !text || String(window._wechatUid)!==String(ownerUid)) return 0
+    if(chatId!=null && !(await getSettings(chatId)).enabled)return 0
+    var names=(await db.characters.toArray()).filter(function(c){return c.id===charId || c.type==='user'&&String(c.id)===String(ownerUid)}).flatMap(function(c){return[c.name,c.nick,c.wechatName].filter(Boolean)}).sort(function(a,b){return b.length-a.length})
+    var query=String(text);names.forEach(function(name){query=query.split(name).join(' ')});if(query.trim().length<2)return 0
+    var rows=await db.memories.where('charId').equals(charId).filter(function(m){return String(m.ownerUid)===String(ownerUid)&&m.status!=='archived'&&!m.deleted&&!m.isDeleted&&m.visibility!=='private'&&Number(m.sourceEndTime||m.sourceAt||0)<=((m.chronology?.clock||m.timeMode)==='real'?Date.now():window.TimeWorld?.getNow?.()??Date.now())}).toArray()
+    var count=0;await db.transaction('rw',db.memories,async function(){
+      for(var m of rows){if(String(window._wechatUid)!==String(ownerUid))throw Error('回忆期间账号已切换');if(getKeywordScore(m,query)<=0.25)continue;var live=await db.memories.get(m.id);if(!live||String(live.ownerUid)!==String(ownerUid)||live.status==='archived')continue;recallMemory(live);await db.memories.update(live.id,{decayPercent:80,lastRecalledAt:live.lastRecalledAt,status:live.status});count++}
+    });return count
+    } catch(e) { console.warn('[记忆唤回]',e.message);return 0 }
   }
 
   function getEmotionScore(memory) {
@@ -548,7 +539,7 @@ function buildSummaryPrompt(messages, charName, userName) {
 
 先区分记录时间与事情发生时间；聊天中回忆前几天的事不能按今天记。计划和约定不能写成已发生。保持原文明示的反感、敌意、喜欢与矛盾，客观归属给表达者，不淡化为普通朋友。
 每条 memories 增加 events 数组：[{"text":"具体事件或表达","sourceIndex":0,"quote":"该源序号原文中可逐字核对、含时间线索的片段"}]。源序号从0开始；只引用原文，不编时间；无法确定发生日期就保留未知。不要把整个批次时间范围写成每个事件的发生时刻。
-请返回合法 JSON，不要输出 Markdown，不要输出 JSON 以外的文字。
+顶层增加 pendingItems:[{"title":"独立简短事项","sourceIndex":0,"quote":"原文中承诺/待办的完整片段","status":"pending或done","completedSourceIndex":0,"completedQuote":"实际完成的原句；未完成留空"}]。没有待办返回空数组；未来/准备不算完成。不要在memories.content重复未完成事项清单。\n请返回合法 JSON，不要输出 Markdown，不要输出 JSON 以外的文字。
 
 JSON 格式：
 {
@@ -588,17 +579,17 @@ ${lines}`
 
 要求：
 1. 使用第三人称叙述。
-2. 每条记忆的内容必须按以下6个板块结构化：
+2. 每条记忆的内容按以下板块结构化：
    【当前状态】时间、地点、氛围，各角色的状态（情绪、身体等）
    【认知与变动】对话中获得的新认知，关系的变化
    【物品与伏笔】出现的重要物品，对话中暗示的未来事件
-   【未完成的悬念】答应但还没做的事，未解决的问题
+   未完成事项不重复写入各条content，统一填顶层pendingItems数组。
    【剧情总结】10-20句话，开头必须写明精确时间（年月日几点到几点），然后精确描述每一步发生了什么、谁说了什么、怎么发展的、结果如何。禁止用任务事情活动等模糊词，必须写具体
    【做的事情】用序号列出${userName}和${charName}在这次见面中做的每件事，每件事必须有精确时间（带分钟），例如：1. 下午3点15分 ${userName}和${charName}一起到了咖啡馆 2. 下午3点30分 ${charName}点了拿铁 3. 下午4点 两人讨论了周末计划
 3. 区分已经发生的事件和尚未完成的计划，不要将计划写成事实。
 4. 不夸大、不文学化；必须保留原文明示的喜欢、讨厌、敌意和信任，写明谁对谁的态度及其依据。
 5. 禁止加入见面记录中没有出现的信息。
-6. 标题应尽量简短；内容按6板块格式，每板块2-3句话。
+6. 标题应尽量简短；内容按上述板块，每板块2-3句话。
 7. 【强制】以${charName}为感知主体，完整记录其与${userName}以及其他在场人物的实际互动、情感与冲突。区分行为者和感知者；别人对其公开说的话与动作是重要经历，不能一律当背景删掉。仅限其亲历或明确获知的内容，不读取别人的私有心声。
 7. 【强制】content开头必须写明时间范围："YYYY年M月D日下午X点XX分到下午X点XX分"。例如："2026年9月12日下午3点到下午5点"。
 
@@ -606,14 +597,14 @@ ${lines}`
 
 先区分记录时间与事情发生时间；聊天中回忆前几天的事不能按今天记。计划和约定不能写成已发生。保持原文明示的反感、敌意、喜欢与矛盾，客观归属给表达者，不淡化为普通朋友。
 每条 memories 增加 events 数组：[{"text":"具体事件或表达","sourceIndex":0,"quote":"该源序号原文中可逐字核对、含时间线索的片段"}]。源序号从0开始；只引用原文，不编时间；无法确定发生日期就保留未知。不要把整个批次时间范围写成每个事件的发生时刻。
-请返回合法 JSON，不要输出 Markdown，不要输出 JSON 以外的文字。
+顶层增加 pendingItems:[{"title":"独立简短事项","sourceIndex":0,"quote":"原文中承诺/待办的完整片段","status":"pending或done","completedSourceIndex":0,"completedQuote":"实际完成的原句；未完成留空"}]。没有待办返回空数组；未来/准备不算完成。不要在memories.content重复未完成事项清单。\n请返回合法 JSON，不要输出 Markdown，不要输出 JSON 以外的文字。
 
 JSON 格式：
 {
   "memories": [
     {
       "title": "简短标题",
-      "content": "【当前状态】...【认知与变动】...【物品与伏笔】...【未完成的悬念】...【剧情总结】...",
+      "content": "【当前状态】...【认知与变动】...【物品与伏笔】...【剧情总结】...",
       "keywords": ["关键词1", "关键词2"],
       "valence": 0,
       "arousal": 0.3,
@@ -655,10 +646,14 @@ ${lines}`
 
   function normalizeMemory(raw, meta) {
     var title = String(raw?.title || '').trim().slice(0, 30) || '未命名记忆'
-    var content = String(raw?.content || '').trim()
+    var originalContent = String(raw?.content || '').trim()
+    var pendingExtract=window.MemoryJournal?.extract(originalContent)||[]
+    var content = window.MemoryJournal?window.MemoryJournal.withoutPending(originalContent):originalContent
+    if(!content && pendingExtract.length)content='本段产生了待办事项，详情见集中事项列表。'
     if (!content) return null
     var now = isValidTimestamp(meta.createdAt) ? Number(meta.createdAt) : (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
     return {
+      pendingExtract:pendingExtract,
       ownerUid: meta.ownerUid,
       charId: meta.charId,
       chatId: meta.chatId,
@@ -771,7 +766,7 @@ ${lines}`
         var raw = await window.callMemoryAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', temperature: await window.getAITemperaturePreset('summaryMode'),  })
         parsed = extractJson(raw)
         if (parsed && Array.isArray(parsed.memories)) parsed.memories = parsed.memories.filter(function(m) { return m && String(m.content || '').trim() })
-        if (parsed && Array.isArray(parsed.memories) && parsed.memories.length > 0) {
+        if (parsed && Array.isArray(parsed.memories) && (parsed.memories.length > 0 || window.MemoryJournal?.hasGroundedPending(parsed,fresh))) {
           // 校验每条记忆是否有时间引用
           var allHaveTime = parsed.memories.every(function(m) { return hasTimeReference(m.content || '') })
           if (allHaveTime) break
@@ -792,7 +787,7 @@ ${lines}`
     }
 
     // 2次都失败 → 记录失败，不标记为已总结
-    if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
+    if (!parsed || !Array.isArray(parsed.memories) || (parsed.memories.length === 0 && !window.MemoryJournal?.hasGroundedPending(parsed,fresh))) {
       if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
       await db.memoryRuns.add({
         ownerUid: ownerUid,
@@ -808,6 +803,7 @@ ${lines}`
         status: 'failed',
         failReason: lastError || '未知错误',
         originalText: originalText,
+        pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
         sourceRecords: fresh.map(function(m){return {id:m.id,role:m.role,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
         sourceXPostIds: publicPosts.map(function(p){return String(p.id)}),
         messageCount: fresh.length
@@ -840,7 +836,7 @@ ${lines}`
       }
       rows.push(row)
     }
-    if (!rows.length) throw new Error('总结没有有效内容，原消息保留待重试')
+    if (!rows.length && !window.MemoryJournal?.hasGroundedPending(parsed,fresh)) throw new Error('总结没有有效内容，原消息保留待重试')
     var sourceKey = newSourceKey('wechat',ownerUid,charId,chatId,null,fromMsgId,toMsgId)
     rows.forEach(function(row){row.sourceKey=sourceKey})
     var postRows = []
@@ -879,6 +875,7 @@ ${lines}`
       mode: options.force ? 'manual' : 'auto',
       status: 'success',
       originalText: originalText,
+        pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
         sourceRecords: fresh.map(function(m){return {id:m.id,role:m.role,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
       messageCount: fresh.length
     })
@@ -1035,7 +1032,7 @@ ${lines}`
         var raw = await window.callMemoryAI([{ role: 'user', content: prompt }], { responseFormat: 'json_object', temperature: await window.getAITemperaturePreset('summaryMode'),  })
         parsed = extractJson(raw)
         if (parsed && Array.isArray(parsed.memories)) parsed.memories = parsed.memories.filter(function(m) { return summaryBelongsToActor(m,char) })
-        if (parsed && Array.isArray(parsed.memories) && parsed.memories.length > 0) break
+        if (parsed && Array.isArray(parsed.memories) && (parsed.memories.length > 0 || window.MemoryJournal?.hasGroundedPending(parsed,promptSource))) break
         lastError = 'AI返回为空或格式错误'
       } catch(e) {
         lastError = e.message || String(e)
@@ -1044,7 +1041,7 @@ ${lines}`
     }
 
     // 2次都失败 → 记录失败
-    if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
+    if (!parsed || !Array.isArray(parsed.memories) || (parsed.memories.length === 0 && !window.MemoryJournal?.hasGroundedPending(parsed,promptSource))) {
       if (String(window._wechatUid || '') !== String(ownerUid)) throw new Error('生成期间账号已切换')
       await assertOfflineSource(sourceScope,meta.sourceSnapshot)
       await db.memoryRuns.add({
@@ -1065,6 +1062,7 @@ ${lines}`
         status: 'failed',
         failReason: lastError || '未知错误',
         originalText: originalText,
+        pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
         sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
         messageCount: source.length
       })
@@ -1094,7 +1092,7 @@ ${lines}`
       }
       rows.push(row)
     }
-    if (!rows.length) throw new Error('总结没有有效内容，见面记录保留待重试')
+    if (!rows.length && !window.MemoryJournal?.hasGroundedPending(parsed,promptSource)) throw new Error('总结没有有效内容，见面记录保留待重试')
     var sourceKey = newSourceKey(meta.sourceType || 'offlineMeet',ownerUid,charId,chatId,sessionId,fromMsgId,toMsgId)
     rows.forEach(function(row){row.sourceKey=sourceKey})
     rows.forEach(function(row) { row.sourceType = meta.sourceType || 'offlineMeet'; row.participants = meta.participants || []; row.sourceStartTime = source[0].createdAt || null; row.sourceEndTime = source[source.length - 1].createdAt || endedAt })
@@ -1120,6 +1118,7 @@ ${lines}`
       mode: 'meet',
       status: 'success',
       originalText: originalText,
+        pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
         sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
       messageCount: source.length
     })
@@ -1230,7 +1229,7 @@ ${lines}`
       var relativeStr = memoryTime && !window.MemoryChronology ? '（' + formatRelativeTime(memoryTime,atTime) + '）' : ''
       var layerTag = '【' + (LAYER_LABEL[m.injectionLayer] || '第二层') + '】'
       var keywordsTag = (m.keywords && m.keywords.length) ? ' 关键词：' + m.keywords.join('、') : ''
-      return (window.MemoryChronology?window.MemoryChronology.render(m,atTime,options.timeZone,queryDay):'')+`${i + 1}. ${layerTag}【${sourceLabel}｜${timeStr}${relativeStr}】${m.title}：${m.content}${keywordsTag}`
+      return (window.MemoryChronology?window.MemoryChronology.render(m,atTime,options.timeZone,queryDay):'')+`${i + 1}. ${layerTag}【${sourceLabel}｜${timeStr}${relativeStr}】${m.title}：${window.MemoryJournal?window.MemoryJournal.withoutPending(m.content):m.content}${keywordsTag}`
     }).join('\n')
 
     // 追加回忆指引
@@ -1514,7 +1513,7 @@ ${lines}`
         sourceAt: m.sourceAt || (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
         sourceType: getPillVal('mem-pills-source', 'wechat'),
         status: getPillVal('mem-pills-status', 'active'),
-        decayPercent: parseInt(getPillVal('mem-pills-decay', '80')) || 80,
+        decayPercent: clamp(Number(getPillVal('mem-pills-decay', '80')),0,100,80),
         isLongTerm: toggleEl ? toggleEl.classList.contains('on') : false,
         injectionLayer: parseInt(getPillVal('mem-pills-layer', '2')) || 2,
         participants: (function() {
@@ -1731,6 +1730,9 @@ ${lines}`
       return !state.charId || parseInt(m.charId, 10) === parseInt(state.charId, 10)
     })
     var roleItems = await getMemoryRoleItems(state.ownerUid, chars, ownerRows)
+    page._refreshMemory=()=>renderMemoryPage(page);
+    var journalEntries=window.MemoryJournal?await window.MemoryJournal.entries(state.ownerUid):''
+    rows=rows.filter(function(m){return m.status==='archived'||getDecayPercent(m)>0})
     var owner = chars[state.ownerUid]
     var status = (await db.config.get('memoryEmbeddingStatus'))?.value || null
     var lastSummary = (await db.config.get('memoryLastSummaryAt:' + state.ownerUid))?.value || ''
@@ -1747,6 +1749,7 @@ ${lines}`
     page.querySelector('.header-title').textContent = '记忆长廊'
     page.querySelector('#memory-content').innerHTML = `
       ${buildMemoryStoryRail(roleItems, state.charId)}
+      ${journalEntries}
       <div class="memory-corridor-head">
         <div>
           <div class="memory-corridor-title">${esc(listTitle)}</div>
@@ -1795,6 +1798,7 @@ ${lines}`
         <button class="btn-ghost btn-sm" id="btn-memory-api-config" type="button">配置</button>
       </div>`
     bindPageEvents(page)
+    page.querySelectorAll('[data-memory-journal]').forEach(function(b){b.onclick=function(){window.MemoryJournal.show(b.dataset.memoryJournal,state.ownerUid).catch(function(e){window.toast(e.message)})}})
   }
 
   // 构建失败总结区域
@@ -1869,7 +1873,7 @@ ${lines}`
           <div class="memory-decay-fill" style="width:${decay}%;background:${barColor}"></div>
           <span class="memory-decay-text">${isLongTerm ? '长期100%' : decay + '%'}</span>
         </div>
-        <div class="memory-content-text">${esc(m.content)}</div>
+        <div class="memory-content-text">${esc(window.MemoryJournal?window.MemoryJournal.withoutPending(m.content):m.content)}</div>
         ${m.chronology?.events?.length ? '<details class="memory-date-evidence"><summary>事件日期与原文依据</summary>'+m.chronology.events.map(function(e){return '<p><strong>'+esc(e.occurredOn||'发生日期未知')+'</strong> · '+(e.kind==='plan'?'计划或约定':'原文所述')+'<br>'+esc(String(e.quote||'').slice(0,500))+'</p>'}).join('')+'</details>' : '<p class="memory-meta">事件发生日期尚未逐项核对，不能用总结或回忆日期代替。</p>'}
 
         <div class="memory-tags">
@@ -2025,8 +2029,7 @@ ${lines}`
     var direct = scoped.filter(function(run) {
       if (memory.sourceRunId != null) return String(memory.sourceRunId) === String(run.id)
       if (memory.sourceKey) return memory.sourceKey === run.sourceKey
-      return
-        Array.isArray(run.memoryIds) && run.memoryIds.some(function(id) { return String(id) === String(memory.id) }) ||
+      return Array.isArray(run.memoryIds) && run.memoryIds.some(function(id) { return String(id) === String(memory.id) }) ||
         run.memoryId != null && String(run.memoryId) === String(memory.id)
     })
     // A broken explicit binding must not fall through to another experience.
@@ -2045,6 +2048,11 @@ ${lines}`
   }
   function newSourceKey(kind, ownerUid, charId, chatId, sessionId, from, to) {
     return JSON.stringify([kind,String(ownerUid),String(charId),String(chatId),String(sessionId || ''),String(from),String(to),Date.now(),Math.random()])
+  }
+  async function showRunOriginal(id) {
+    var run=await db.memoryRuns.get(id)
+    if(!run || String(run.ownerUid)!==String(window._wechatUid))throw Error('无法打开其他账号的原文')
+    showOriginalTextModal(run,run.memoryIds?.[0]);return {ok:true}
   }
   async function showMemoryOriginal(memoryId) {
     var run = await resolveSourceRun(memoryId)
@@ -2215,12 +2223,12 @@ ${lines}`
         '【当前状态】时间、地点、氛围、各角色状态\n' +
         '【认知与变动】新认知、关系变化\n' +
         '【物品与伏笔】重要物品、暗示的未来事件\n' +
-        '【未完成的悬念】未完成的承诺、未解决的问题\n' +
+        '未完成事项统一使用顶层pendingItems，不重复写入各条content。\n' +
         '【剧情总结】10-20句话，开头必须写明精确时间（年月日几点到几点），然后精确描述每一步发生了什么、谁说了什么、怎么发展的、结果如何。禁止用任务事情活动等模糊词\n' +
         '【做的事情】用序号列出每件事，每件必须有精确时间（带分钟）\n' +
         '禁止强烈情绪词汇。只生成1条记忆。\n\n' +
         '见面记录：\n' + run.originalText + '\n\n' +
-        '返回JSON：{"memories":[{"title":"标题","content":"【当前状态】...\n【认知与变动】...\n【物品与伏笔】...\n【未完成的悬念】...\n【剧情总结】...","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
+        '返回JSON：{"memories":[{"title":"标题","content":"【当前状态】...\n【认知与变动】...\n【物品与伏笔】...\n\n【剧情总结】...","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
     } else {
       prompt = (run.sourceType==='ensemble'?'只按当前角色的亲历视角总结群像记录，不把整段多人的叙述署名给当前角色，不把别人的经历写成当前角色亲历。角色ID：'+run.charId+'。\n\n':'')+
         '请总结以下对话，提取关键记忆信息。\n\n对话内容：\n' + run.originalText + '\n\n' +
@@ -2230,6 +2238,7 @@ ${lines}`
 
     var retryChar=await db.characters.get(run.charId), retryUser=await db.characters.get(run.ownerUid)
     if(run.sourceRecords?.length)prompt+='\n按源序号填写events:[{sourceIndex:0,quote:"可逐字核对并包含时间线索的原句"}]；发生日期不确定时保持未知。源序号对应以下保存原文：\n'+JSON.stringify(run.sourceRecords.map(function(m,i){return {sourceIndex:i,recordedAt:m.createdAt,recordedDay:m.recordedDay,text:m.content}}));
+    prompt+='\n顶层pendingItems数组集中返回未完成事项，字段title,sourceIndex,quote,status,completedSourceIndex,completedQuote；未完成事项不要重复写在各条memories.content中。';
     prompt += '\n目标角色：' + getCharName(retryChar,'角色') + '（ID ' + run.charId + '）；另一方：' + (run.sourceUserNames?.length?run.sourceUserNames.join('、'):getCharName(retryUser,'用户')) + '。保留原文每条发言署名和临时面具名称。只使用本段原文中的事实与时间，不注入其他经历，不编造精确时间。'
     var lastError = null
     var parsed = null
@@ -2240,7 +2249,7 @@ ${lines}`
         var raw = await callFn([{ role: 'user', content: prompt }], { responseFormat: 'json_object', noRelationshipContext:true, noShiliContext:true, noTimeDiary:true, maxTokens:6000 })
         parsed = extractJson(raw)
         if (parsed && Array.isArray(parsed.memories)) parsed.memories = parsed.memories.filter(function(m) { return summaryBelongsToActor(m,retryChar || {id:run.charId}) })
-        if (parsed && Array.isArray(parsed.memories) && parsed.memories.length > 0) break
+        if (parsed && Array.isArray(parsed.memories) && (parsed.memories.length > 0 || window.MemoryJournal?.hasGroundedPending(parsed,run.sourceRecords))) break
         lastError = 'AI返回为空或格式错误'
       } catch(e) {
         lastError = e.message || String(e)
@@ -2248,7 +2257,7 @@ ${lines}`
     }
 
     if (String(window._wechatUid || '') !== String(run.ownerUid)) throw Error('生成期间账号已切换');
-    if (!parsed || !Array.isArray(parsed.memories) || parsed.memories.length === 0) {
+    if (!parsed || !Array.isArray(parsed.memories) || (parsed.memories.length === 0 && !window.MemoryJournal?.hasGroundedPending(parsed,run.sourceRecords))) {
       // 更新失败记录
       await db.memoryRuns.update(runId, { failReason: lastError || '重新总结仍失败', updatedAt: Date.now() })
       window.toast && window.toast('重新总结失败：' + (lastError || '未知错误'))
@@ -2276,7 +2285,7 @@ ${lines}`
       if(window.MemoryChronology)row.chronology=window.MemoryChronology.bind(parsed.memories[i],run.sourceRecords||[])
       rows.push(row)
     }
-    if (!rows.length) return { ok: false, reason: '总结内容为空' }
+    if (!rows.length && !window.MemoryJournal?.hasGroundedPending(parsed,run.sourceRecords)) return { ok: false, reason: '总结内容为空' }
     await db.transaction('rw', ...[db.memories, db.memoryRuns, db.config, db.xPosts, db.characters,sourceOverride?db.offlineChats:null].filter(Boolean), async function() {
       if(String(window._wechatUid || '')!==String(run.ownerUid)) throw Error('生成期间账号已切换');
       await assertOfflineSource(run,sourceOverride?.sourceSnapshot)
@@ -2325,7 +2334,7 @@ ${lines}`
           memoryIds.push(await db.memories.add(postMemory));knownX.add(String(postId));
         }
       }
-      await db.memoryRuns.update(runId, { ...(sourceOverride?{originalText:run.originalText,sourceRecords:run.sourceRecords,sourceStartTime:run.sourceStartTime,sourceEndTime:run.sourceEndTime,messageCount:run.messageCount,sourceUserNames:run.sourceUserNames}:{}), status: 'success', memoryIds: memoryIds, memoryCount: memoryIds.length, failReason: null, updatedAt: window.WanWanRuntime.now() })
+      await db.memoryRuns.update(runId, { ...(sourceOverride?{originalText:run.originalText,sourceRecords:run.sourceRecords,sourceStartTime:run.sourceStartTime,sourceEndTime:run.sourceEndTime,messageCount:run.messageCount,sourceUserNames:run.sourceUserNames}:{}), pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:run.pendingItems||[], status: 'success', memoryIds: memoryIds, memoryCount: memoryIds.length, failReason: null, updatedAt: window.WanWanRuntime.now() })
       if (run.sourceType === 'wechat' || run.mode === 'auto' || run.mode === 'manual') {
         var settings = await getSettings(run.chatId)
         var patch={lastSummarizedMessageId:Math.max(settings.lastSummarizedMessageId, Number(run.toMsgId)||0)};
