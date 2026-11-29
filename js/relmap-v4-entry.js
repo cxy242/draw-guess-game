@@ -21,7 +21,7 @@ async function openRelationshipV4Page() {
   const bar=document.createElement('button');bar.dataset.relBack='1';bar.textContent='返回手机';Object.assign(bar.style,{position:'absolute',top:'max(8px,env(safe-area-inset-top))',left:'8px',zIndex:2,minHeight:'44px',padding:'5px 14px',border:'1px solid #9cac95',borderRadius:'4px',background:'#f9f8ef',color:'#38503c'});
   bar.onclick=window.closeRelationshipV4;overlay.append(bar);
   const status=document.createElement('div');status.dataset.relStatus='1';status.setAttribute('role','status');status.textContent='正在连接人物档案和关系记录…';Object.assign(status.style,{position:'absolute',top:'64px',left:'12px',right:'12px',zIndex:2,padding:'8px 14px',fontSize:'12px',color:'#536f59',background:'#f3f1e8'});overlay.append(status);
-  const frame=document.createElement('iframe');frame.title='关系网完整页面';frame.src='relmap-v4-full/index.html?v=6.10.0';Object.assign(frame.style,{border:'0',width:'100%',height:'100%'});overlay.append(frame);
+  const frame=document.createElement('iframe');frame.title='关系网完整页面';frame.src='relmap-v4-full/index.html?v=6.11.0';Object.assign(frame.style,{border:'0',width:'100%',height:'100%'});overlay.append(frame);
   frame.onerror=()=>{status.textContent='关系网页面资源未能加载，请返回手机后重试。';};
   window.addEventListener('relmap-v4:ready',onRelmapReady);window.addEventListener('relmap-v4:error',onRelmapError);
   document.getElementById('app').append(overlay);

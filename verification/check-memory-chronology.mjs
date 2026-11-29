@@ -1,0 +1,16 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const root={_wechatUid:'11',TimeWorld:{getNow:()=>Date.parse('2026-11-30T00:30:00+08:00')}};
+vm.runInNewContext(fs.readFileSync('js/memory-chronology.js','utf8'),{window:root,console,Intl,Date});const C=root.MemoryChronology;
+const at=Date.parse('2026-11-29T00:10:00+08:00');
+assert.equal(C.resolveQuote('前天一起练琴',at,'Asia/Shanghai'),'2026-11-27');assert.equal(C.resolveQuote('昨天见面',at,'Asia/Shanghai'),'2026-11-28');
+assert.equal(C.resolveQuote('2026年11月25日见面',at,'Asia/Shanghai'),'2026-11-25');assert.equal(C.resolveQuote('2026年99月25日',at,'Asia/Shanghai'),null);assert.equal(C.resolveQuote('2026年2月30日',at,'Asia/Shanghai'),null);
+assert.equal(C.resolveQuote('今天想起前天的事',at,'Asia/Shanghai'),null);assert.equal(C.resolveQuote('很久以前',at,'Asia/Shanghai'),null);
+const rows=[{id:9,createdAt:at,content:'前天一起练琴。明天约好见面。'}];const raw={events:[{sourceIndex:0,quote:'前天一起练琴',text:'一起练琴'},{sourceIndex:0,quote:'明天约好见面',text:'约见'},{sourceIndex:9,quote:'伪造事件'},{sourceIndex:0,quote:'未在原文中的时间'}]};
+const bound=C.bind(raw,rows,'virtual','Asia/Shanghai');assert.equal(bound.events.length,2);assert.equal(bound.events[0].occurredOn,'2026-11-27');assert.equal(bound.events[1].kind,'plan');assert.equal(bound.events[1].occurredOn,'2026-11-30');assert.equal(bound.sourceRange.start,at);
+assert.match(C.render({chronology:bound},root.TimeWorld.getNow(),'Asia/Shanghai'),/2026-11-27/);assert.match(C.render({sourceAt:at},root.TimeWorld.getNow()),/未.*核实/);
+const original=[{role:'assistant',createdAt:at,content:'昨天不想见他。'}],request=C.prepare(original,{charId:2,timeZone:'Asia/Shanghai'});assert.match(request.opts.system,/2026\/11\/30/);assert.match(request.messages[0].content,/2026\/11\/29/);assert.equal(original[0].content,'昨天不想见他。');assert.equal(C.prepare(original,{charId:2,noTimeDiary:true}).messages,original);
+let evidenceReads=0;root.WanWanMemory={getEnsembleEvidence:async([r])=>{evidenceReads++;return [{speakerName:'甲',createdAt:r.createdAt,content:'（言）我仍然不信任乙。'}]}};
+const db={offlineChats:{toArray:async()=>[{id:1,ownerUid:'11',mode:'ensemble',presentCharIds:[2],role:'assistant',createdAt:at,content:'甲公开台词和乙私有心声'},{id:2,ownerUid:'22',charId:2,createdAt:at,content:'其他账号秘密'},{id:3,ownerUid:'11',mode:'ensemble',presentCharIds:[7],createdAt:at,content:'不在场的秘密'},{id:4,ownerUid:'11',charId:2,createdAt:at+9e9,content:'未来秘密'}]}};
+const continuation=await C.continuity(db,2,'11');assert.match(continuation,/不信任乙/);assert.ok(!continuation.includes('秘密'));assert.equal(evidenceReads,1);root._wechatUid='22';await assert.rejects(C.continuity(db,2,'11'),/账号/);
+const old=C.parseTranscript('[2026/11/25 15:30:00] 阿月：昨天我见过他。\n补充说明');assert.equal(old.length,1);const repaired=C.bind({events:[{sourceIndex:0,quote:'昨天我见过他'}]},old);assert.equal(repaired.events[0].occurredOn,'2026-11-24');assert.equal(repaired.events[0].recordedAt,null);assert.equal(repaired.clock,'unverified');
+console.log('PASS 记录与发生日期分离、跨零点相对日期、无效日期/伪造引用拒绝、计划不当成已发生、原文续接及账号/在场隔离');

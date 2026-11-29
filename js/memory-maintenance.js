@@ -12,7 +12,7 @@
   async function getProgress(charId,ownerUid,atTime){
     var p=await WanWanRuntime.config('lastChatProgress_'+(ownerUid||window._wechatUid)+'_'+charId,null);
     if(!p||p.endedAt>(atTime==null?WanWanRuntime.now():atTime))return '';
-    return '【最近对话进度】'+(p.lastTopic||'')+'；最后内容：'+(p.lastMessage||'');
+    return '【最近对话进度｜记录时间 '+(window.MemoryChronology?window.MemoryChronology.date(p.endedAt):new Date(p.endedAt).toLocaleString())+'；不是当前正在发生】'+(p.lastTopic||'')+'；最后内容：'+(p.lastMessage||'');
   }
   async function resolveConflict(row){
     if(!row.factKey)return row;

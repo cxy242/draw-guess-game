@@ -36,6 +36,7 @@ reset();seed('早一点','user',{createdAt:6000});seed('晚一点','assistant',{
 await api.endCurrentMeet(page);assert.equal(summaryCalls,1);assert.equal(summaryArgs[4][0].createdAt,6000);assert.equal(summaryArgs[4][1].createdAt,6500);assert.ok(summaryArgs[6].sourceSnapshot.length===2);assert.ok(data.offlineChats.every(m=>m.meetSummaryStatus==='unsummarized'));assert.ok(notices.some(t=>t.includes('总结失败')));
 const firstSession=data.offlineChats[0].sessionId;seed('下一次');choice='direct';await api.endCurrentMeet(page);assert.notEqual(data.offlineChats.at(-1).sessionId,firstSession,'fixed virtual time must not merge meetings');
 let records=await api.getMeetRecords(11,5,7,'meet');assert.equal(records.length,2);assert.equal(records[0].messages.at(-1).content,'下一次');
+data.offlineChats.forEach(m=>m.realEndedAt=777);records=await api.getMeetRecords(11,5,7,'meet');assert.equal(records[0].messages.at(-1).content,'下一次','same real millisecond must fall back to original message order');
 // A failed disk write cannot trigger an API or partially mark a batch ended.
 reset();seed();choice='summary';failUpdate=true;summaryCalls=0;await api.endCurrentMeet(page);assert.equal(summaryCalls,0);assert.ok(!data.offlineChats[0].endedAt);assert.equal(api.isBusy(11,5,'meet'),false);
 // Summary status updates never recreate deleted or stale source rows.

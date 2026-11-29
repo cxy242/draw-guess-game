@@ -420,7 +420,7 @@ function renderChat(page) {
 
   // 加载历史（标记去重）
   _state._historyLoaded = false;
-  loadChatHistory(page);
+  _state.historyReady = loadChatHistory(page);
 
   // 事件绑定
   var phone = body.querySelector('#ens-phone');
@@ -454,7 +454,10 @@ async function doAIGenerate(page) {
   showTyping(page);
   var requestOwner = _state.uid, requestSession = getSessionId();
   try {
+    if (_state.historyReady) await _state.historyReady;
+    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
     var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
+    if(String(_state.uid)!==String(requestOwner)||String(window._wechatUid)!==String(requestOwner)||getSessionId()!==requestSession)throw new Error('账号或会话已切换');
     var msgs = [{ role: 'system', content: sys }];
     var hist = (_state.history || []).slice(-20);
     msgs = msgs.concat(hist);
@@ -486,13 +489,17 @@ async function doSend(page) {
   input.value = '';
   input.style.height = 'auto';
 
+  if (_state.historyReady) await _state.historyReady;
   addMsg(page, 'user', text);
   _state.sending = true;
   showTyping(page);
   var requestOwner = _state.uid, requestSession = getSessionId();
 
   try {
+    if (_state.historyReady) await _state.historyReady;
+    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
     var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
+    if(String(_state.uid)!==String(requestOwner)||String(window._wechatUid)!==String(requestOwner)||getSessionId()!==requestSession)throw new Error('账号或会话已切换');
     var msgs = [{ role: 'system', content: sys }];
     var hist = (_state.history || []).slice(-20);
     msgs = msgs.concat(hist);
@@ -545,7 +552,7 @@ async function buildGroupPrompt(chars, mode, scriptData) {
 
     // Load memories
     var memCtx = '';
-    try { memCtx = await loadMemoriesForChars(chars, _state.uid); } catch(e) { /* ignore */ }
+    memCtx = await loadMemoriesForChars(chars, _state.uid, (_state.history||[]).slice(-12));
     if (memCtx) {
       p += '## 角色记忆（线上+线下历史）\n' + memCtx + '\n\n';
     }
@@ -556,8 +563,8 @@ async function buildGroupPrompt(chars, mode, scriptData) {
   chars.forEach(function(c, i) {
     var ch = c.char;
     p += '### 角色' + (i+1) + '：' + chName(ch) + '\n';
-    if (ch.description) p += '人设：' + ch.description.slice(0, 300) + '\n';
-    if (ch.personality) p += '性格：' + ch.personality.slice(0, 150) + '\n';
+    if (ch.description) p += '人设：' + ch.description.slice(0, 16000) + '\n';
+    if (ch.personality) p += '性格：' + ch.personality.slice(0, 6000) + '\n';
     if (ch.first_mes) p += '第一句话风格参考：' + ch.first_mes.slice(0, 100) + '\n';
     p += '\n';
     // Add relationships with other characters
@@ -1227,6 +1234,7 @@ async function saveChatMsgInternal(role, text) {
       content: text,
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       realCreatedAt: Date.now(),
+      timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
     });
     if(window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,_state.uid,'offline',id);}catch(e){console.warn('[拾礼] 线下记录待补扫',e.message||e);}
     return id;
@@ -1434,7 +1442,9 @@ function bindMsgActions(page) {
         _state.sending = true;
         showTyping(page);
         try {
-          var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
+          if (_state.historyReady) await _state.historyReady;
+    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
+    var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
           var msgs = [{ role: 'system', content: sys }];
           var hist = (_state.history || []).slice(-20);
           msgs = msgs.concat(hist);
@@ -1741,16 +1751,16 @@ async function summarizeAndEnd(page) {
 }
 
 // ===== 记忆读取 =====
-async function loadMemoriesForChars(chars, uid) {
+async function loadMemoriesForChars(chars, uid, recentMessages) {
   var parts = [];
   for (var i = 0; i < chars.length; i++) {
     var ch = chars[i].char;
     try {
       if (window.WanWanMemory && window.WanWanMemory.getMemoryContext) {
-        var ctx = await window.WanWanMemory.getMemoryContext(null, ch.id, uid, []);
+        var ctx = await window.WanWanMemory.getMemoryContext(null, ch.id, uid, recentMessages || [], {readOnly:true,includeStoryContinuity:true});
         if (ctx) parts.push(ch.name + '的记忆：\n' + ctx);
       }
-    } catch(e) { /* ignore */ }
+    } catch(e) { throw new Error(chName(ch)+'的记忆未能读取：'+(e.message||e)); }
   }
-  return parts.join('\n\n');
+  return '各段记忆只属于段首角色。旁白可用于安排场景，但角色不能知道别人的私有经历。已有反感、敌意、爱意和竞争必须影响言语、动作、选择；不得因进入多人场景自动变成朋友。表面客气不等于内心和解，变化须有实际经历依据。\n'+parts.join('\n\n');
 }

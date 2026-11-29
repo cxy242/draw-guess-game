@@ -1344,7 +1344,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       ? await window.getLorebookContextSegments(chat.charId, recentForLore)
       : (window.getLorebookContext ? await window.getLorebookContext(chat.charId, recentForLore) : '')
     const memoryCtx = window.WanWanMemory?.getMemoryContext
-      ? await window.WanWanMemory.getMemoryContext(chat.id, chat.charId, ownerUid, timelineContext.loreMessages)
+      ? await window.WanWanMemory.getMemoryContext(chat.id, chat.charId, ownerUid, timelineContext.loreMessages, {includeStoryContinuity:true})
       : ''
     const lastOffline = offlineAll[offlineAll.length - 1]
     const isContinuation = !!(options.preferContinue && lastOffline && lastOffline.role !== 'user')
@@ -2038,7 +2038,7 @@ ${memoryCtx}`
         lastText: last?.content || '',
         count: messages.length
       }
-    }).sort((a,b)=>b.realEndedAt && a.realEndedAt ? b.realEndedAt-a.realEndedAt : b.lastId-a.lastId)
+    }).sort((a,b)=>(b.realEndedAt && a.realEndedAt ? b.realEndedAt-a.realEndedAt : 0) || b.lastId-a.lastId)
   }
 
   function buildMeetRecordsHTML(records) {
