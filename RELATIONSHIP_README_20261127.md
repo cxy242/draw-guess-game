@@ -1,3 +1,10 @@
+6.12.0：集中未完成事项与零衰减记忆时间轴；完成证据保存后打勾；X独立五帖及50%/25%/0%用户相关比例设置。
+当前说明：docs/memory-journal-x-6.12.0.md；证据：verification/journal-x-evidence-6.12.0/。
+正式入口 index.html；沿用 v23 数据库，无清库。下方为历史记录。
+
+6.11.0：记忆事件日期与记录日期分离；修复群像/想见你续接、角色独立情感、完整人物名单与14维认识；两天无变化不生成。
+当前说明：docs/memory-relationships-6.11.0.md；证据：verification/memory-evidence-6.11.0/。
+
 6.10.0：整合塔防、调香工坊、寻霖塘与桌面药盒；修复账号隔离、实际AI动作结算、单轮提示、存档和取消流程。
 当前说明：docs/minigames-integration-6.10.0.md；验证记录：verification/integration-evidence-6.10.0/。
 正式入口 index.html，版本 6.10.0；沿用 v23 数据库，无清库或默认替换账号。以下为历史记录。

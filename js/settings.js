@@ -3329,7 +3329,13 @@ window.runTrackedChatCompletion = async function(cfg, body, apiType, signal) {
 async function fetchAI(cfg, messages, opts) {
   opts = opts || {}
   if (!cfg.url || !cfg.key) throw new Error('API未配置')
+  // Consolidate caller system messages before appending scoped relationship and clock constraints.
+  var systemParts = [opts.system].concat((messages || []).filter(function(m){return m.role==='system' && typeof m.content==='string'}).map(function(m){return m.content})).filter(Boolean)
+  opts = Object.assign({}, opts, {system:systemParts.join('\n\n')})
+  messages = (messages || []).filter(function(m){return m.role!=='system'})
   if (window.RelationshipContextRouter && window.db) opts = await window.RelationshipContextRouter.prepare(window.db, messages, opts)
+  if (window.MemoryChronology) { var chronology = window.MemoryChronology.prepare(messages, opts); messages=chronology.messages; opts=chronology.opts }
+  if (window.MemoryJournal) opts=await window.MemoryJournal.prepare(window.db,messages,opts)
   var apiType = opts.apiConsoleType || '文本生成 API'
   var system = opts.system
   var temperature = opts.temperature
@@ -3398,6 +3404,7 @@ async function fetchAI(cfg, messages, opts) {
       : []
     if (!requestedCalls.length || !toolsEnabled) {
       var responseText = readAIResponseText(json)
+      if (window.MemoryJournal) responseText=await window.MemoryJournal.capture(responseText,opts)
       return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
     }
 

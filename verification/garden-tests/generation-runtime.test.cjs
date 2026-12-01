@@ -19,7 +19,7 @@ test('one call combines persona and actor-owned memories, generates scored relat
  const K=f.root.RelationshipKnowledge,views=await K.perspectives('11',actor);assert.equal(views.entries[0].portrait,'我记得林夏陪我练琴。');assert.deepEqual(Array.from(views.entries[0].sourceIds),['memory:20']);
  await f.root.RelationshipGeneration.generate('11',actor);assert.equal(calls,1);
  const stamp=f.data.config.find(x=>x.key.startsWith('relmap:seed:'));stamp.value.updatedAt=Date.now()-3*864e5;
- f.root.callAI=async()=>{calls++;return JSON.stringify(output('自动刷新不应该改写这一份认识'));};await f.root.RelationshipGeneration.refreshDue('11');assert.equal(calls,2);assert.equal((await K.perspectives('11',actor)).entries[0].portrait,'我记得林夏陪我练琴。');
+ f.root.callAI=async()=>{calls++;return JSON.stringify(output('自动刷新不应该改写这一份认识'));};await f.root.RelationshipGeneration.refreshDue('11');assert.equal(calls,1,'two days elapsed without changed evidence must not call API');assert.equal((await K.perspectives('11',actor)).entries[0].portrait,'我记得林夏陪我练琴。');
  await f.root.RelationshipGeneration.generate('11',actor,{force:true});assert.equal((await K.perspectives('11',actor)).entries[0].portrait,'自动刷新不应该改写这一份认识');
  const chat=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'林夏今天怎么样？'}],{charId:2});assert.ok(chat.system.includes('自动刷新不应该改写这一份认识'));
  const pub=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'林夏今天怎么样？'}],{charId:2,relationshipScene:'x'});assert.ok(!pub.system.includes('自动刷新不应该改写这一份认识'));
@@ -111,4 +111,38 @@ test('reusing request options does not treat a previously injected name as a fre
  assert.ok(first.system.includes('阿月'));
  const next=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'今天的天气如何？'}],{system:first.system});
  assert.ok(!next.system.includes('<relationship-context>'));
+});
+
+test('ensemble HTTP request carries A-to-B and A-to-C feelings plus B-owned reverse knowledge, never swaps dossiers',async()=>{
+ const f=setup(),b={kind:'character',id:7},c={kind:'character',id:9};
+ f.data.characters.push({id:7,type:'char',ownerUid:'11',name:'小北'},{id:9,type:'char',ownerUid:'11',name:'阿南'});
+ for(const [who,entries]of [[actor,[{to:b,portrait:'我不信任小北，仍反感他之前的挑衅。',knownFacts:[],unknowns:[],sections:[]},{to:c,portrait:'我欣赏阿南的体贴。',knownFacts:[],unknowns:[],sections:[]}]],[b,[{to:actor,portrait:'我对阿月仍有敌意，不愿向她坦白。',knownFacts:[],unknowns:[],sections:[]}]]])f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',who),value:{entries}});
+ const chronology=vm.createContext({window:f.root,Intl,Date});vm.runInContext(fs.readFileSync('js/memory-chronology.js','utf8'),chronology);
+ const source=fs.readFileSync('js/settings.js','utf8'),start=source.indexOf('async function fetchAI(cfg, messages, opts)'),end=source.indexOf('function readApiFormConfig',start);let sent;
+ f.root.runTrackedChatCompletion=async(_cfg,body)=>{sent=body;return{choices:[{message:{content:'各人仍保持自己的态度。'}}]}};
+ const ctx=vm.createContext({window:f.root,console,getToolSession:()=>({cache:{}}),getChatCompletionMessage:x=>x.choices[0].message,readAIResponseText:x=>x.choices[0].message.content});vm.runInContext(source.slice(start,end),ctx);
+ await ctx.fetchAI({url:'https://mock.invalid',key:'test'},[{role:'system',content:'多人场景。阿月、小北、阿南在场。'},{role:'user',content:'小北来了，阿南也在。'}],{shiliActorIds:[2,7],shiliOwnerUid:'11',relationshipScene:'ensemble'});
+ assert.equal(sent.messages.filter(m=>m.role==='system').length,1);const sys=sent.messages[0].content;assert.ok(sys.includes('我不信任小北'));assert.ok(sys.includes('我欣赏阿南'));assert.ok(sys.includes('我对阿月仍有敌意'));assert.ok(sys.includes('<story-clock>'));
+ const facts=JSON.parse(sys.match(/\n(\{[^\n]+\})\n<\/relationship-context>/)[1]);assert.ok(facts.roleKnowledge.find(r=>r.actor.id===2).subjectiveProfiles.every(p=>!p.portrait.includes('我对阿月仍有敌意')));
+});
+
+test('saved group reply can update a non-first participant relationship only from their scoped evidence',async()=>{
+ const f=setup(),b={kind:'character',id:7};f.data.characters.push({id:7,type:'char',ownerUid:'11',name:'小北'});
+ f.root.WanWanMemory={getEnsembleEvidence:async([row],id)=>[{content:id===7?'（言）我不再信任你。':'（言）我知道了。'}]};
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[],{shiliActorIds:[2,7],relationshipScene:'ensemble'});
+ const raw='小北\n（言）我不再信任你。<relationship-updates>'+JSON.stringify([{from:b,to:actor,delta:-3,reason:'明确不信任',evidence:'我不再信任你。',addLabels:['戒备'],removeLabels:[]}])+'</relationship-updates>';
+ await f.root.RelationshipDynamics.capture(raw,opts);f.data.offlineChats.push({id:12,ownerUid:'11',charId:2,mode:'ensemble',presentCharIds:[2,7],role:'assistant',content:'阿月\n（言）我知道了。\n小北\n（言）我不再信任你。',createdAt:100});
+ await f.root.RelationshipDynamics.flush('11');const edge=f.data.relationships.find(e=>e.sourceRef?.id===7&&e.targetRef?.id===2);assert.ok(edge);assert.ok(edge.facets.some(f=>f.label==='戒备'));
+});
+
+test('each named person keeps a dossier when two long portraits compete for the same request budget',async()=>{
+ const f=setup();f.data.npcCharacters.push({id:'b',ownerUid:'11',name:'小乙'},{id:'c',ownerUid:'11',name:'小丙'});
+ const entries=['b','c'].map(id=>({to:{kind:'npc',id},portrait:(id==='b'?'我很反感乙。':'我信任丙。').repeat(4000),knownFacts:[],unknowns:[],sections:[{title:'态度',content:id==='b'?'戒备':'亲近'}]}));f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',actor),value:{entries}});
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:'小乙和小丙都在这里。'}],{charId:2});const facts=JSON.parse(opts.system.match(/\n(\{[^\n]+\})\n<\/relationship-context>/)[1]);const views=facts.roleKnowledge[0].subjectiveProfiles;assert.equal(views.length,2);assert.ok(views.every(v=>v.sections.length===1&&v.portrait));assert.ok(JSON.stringify(views).length<=32000);assert.ok((await f.root.RelationshipKnowledge.perspectives('11',actor)).entries.every(e=>e.portrait.length>16000));
+});
+
+test('new evidence refreshes an existing impression, retaining older supported dimensions',async()=>{
+ const f=setup(),K=f.root.RelationshipKnowledge;f.data.memories.push({id:20,ownerUid:'11',charId:2,sourceAt:100,content:'林夏陪我练琴，我越来越信任她。'});f.root.callAI=async()=>JSON.stringify(output('我知道她会陪我练琴。'));await f.root.RelationshipGeneration.generate('11',actor,{force:true});
+ const before=await K.perspectives('11',actor);before.entries[0].sections=[{title:'已知喜好',content:'喜欢钢琴',evidence:'林夏陪我练琴，我越来越信任她。'}];await f.db.config.put({key:K.viewsKey('11',actor),value:before});
+ f.data.memories.push({id:21,ownerUid:'11',charId:2,sourceAt:200,content:'林夏陪我练琴，我越来越信任她。后来她也解释了争执。'});f.data.config.find(x=>x.key.startsWith('relmap:seed:')).value.updatedAt=Date.now()-3*864e5;f.root.callAI=async()=>JSON.stringify(output('我仍知道她喜欢钢琴，也听过她解释争执。'));await f.root.RelationshipGeneration.refreshDue('11');const after=await K.perspectives('11',actor);assert.ok(after.entries[0].portrait.includes('解释争执'));assert.equal(after.entries[0].sections[0].content,'喜欢钢琴');assert.equal(after.entries[0].previousImpressions.length,1);
 });

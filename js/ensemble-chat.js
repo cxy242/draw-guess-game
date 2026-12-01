@@ -200,6 +200,15 @@ window.EnsembleChat = (function() {
       prompt += '## 用户\n用户（我）正在与这些角色互动。\n\n';
     }
 
+    if (_mode !== 'script' && window.WanWanMemory) {
+      prompt += '\n## 各角色独立经历（不得互相复制私有知识）\n';
+      for (var participant of _characters) {
+        var actor=participant.char||participant;
+        var memory=await window.WanWanMemory.getMemoryContext(null,actor.id,_ownerUid,_history.slice(-12),{readOnly:true,includeStoryContinuity:true});
+        if(memory)prompt+='\n'+charName(actor)+'眼中的经历：\n'+memory+'\n';
+      }
+    }
+    prompt += '\n人物的敌意、反感、爱意、戒备和竞争关系必须影响互动；场景变化不是关系修复，不能自动按普通朋友相处。继续剧情须接上上次未完成的动作、冲突和约定；只有亲历或明确获知的事才能作为角色知识。\n';
     prompt += '## 回复格式要求\n' +
       '你的每次回复必须是一张卡片的内容，包含以下类型的文字（可以混合使用）：\n\n' +
       '1. **环境/旁白**：描述场景、环境、氛围。不需要角色名前缀。\n' +
@@ -207,7 +216,7 @@ window.EnsembleChat = (function() {
       '3. **角色对白**：用中文引号包裹，例如「今天的天气真好。」\n\n' +
       '请让角色自然互动，每次回复包含多个角色的内容。\n' +
       '回复字数控制在200-500字之间。\n' +
-      '不要使用emoji。不要使用markdown格式。\n';
+      '不要使用emoji。不要使用markdown格式。每位角色先独立一行写完整姓名，后面每行分别用（动）标明可见动作、（言）标明公开台词、（心）标明该角色私有心声，便于按角色保存正确记忆。\n';
 
     // 注入防油腻世界书
     if (typeof _BUILTIN_ANTI_DRIFT_LORE !== 'undefined' && _BUILTIN_ANTI_DRIFT_LORE) {

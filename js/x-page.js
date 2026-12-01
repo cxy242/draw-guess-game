@@ -626,6 +626,7 @@ async function renderXMainPage(user) {
 
     var page = document.createElement('div');
     page.id = 'x-page';
+    page.className = 'full-page';
     page.dataset.uid = user.id;
 
     page.innerHTML =
@@ -2066,10 +2067,8 @@ function showXXProfile(user) {
 // Generate 5 posts for character
 async function generate5PostsForChar(char){
   var user=await WanWanIdentity.currentUser();
-  for(var i=0;i<5;i++)await generateOneXPost(char,WanWanRuntime.now(),'自然日常，每条避免与前帖重复',user.id);
-  showToastLong('5条帖子已保存',3000);
+  return new Promise(function(resolve){showXGenPostsDialog(user,null,document.getElementById('x-page'),{onlyChars:[char],finish:resolve}).catch(function(e){showToast(e.message);resolve(null)});});
 }
-
 
 // ===== Settings Page =====
 function showXSettingsPage(user) {
@@ -2311,13 +2310,16 @@ function showXProfileEdit(user) {
 }
 
 // ===== Generate Posts Dialog =====
-async function showXGenPostsDialog(user, genBtn, page) {
+async function showXGenPostsDialog(user, genBtn, page, options) {
+  options=options||{};
   try {
     var old = document.getElementById('x-gen-dialog');
     if (old) old.remove();
 
     var chars = [];
     try { chars = await db.characters.where('type').equals('char').toArray(); } catch(e) {}
+    chars=chars.filter(function(c){return !c.deleted&&!c.isDeleted&&(c.ownerUid==null||String(c.ownerUid)===String(user.id))&&(!options.onlyChars||options.onlyChars.some(function(x){return x.id===c.id}))});
+    var composition=await XPostComposition.settings(user.id);
 
     var dialog = document.createElement('div');
     dialog.id = 'x-gen-dialog';
@@ -2326,20 +2328,23 @@ async function showXGenPostsDialog(user, genBtn, page) {
       '<div class="x-gen-card">' +
         '<div class="x-gen-header">' +
           '<div class="x-gen-title">生成帖子</div>' +
-          '<button class="x-gen-close" type="button">' + X_SVG.back + '</button>' +
+          '<button class="x-gen-close" type="button" aria-label="关闭">×</button>' +
         '</div>' +
         '<div class="x-gen-section">' +
           '<div class="x-gen-label">选择发帖角色</div>' +
           '<div class="x-gen-chars" id="x-gen-chars">' +
             chars.map(function(c) {
-              return '<label class="x-gen-char-pill"><input type="checkbox" data-id="' + c.id + '" checked><span>' + xEscape(c.nick || c.name) + '</span></label>';
+              return '<label class="x-gen-char-pill"><input type="checkbox" data-index="' + chars.indexOf(c) + '" checked><span>' + xEscape(c.nick || c.name) + '</span></label>';
             }).join('') +
             (chars.length === 0 ? '<div class="x-gen-hint">暂无角色</div>' : '') +
           '</div>' +
         '</div>' +
         '<div class="x-gen-section">' +
+          '<div class="x-gen-label">内容重心</div>' +
+          '<select class="x-gen-input" id="x-gen-ratio"><option value="0.5">50% 用户 · 50% 其他日常</option><option value="0.25">25% 用户 · 75% 其他日常</option><option value="0">100% 其他日常</option></select>' +
+          '<div class="x-gen-hint" id="x-gen-ratio-hint"></div><div class="x-gen-hint">5篇是独立事件或想法，发布时间分布在过去六天。其他日常包括自己的生活、兴趣、思考和与别人的来往。</div>' +
           '<div class="x-gen-label">帖子风格</div>' +
-          '<textarea class="x-gen-input" id="x-gen-pref" placeholder="例如: 甜蜜恋爱日常、深夜emo感想..." rows="2"></textarea>' +
+          '<textarea class="x-gen-input" id="x-gen-pref" placeholder="例如：轻松日常、阅读感想、幽默观察。内容比例优先于风格。" rows="2"></textarea>' +
           '<div class="x-gen-tags">' +
             '<span class="x-gen-tag" data-v="甜蜜恋爱">甜蜜恋爱</span>' +
             '<span class="x-gen-tag" data-v="深夜emo">深夜emo</span>' +
@@ -2353,6 +2358,10 @@ async function showXGenPostsDialog(user, genBtn, page) {
       '</div>';
 
     document.body.appendChild(dialog);
+    var ratioSelect=dialog.querySelector('#x-gen-ratio');ratioSelect.value=String(composition.ratio);
+    var updateRatio=function(){var ratio=Number(ratioSelect.value),a=XPostComposition.allocation(ratio,Number(composition.carry?.[String(ratio)])||0);dialog.querySelector('#x-gen-ratio-hint').textContent='本批：用户相关 '+a.userCount+' 篇，其他日常 '+a.otherCount+' 篇。篇数取整数，后续批次会平衡到所选比例。'};updateRatio();ratioSelect.onchange=function(){updateRatio();WanWanRuntime.serialize('x-independent-batch:'+user.id,async function(){if(String(window._wechatUid)!==String(user.id))return;var saved=await XPostComposition.settings(user.id);await db.config.put({key:XPostComposition.key(user.id),value:{...saved,ratio:Number(ratioSelect.value)}})}).catch(function(e){showToast(e.message)})};
+    var generating=false;var finish=function(value){document.removeEventListener('wanwan-wechat-identity-changed',onIdentity);options.finish?.(value)};
+    var onIdentity=function(){dialog.remove();finish(null)};document.addEventListener('wanwan-wechat-identity-changed',onIdentity);
 
     dialog.querySelectorAll('.x-gen-tag').forEach(function(tag) {
       tag.onclick = function() {
@@ -2364,12 +2373,14 @@ async function showXGenPostsDialog(user, genBtn, page) {
     });
 
     dialog.querySelector('.x-gen-close').onclick = function() {
+      if(generating){showToast('本批正在生成，请稍候');return}
       dialog.classList.add('closing');
-      setTimeout(function() { dialog.remove(); }, 200);
+      setTimeout(function() { dialog.remove(); }, 200);finish(null);
     };
     dialog.querySelector('.x-gen-overlay').onclick = function() {
+      if(generating){showToast('本批正在生成，请稍候');return}
       dialog.classList.add('closing');
-      setTimeout(function() { dialog.remove(); }, 200);
+      setTimeout(function() { dialog.remove(); }, 200);finish(null);
     };
 
     dialog.querySelector('.x-gen-confirm').onclick = async function() {
@@ -2377,26 +2388,26 @@ async function showXGenPostsDialog(user, genBtn, page) {
         var pref = dialog.querySelector('#x-gen-pref').value.trim();
         var selectedIds = [];
         dialog.querySelectorAll('#x-gen-chars input:checked').forEach(function(cb) {
-          selectedIds.push(parseInt(cb.dataset.id));
+          selectedIds.push(chars[Number(cb.dataset.index)].id);
         });
 
-        // If no character selected, generate from all characters + anonymous
-        if (!selectedIds.length) {
-          selectedIds = chars.map(function(c) { return c.id; });
-        }
+        // Require an explicit actor selection for the five-post batch.
+        if (!selectedIds.length) {showToast('请选择至少一位发帖角色');return}
 
+        generating=true;ratioSelect.disabled=true;dialog.querySelectorAll('#x-gen-chars input,#x-gen-pref').forEach(function(e){e.disabled=true});
         var btn = dialog.querySelector('.x-gen-confirm');
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 生成中...';
 
         try {
           var selectedChars = selectedIds.map(function(id) { return chars.find(function(c) { return c.id === id; }); }).filter(Boolean);
-          await generatePostsForChar(selectedChars, pref);
+          var result=await generatePostsForChar(selectedChars, pref, Number(ratioSelect.value));
           dialog.classList.add('closing');
           setTimeout(function() { dialog.remove(); }, 200);
-          renderXHomeTab(page, user);
-          showToast('5条帖子已生成！');
+          if(page?.querySelector('#x-tab-home'))renderXHomeTab(page,user);
+          finish(result);showToast('5篇独立帖子已生成');
         } catch(err) {
+          generating=false;ratioSelect.disabled=false;dialog.querySelectorAll('#x-gen-chars input,#x-gen-pref').forEach(function(e){e.disabled=false});
           console.error('[X] post gen failed:', err);
           btn.disabled = false;
           btn.innerHTML = '生成5条帖子';
@@ -2404,7 +2415,7 @@ async function showXGenPostsDialog(user, genBtn, page) {
         }
       } catch(err) {}
     };
-  } catch(e) { console.error('[X] showXGenPostsDialog error:', e); }
+  } catch(e) { console.error('[X] showXGenPostsDialog error:', e);options.finish?.(null);showToast(e.message); }
 }
 
 async function generateOneXPost(char,slot,preference,ownerUid,jobId){
@@ -2424,13 +2435,26 @@ async function generateOneXPost(char,slot,preference,ownerUid,jobId){
   });
   await _xInitCache(true);return id;
 }
-async function generatePostsForChar(chars,preference){
-  chars=Array.isArray(chars)?chars:[chars];if(!chars.length)throw new Error('请选择角色');
+async function generatePostsForChar(chars,preference,ratio){
+  chars=Array.isArray(chars)?chars:[chars];if(!chars.length)throw Error('请选择角色');
   var user=await WanWanIdentity.currentUser();
-  for(var i=0;i<5;i++)await generateOneXPost(chars[i%chars.length],WanWanRuntime.now(),preference,user.id);
+  return WanWanRuntime.serialize('x-independent-batch:'+user.id,async function(){
+    if(String(window._wechatUid)!==String(user.id))throw Error('微信账号已切换');
+    var state=await XPostComposition.settings(user.id),batch=await XPostComposition.generate(chars,preference,ratio==null?state.ratio:ratio,user,state),posts=[],comments=[],memories=[];
+    var people=await db.characters.toArray();
+    for(var item of batch.posts){var char=batch.profiles.find(c=>c.id===item.speakerId),id=xGenId(),slot=item.slot;
+      var post={id:id,ownerUid:user.id,authorId:String(char.id),authorName:char.nick||char.name,authorAvatar:char.avatar||null,authorHandle:'@'+char.name,realAuthorId:String(char.id),realAuthorName:char.nick||char.name,realAuthorAvatar:char.avatar||null,realAuthorHandle:'@'+char.name,content:item.content,tags:item.tags,isAnonymous:false,engagement:generateEngagement(),createdAt:new Date(slot).toISOString(),realCreatedAt:Date.now(),userRelated:item.userRelated,topicKey:item.topicKey,eventKey:item.eventKey};
+      posts.push(post);var replies=await WanWanSocial.comments(item.comments,char,id,slot);comments.push(...replies);var participants=new Set([char.id]);
+      replies.filter(c=>!c.isNpc).forEach(function(c){var person=c.personRef?.kind==='character'?people.find(p=>p.id===c.personRef.id):people.filter(p=>String(p.id)===String(c.authorId)).length===1?people.find(p=>String(p.id)===String(c.authorId)):null;if(person&&person.type==='char')participants.add(person.id)});
+      for(var cid of participants)memories.push({ownerUid:user.id,charId:cid,chatId:'x_'+id,title:char.name+'的X帖子',content:item.content,sourceType:'x',sourceAt:slot,createdAt:slot,updatedAt:slot,realCreatedAt:Date.now(),status:'active',decayPercent:80,importance:4,arousal:.2,injectionLayer:2,keywords:['X帖子'],participants:Array.from(participants)});
+    }
+    await db.transaction('rw',db.xPosts,db.xComments,db.memories,db.config,db.characters,async function(){
+      if(String(window._wechatUid)!==String(user.id))throw Error('保存前账号已切换');
+      for(var c of batch.profiles){var live=await db.characters.get(c.id);if(!live||live.deleted||live.isDeleted||live.ownerUid!=null&&String(live.ownerUid)!==String(user.id)||live.description!==c.description||live.personality!==c.personality)throw Error('生成期间角色档案变化，本批未保存')}
+      await db.xPosts.bulkPut(posts);if(comments.length)await db.xComments.bulkPut(comments);if(memories.length)await db.memories.bulkAdd(memories);await db.config.put({key:XPostComposition.key(user.id),value:batch.next});
+    });await _xInitCache(true);return {count:posts.length,userCount:posts.filter(p=>p.userRelated).length};
+  });
 }
-
-
 
 // ===== Auto-Post Scheduler =====
 var xAutoPostTimer=null;

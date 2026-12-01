@@ -71,6 +71,14 @@
         let charId=row.charId??row.senderId??chat?.charId??conversation?.charId;
         if(charId==null&&row.direction==='incoming'&&db.smsConversations){const c=await db.smsConversations.get(row.conversationId);if(s(c?.ownerUid)!==uid)continue;charId=c.charId;}
         if(charId==null)continue;
+        if(tableName==='offlineChats' && row.mode==='ensemble') {
+          if(!root.WanWanMemory?.getEnsembleEvidence)continue;
+          for(const actorId of new Set(row.presentCharIds||[])){
+            const scoped=await root.WanWanMemory.getEnsembleEvidence([row],actorId,uid,root.TimeWorld?.getNow?.()??Date.now());
+            if(scoped.length)out.push({table:tableName,id:row.id,charId:actorId,chatId:row.chatId,groupId:row.groupId,createdAt:row.realCreatedAt||row.createdAt,text:scoped.map(x=>x.content).join('\n'),row});
+          }
+          continue;
+        }
         out.push({table:tableName,id:row.id,charId,chatId:row.chatId,groupId:row.groupId,createdAt:row.realCreatedAt||row.createdAt,text:replyText(s(row.content||row.text)),row});
       }
     }
@@ -95,6 +103,12 @@
           const proof=messages.find(m=>Number(m.id)>(task.boundaries?.[m.table]??Number.MAX_SAFE_INTEGER)&&(m.charId===u.from.id||state.people.filter(p=>p.kind==='character'&&s(p.id)===s(u.from.id)).length===1&&s(m.charId)===s(u.from.id))&&(task.chatId==null||s(m.chatId)===s(task.chatId))&&(task.groupId==null||s(m.groupId)===s(task.groupId))&&m.text.includes(u.evidence));
           if(!proof){unresolved.push(u);continue;}
           const fresh=await db[proof.table].get(proof.id);if(!fresh||fresh.deleted||!replyText(s(fresh.content||fresh.text)).includes(u.evidence))continue;
+          if(proof.table==='offlineChats' && fresh.mode==='ensemble'){
+            const scoped=await root.WanWanMemory?.getEnsembleEvidence?.([fresh],u.from.id,uid,root.TimeWorld?.getNow?.()??Date.now())||[];
+            if(!scoped.map(x=>x.content).join('\n').includes(u.evidence))continue;
+            const target=state.people.find(p=>key(p)===key(u.to));
+            if(new Set(fresh.presentCharIds||[]).size>2 && ![target?.name,...(target?.aliases||[])].filter(Boolean).some(n=>u.evidence.includes(n)))continue;
+          }
           const eventId='chat:'+proof.table+':'+s(proof.id)+':'+key(u.from)+':'+key(u.to);
           if(history.some(h=>h.id===eventId))continue;
           let row=rows.find(e=>e.sourceRef&&e.targetRef?key(e.sourceRef)===key(u.from)&&key(e.targetRef)===key(u.to):s(e.charId)===s(u.from.id)&&s(e.targetId)===s(u.to.id));

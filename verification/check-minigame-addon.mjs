@@ -23,7 +23,7 @@ await B.saveBuddyId('test','number:2');owner='22';assert.equal(await B.loadBuddy
 owner='11';root.callGameAI=async()=>{owner='22';events['wanwan-wechat-identity-changed']();return'{"say":"stale response"}'};assert.equal((await B.askBuddy(buddies[0],'','')).ok,false);
 owner='';assert.equal((await B.getBuddies()).length,0);
 const listeners={},deleted=[];const sw={location:{origin:'https://phone.test'},addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting(){},clients:{claim:async()=>{},matchAll:async()=>{throw Error('API results must not be broadcast to all clients')}}};
-const sc=vm.createContext({self:sw,URL,Blob,fetch:async()=>new Response('failed',{status:503}),caches:{keys:async()=>['other-app-cache','wanwan-static-old','wanwan-static-6.10.0'],delete:async key=>deleted.push(key)},setInterval:()=>1});vm.runInContext(fs.readFileSync('sw.js','utf8'),sc);
+const sc=vm.createContext({self:sw,URL,Blob,fetch:async()=>new Response('failed',{status:503}),caches:{keys:async()=>['other-app-cache','wanwan-static-old','wanwan-static-6.12.0'],delete:async key=>deleted.push(key)},setInterval:()=>1});vm.runInContext(fs.readFileSync('sw.js','utf8'),sc);
 assert.equal(sc.cacheKind(new Request('https://phone.test/js/main.js?v=6.10.0'),new URL('https://phone.test/js/main.js?v=6.10.0')),'static');
 for(const url of ['https://phone.test/api/avatar.jpg','https://phone.test/bar-api/barfile.js','https://other.test/a.jpg','https://phone.test/version.json'])assert.equal(sc.cacheKind(new Request(url),new URL(url)),'');
 assert.equal(sc.cacheKind(new Request('https://phone.test/img/a.jpg',{headers:{authorization:'test'}}),new URL('https://phone.test/img/a.jpg')),'');

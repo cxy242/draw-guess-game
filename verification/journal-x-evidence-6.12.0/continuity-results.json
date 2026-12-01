@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "phase": "group-request",
+      "requests": 1,
+      "oneSystem": true,
+      "directedFeelings": true,
+      "fullPersonaTail": true,
+      "unfinishedStory": true,
+      "clock": true,
+      "privateHeartSeparated": true
+    },
+    {
+      "phase": "reopen-same-group",
+      "historyRestored": true
+    },
+    {
+      "phase": "complete-roster",
+      "nodes": 4,
+      "includesUnknownCharacters": true
+    },
+    {
+      "phase": "runtime-errors",
+      "errors": []
+    }
+  ],
+  "errors": []
+}
