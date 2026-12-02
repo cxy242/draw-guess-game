@@ -3404,6 +3404,8 @@ async function fetchAI(cfg, messages, opts) {
       : []
     if (!requestedCalls.length || !toolsEnabled) {
       var responseText = readAIResponseText(json)
+      if (opts.ensembleTurnOutput) responseText = responseText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')
+      if (opts.validateEnsembleTurn) opts.validateEnsembleTurn(responseText)
       if (window.MemoryJournal) responseText=await window.MemoryJournal.capture(responseText,opts)
       return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
     }

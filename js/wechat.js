@@ -787,8 +787,9 @@ async function checkWechatSession() {
   const stored = localStorage.getItem('wanwan_wechat_uid')
   if (!stored) return false
   try {
-    const user = await db.characters.get(parseInt(stored))
-    if (user && user.type === 'user') {
+    const key = /^\d+$/.test(stored) && String(Number(stored)) === stored ? Number(stored) : stored
+    const user = await db.characters.get(key)
+    if (user && user.type === 'user' && !user.deleted && !user.isDeleted) {
       _wechatUid  = user.id
       _wechatUser = user
       ensureWechatActiveReplyMonitorStarted()
@@ -809,6 +810,30 @@ function setWechatSession(user) {
   localStorage.setItem('wanwan_wechat_uid', user.id)
   rememberWechatSwitchAccount(user)
   notifyWechatOnlineIdentityChanged()
+}
+
+// A USER profile can be selected from an app's local identity picker.
+window.selectLocalPhoneIdentity = async function(uid, stillChoosing) {
+  const user = await db.characters.get(uid)
+  if (stillChoosing && !stillChoosing()) return null
+  if (!user || user.type !== 'user' || user.deleted || user.isDeleted) throw Error('该用户身份已不存在')
+  if (_wechatRolePhoneSession) closeWechatRolePhonePages()
+  if (_wechatUid !== user.id) {
+    // Remove views bound to the previous account before announcing the new owner.
+    for (const id of ['wechat-account-switch-page','wechat-login-page','wechat-page','chat-window',
+      'group-settings-page','group-admin-settings-page','wechat-moments-page','wechat-contact-profile-page']) {
+      removeWechatPageNow(id)
+    }
+    document.querySelectorAll('[id^="wechat-contact-moments-page-"]').forEach(page => disposePage(page))
+    clearWechatBlobUrlCache()
+    clearWechatAvatarBlobCache()
+  }
+  if (_wechatUid !== user.id || !_wechatUser || localStorage.getItem('wanwan_wechat_uid') !== String(user.id)) {
+    setWechatSession(user)
+  } else {
+    _wechatUser = user
+  }
+  return user
 }
 
 function setWechatRuntimeSession(user) {

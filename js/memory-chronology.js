@@ -35,16 +35,26 @@
   if(!db.offlineChats||!ownerUid)return'';
   const valid=()=>{if(String(root._wechatUid)!==String(ownerUid))throw Error('读取剧情续接时账号已切换');};valid();
   const now=stamp(options.atTime)??root.TimeWorld?.getNow?.()??Date.now();
-  const all=await db.offlineChats.toArray();valid();
-  const rows=all.filter(r=>String(r.ownerUid)===String(ownerUid)&&!r.deleted&&!r.isDeleted&&stamp(r.createdAt)!=null&&stamp(r.createdAt)<=now&&(r.mode==='ensemble'?(r.presentCharIds||[]).some(id=>id===charId):r.charId===charId)).sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt)||Number(a.id)-Number(b.id)).slice(-12);
+  const owners = String(ownerUid)===String(Number(ownerUid))?[String(ownerUid),Number(ownerUid)]:[ownerUid];
+  const all=options.ensemblePeers?.length&&db.offlineChats.where
+   ?await db.offlineChats.where('ownerUid').anyOf(owners).toArray():await db.offlineChats.toArray();
+  valid();
+  const eligible=all.filter(r=>String(r.ownerUid)===String(ownerUid)&&!r.deleted&&!r.isDeleted&&
+   r.visibility!=='private'&&(!options.ensembleSession||r.ended||r.sessionId!==options.ensembleSession)&&
+   stamp(r.createdAt)!=null&&stamp(r.createdAt)<=(r.timeMode==='real'?Date.now():now)&&
+   (r.mode==='ensemble'?(r.presentCharIds||[]).includes(charId):r.charId===charId))
+   .sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt)||Number(a.id)-Number(b.id));
+  const shared=options.ensemblePeers?.flatMap(peer=>eligible.filter(r=>r.mode==='ensemble'&&
+   (r.presentCharIds||[]).includes(peer.id)).slice(-6))||[];
+  const rows=[...new Set([...shared,...eligible.slice(-12)])].sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt));
   const parts=[];
   for(const row of rows){
    if(row.mode==='ensemble'){
-    const evidence=await root.WanWanMemory?.getEnsembleEvidence?.([row],charId,ownerUid,now)||[];
+    const evidence=await root.WanWanMemory?.getEnsembleEvidence?.([row],charId,ownerUid,row.timeMode==='real'?Date.now():now)||[];
     for(const e of evidence)parts.push('['+date(e.createdAt,options.timeZone)+'] '+e.speakerName+'：'+e.content);
    }else if(row.role==='user'||row.role==='assistant')parts.push('['+date(row.createdAt,options.timeZone)+'] '+(row.speakerName||row.role)+'：'+String(row.content||'').slice(-2400));
   }
-  valid();return parts.length?'【该角色亲历的最近线下原文，按记录时间排列；只作续接依据，不能把旧场景当成当前场景。与当前会话无关时不要强行续写】\n'+parts.slice(-48).join('\n'):'';
+  valid();return parts.length?'【该角色亲历的最近线下原文，按记录时间排列；只作续接依据，不能把旧场景当成当前场景。与当前会话无关时不要强行续写】\n'+parts.slice(options.ensemblePeers?.length?-100:-48).join('\n'):'';
  }
  function prepare(messages,opts={}){
   if(opts.noTimeDiary||opts.noChronologyContext)return {messages,opts};

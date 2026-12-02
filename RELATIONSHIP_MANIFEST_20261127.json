@@ -1,34 +1,39 @@
 {
-  "date": "2026-11-30",
-  "version": "6.12.0",
+  "date": "2026-12-02",
+  "version": "6.13.2",
   "repository": "cxy242/draw-guess-game",
-  "branch": "codex/phone-repair-20261127",
-  "base_commit": "e335c3b5f7e248e564193eb0fffac152d8ade6a3",
+  "branch": "gpt/交付-20261202",
+  "base_commit": "746cd3ccc0fc9d50b18e8112e38f00e5cb379f8b",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
   "apk_rebuilt": false,
-  "file_count_including_manifest": 1728,
+  "file_count_including_manifest": 1432,
   "files": [
     {
       "path": ".github/workflows/lint.yml",
-      "bytes": 322,
-      "sha256": "86a9550b917bc6ee43f5798fde3f292e0cd85bb046a34d295f4f1ce3dbb8516c"
+      "bytes": 339,
+      "sha256": "17c148b13e49ebb72694da42f9f0a95eba143cf88b68224bf53d042316122107"
     },
     {
       "path": ".github/workflows/security-audit.yml",
-      "bytes": 255,
-      "sha256": "f561e735e20e7c1e872d9178baba991d0148c18698e0ea9f5cb1788c3638b635"
+      "bytes": 333,
+      "sha256": "4db06ef09260dcfc72a92f00811f8f0c3ac5695059ea648a19e44b5b4a1c84a0"
     },
     {
       "path": ".gitignore",
-      "bytes": 437,
-      "sha256": "0bdf620efc291c9138eaa6b5967783466b7c9b0c1c9e1f8eaa58deb4e5b8ce21"
+      "bytes": 557,
+      "sha256": "3aecc6da2139aa7ca1aebb0b81398b3fddd3d13e0f55240d0e071971dc16ae88"
     },
     {
       "path": "AGENTS.md",
       "bytes": 178,
       "sha256": "6c915000b06d1a873c60338bd2daac649c54ea2323b8b74fa0f442c536f89855"
+    },
+    {
+      "path": "CHANGELOG-6.13.2.md",
+      "bytes": 1632,
+      "sha256": "1d88be0d91aa7949736f269654e3b0ced9f3ca3babf842756cc83122931b85c0"
     },
     {
       "path": "CLAUDE.md",
@@ -888,7 +893,7 @@
     {
       "path": "about.js",
       "bytes": 6521,
-      "sha256": "1617a0c7f89d8a0ee384661a992e3d637bb269539603dd202792b66959fd0ab6"
+      "sha256": "7fb643c6f52e43c1113cf13c688ee1e5fcf93b0220829b53ae33af2e6f37c4de"
     },
     {
       "path": "assets/opening/v15/GPL-2.txt",
@@ -918,7 +923,7 @@
     {
       "path": "assets/opening/v15/assets.js",
       "bytes": 67432,
-      "sha256": "da8cb62476b394b7a586a2eacbd0ed435eb670baf68854920acea9ddd1c1e1f2"
+      "sha256": "cf6c3260d5cb5de9a63dea77c5a565400200c31edc9c7c03970698f99ecb0065"
     },
     {
       "path": "assets/opening/v15/audio-events.json",
@@ -943,7 +948,7 @@
     {
       "path": "assets/opening/v15/player.js",
       "bytes": 13719,
-      "sha256": "fdd1657a8a4d43275a6690e4f9a94ec6146dd37202824936e77dae7206a90380"
+      "sha256": "08109d6e41abf5d73adb77a9a95fa324ded152d99af2c78a9965e61a56e04f5b"
     },
     {
       "path": "assets/opening/v15/scene.js",
@@ -3306,1301 +3311,6 @@
       "sha256": "e22f7103fc35a298cbd8875da1268b116666be97efb56bac200f0f98c38b37b9"
     },
     {
-      "path": "backups/bugfix-20261011/character.js.bak",
-      "bytes": 62514,
-      "sha256": "d42129f89c3fbb30ecc942e3b3cc6aaae1bf3587e91e2d867cc4ede6a6a66d18"
-    },
-    {
-      "path": "backups/bugfix-20261011/index.html.bak",
-      "bytes": 25475,
-      "sha256": "28b1319f9e9b9104fd3bed9704183044cb34769faac177feab801524ea8ec8be"
-    },
-    {
-      "path": "backups/bugfix-20261011/miss-you.js.bak",
-      "bytes": 91196,
-      "sha256": "bafc84b9a077a377f1adb3a92a6104ed9376ca8575725f2dfabdacfdcb516b77"
-    },
-    {
-      "path": "backups/bugfix-20261011/pet-ball.js",
-      "bytes": 20790,
-      "sha256": "3289033af2e09f8b167649e8c6ff8f831b8983dc4109067ea0651def53402713"
-    },
-    {
-      "path": "backups/bugfix-20261011/time-page.js",
-      "bytes": 39540,
-      "sha256": "d96d6c8aedaf4d0cbfa30476cae8314889ba789b4049775d9e1a03cde3ea428b"
-    },
-    {
-      "path": "backups/bugfix-20261011/wechat.js.bak",
-      "bytes": 957151,
-      "sha256": "ee50c928476bd4b66af7941941e5b208e1d86a23411647a587de551ae6ee7e23"
-    },
-    {
-      "path": "backups/c3-mcp-20261023/terminal.js",
-      "bytes": 85405,
-      "sha256": "08b8050d60336fb005ff13592964fbc3f6ee54ea9047979c287a061e4e09ed50"
-    },
-    {
-      "path": "backups/c3-mcp-20261023/wechat.js",
-      "bytes": 960741,
-      "sha256": "7ae6f30423497545c2841c7270c419fd101363c0f8bf3a3cb985c925bf94d2a8"
-    },
-    {
-      "path": "backups/ens-fix-20261025/ensemble.css",
-      "bytes": 20012,
-      "sha256": "7a36b04f96c67e22fc03b051d5207bb26803f8aa62c45ce2fcffbdf4d58ba18a"
-    },
-    {
-      "path": "backups/ens-fix-20261025/ensemble.js",
-      "bytes": 62656,
-      "sha256": "07b84bff7dd7530568c21704e288b252455ed35008641c07252aa326da7a6493"
-    },
-    {
-      "path": "backups/g-assembly-20261023/time-book.css",
-      "bytes": 250026,
-      "sha256": "34df7b7f5c52ea47c5c96e85044efb2327de7d287c03ae2b61220b579468bff8"
-    },
-    {
-      "path": "backups/g-assembly-20261023/time-book.css.postA",
-      "bytes": 250935,
-      "sha256": "b82d5eef102290e9d8a24cfd893dd4af1653b22b274dcac01236dd78162d13ac"
-    },
-    {
-      "path": "backups/g-assembly-20261023/time-book.js",
-      "bytes": 39026,
-      "sha256": "59fb333ede2f74d94264d2fbb2ff8e5cfab856952cea532ba7949dda0a2df1c9"
-    },
-    {
-      "path": "backups/pre-a16-659/about.js",
-      "bytes": 5813,
-      "sha256": "700589175ad710f0a1325a1e812aaafb273967b4749d6352ad5facbfb05d7f52"
-    },
-    {
-      "path": "backups/pre-a16-659/index.html",
-      "bytes": 27219,
-      "sha256": "05fab9bcd4620a4724ec13a5bdd47f3c96435fe10e38ee23a7f3ac355e86a15e"
-    },
-    {
-      "path": "backups/pre-a16-659/version.json",
-      "bytes": 227,
-      "sha256": "43943938bb2655740652a559a1973d315caaac590ac56a4e048fed07e7e47d4b"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-activate.css",
-      "bytes": 10773,
-      "sha256": "82194d760873c3e2416e9f24d505672d09fc277ac83e3e721a3759c13288f105"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-anim.css",
-      "bytes": 22417,
-      "sha256": "7dc3a29be68a4fdb35fbdc26b8a3302e49ec8306d008ce55f54212de80ad77da"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-base.css",
-      "bytes": 12943,
-      "sha256": "a18f540d51f8ff3b8d591faec6bdd597435a1af8b23dd8e7b1c24ce41929cac5"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-burst.css",
-      "bytes": 10332,
-      "sha256": "25b874f0ab4cbd331509c7af0ee6487e2ac6eb9e14ac5fbdbfcc1404087cf664"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-components.css",
-      "bytes": 15922,
-      "sha256": "efd32954a22bc3a065c0a577b4dcc2da046d7f8d73f8c6a920df3a313e6c8e66"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-compose2.css",
-      "bytes": 10149,
-      "sha256": "3b81c4bdc66ce695256f1ee8aefe9691f6f3fb3b3a62a64a77b468fa3ef02ee5"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-compose3.css",
-      "bytes": 9150,
-      "sha256": "05d0d12a15ff606189d6ddf879c7fb13e539fd297202fc9931362db66eb093ee"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-decor.css",
-      "bytes": 26731,
-      "sha256": "63b307d4e8182f070a68d364a628d74d7df33357f42593035646988bf1b8c89a"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-detail.css",
-      "bytes": 12413,
-      "sha256": "a69adb95e1c50d6ec5ed91178166873673b94921789a495d32376cfe08f6a244"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-effects.js",
-      "bytes": 17992,
-      "sha256": "c76c11a62b6ccc6e29e42424af3f49c39f5fd64b8e6d342e5cad0ec6c428b8d4"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-envelope.css",
-      "bytes": 17533,
-      "sha256": "57f91c882bffaf7f75d719649a58b028172ea72b8834c15da4eda6afb5ec473f"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-ext.css",
-      "bytes": 30843,
-      "sha256": "a4c098ec75291c1fe81c6237bf5e2ce61d9c39bfc28673179db15b4f45d3358f"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-fan2.css",
-      "bytes": 7592,
-      "sha256": "ef71fbce2750a989c9a9fd0cd1ad3106b9c43ecaa585356ac741c159ad25e644"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-inbox.css",
-      "bytes": 11622,
-      "sha256": "0b7034e8192324fb56fd83462d5d2bdb2ef7d4b68f39c9698257d7267ebc8df8"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-letter.css",
-      "bytes": 13511,
-      "sha256": "4e981d43c61f0a6da98c166b1a92ec3a04d22b2a06469a05a885aada95417bed"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-lined.css",
-      "bytes": 10422,
-      "sha256": "a1f5a5c4693ce1ba05e60c74aefd6bdf7d1ded5857b784618c8877d6e592a6b5"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-motion.css",
-      "bytes": 13627,
-      "sha256": "33ee9263b66b768e27d61361ee627469da1e197cecef586673eab01cced855ae"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-pages.css",
-      "bytes": 35039,
-      "sha256": "56efdbb6eb9a8eb127b8e8c34db1f226f192cafbfd01262c67f5fddca299db32"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-paper.css",
-      "bytes": 12266,
-      "sha256": "7d9459521782d0b226008680dee451f4689127a8222516dc020f24c30fce12a5"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-parchment.css",
-      "bytes": 11090,
-      "sha256": "332ac72ae4ecc09205c1707eb7b5ba0544d8de40b068c3772b88add39d376de4"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-search.css",
-      "bytes": 7266,
-      "sha256": "553aff3a411e37f68b9fb90d5b82b0b5f71b66deb0b2034d11233497a3622419"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-selfwrite.css",
-      "bytes": 3314,
-      "sha256": "d8d9601a0a14d067ef2ee57dc613b8cc3016d777823a6319fe164f4611bfbc8d"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-settings.css",
-      "bytes": 9602,
-      "sha256": "457ce92a05013d8ff71b879ca23ca003138ecd7f643c24a5fc0ec33a0d539b7b"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-states.css",
-      "bytes": 13147,
-      "sha256": "faa9d70dac0388cfddda5e994e8ee016a5a714481e399dd25ca8dc161bc2bc36"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-tab.js",
-      "bytes": 7842,
-      "sha256": "a8e283118cb445343d161c429bdf425e298c6fbef5ea2c3b4e1d0d4363764aca"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge-ui.js",
-      "bytes": 16855,
-      "sha256": "cc897441a49fb319c2c06d4c12d30107402c03c7781eac8a05c124482838d499"
-    },
-    {
-      "path": "backups/pre-a16-659/xinge.js",
-      "bytes": 150350,
-      "sha256": "557324022657000d490f290a36effed91049f349c63f41523e7d5ed9cfa79eea"
-    },
-    {
-      "path": "backups/pre-integrate657/home.css",
-      "bytes": 59789,
-      "sha256": "93e15b9f4e1e2db7392376feed574be82d26016bbdd142e2c19fcf71c3e2f53b"
-    },
-    {
-      "path": "backups/pre-integrate657/home.js",
-      "bytes": 209837,
-      "sha256": "5b22a67f86b0fa4bb22d4ee8cfabfec7347d29604ee78bfe25cc2b43ebda9753"
-    },
-    {
-      "path": "backups/pre-integrate657/index.html",
-      "bytes": 26420,
-      "sha256": "6cdf2cdca647368fdd78384ca162903e546a48d28fbbfadaf51abd6f337f7ef7"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-anim.css",
-      "bytes": 22417,
-      "sha256": "7dc3a29be68a4fdb35fbdc26b8a3302e49ec8306d008ce55f54212de80ad77da"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-base.css",
-      "bytes": 12492,
-      "sha256": "74c224f35538eebefa448b8ed312247f8191e4f141eef7d695bd0af5ef0ffb88"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-components.css",
-      "bytes": 15697,
-      "sha256": "966728280674678c1b5032b2457ca9eeb7d2b9cff60bc998e6f0864656d5e9a0"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-compose2.css",
-      "bytes": 7084,
-      "sha256": "b80d75aa19508a1e7a9c4c1423094f5bd22147927e44070a151bca599f8c6b2e"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-decor.css",
-      "bytes": 25002,
-      "sha256": "ba23342e7864475b5b10f855c0310969ebd251be9d77bbf1219e4c714dc624a6"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-envelope.css",
-      "bytes": 9199,
-      "sha256": "f6ada8eda5488904f70e5f4e1e57807e17d42ff0c3bd8c0000abbdde6e96d008"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-ext.css",
-      "bytes": 30468,
-      "sha256": "6ee78b361edff0c36e669073f3c2670e09a8030e3f7ecf12724ca58a42036d78"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-fan2.css",
-      "bytes": 5106,
-      "sha256": "0b2ed805b1976c2a8b7494d6c7e35d276475e509fe8962074a6f6cbdfd5c486e"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-motion.css",
-      "bytes": 13627,
-      "sha256": "33ee9263b66b768e27d61361ee627469da1e197cecef586673eab01cced855ae"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-pages.css",
-      "bytes": 34961,
-      "sha256": "999a1a0923e88faf651e2503d385fde7e96b119e9ed3bf72980ce4256f3aa49c"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-paper.css",
-      "bytes": 11333,
-      "sha256": "04f4c730c960569e835c80fb82af51a5e5ff6e2ce936f033028926d6f2a77efb"
-    },
-    {
-      "path": "backups/pre-integrate657/xinge-states.css",
-      "bytes": 13147,
-      "sha256": "faa9d70dac0388cfddda5e994e8ee016a5a714481e399dd25ca8dc161bc2bc36"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/about.js",
-      "bytes": 5814,
-      "sha256": "dbbab4808e8943a990a15f382ef9f778acb139f0191400f9198308d7362ceefd"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/index.html",
-      "bytes": 27349,
-      "sha256": "8b465a9f5d80f2e864e78776e04a7f49ba4da74a390c19c097fdc77b778ad94c"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/version.json",
-      "bytes": 179,
-      "sha256": "b94670eb385942803738b09001c6883dda2e7da3052af4963915f6f13f08d3de"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-activate.css",
-      "bytes": 10773,
-      "sha256": "82194d760873c3e2416e9f24d505672d09fc277ac83e3e721a3759c13288f105"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-anim.css",
-      "bytes": 24090,
-      "sha256": "db7a91e3d9377e807950e7884d15f1a926d4ee33721ecd20d3e415b8bd3f8d31"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-base.css",
-      "bytes": 12492,
-      "sha256": "74c224f35538eebefa448b8ed312247f8191e4f141eef7d695bd0af5ef0ffb88"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-components.css",
-      "bytes": 15697,
-      "sha256": "966728280674678c1b5032b2457ca9eeb7d2b9cff60bc998e6f0864656d5e9a0"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-compose2.css",
-      "bytes": 7084,
-      "sha256": "b80d75aa19508a1e7a9c4c1423094f5bd22147927e44070a151bca599f8c6b2e"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-compose3.css",
-      "bytes": 9150,
-      "sha256": "05d0d12a15ff606189d6ddf879c7fb13e539fd297202fc9931362db66eb093ee"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-decor.css",
-      "bytes": 25002,
-      "sha256": "ba23342e7864475b5b10f855c0310969ebd251be9d77bbf1219e4c714dc624a6"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-detail.css",
-      "bytes": 12413,
-      "sha256": "a69adb95e1c50d6ec5ed91178166873673b94921789a495d32376cfe08f6a244"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-effects.js",
-      "bytes": 17992,
-      "sha256": "c76c11a62b6ccc6e29e42424af3f49c39f5fd64b8e6d342e5cad0ec6c428b8d4"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-envelope.css",
-      "bytes": 10005,
-      "sha256": "e64855e54b562521936e0986e717f3b1903d7e4cb0e9445dea5b1db41558fe50"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-ext.css",
-      "bytes": 30468,
-      "sha256": "6ee78b361edff0c36e669073f3c2670e09a8030e3f7ecf12724ca58a42036d78"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-fan2.css",
-      "bytes": 5106,
-      "sha256": "0b2ed805b1976c2a8b7494d6c7e35d276475e509fe8962074a6f6cbdfd5c486e"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-fix.css",
-      "bytes": 1698,
-      "sha256": "047a11bd2dda7366523d5a4e5b9fb93a76176f67e430f0e82e994a1f2d2c8c53"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-inbox.css",
-      "bytes": 11622,
-      "sha256": "0b7034e8192324fb56fd83462d5d2bdb2ef7d4b68f39c9698257d7267ebc8df8"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-letter.css",
-      "bytes": 13511,
-      "sha256": "4e981d43c61f0a6da98c166b1a92ec3a04d22b2a06469a05a885aada95417bed"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-lined.css",
-      "bytes": 10520,
-      "sha256": "b79748070a6c8ba3f90a7ad09cb2b17f31896b29d3b788c93b36230c8deb85bd"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-motion.css",
-      "bytes": 13627,
-      "sha256": "33ee9263b66b768e27d61361ee627469da1e197cecef586673eab01cced855ae"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-pages.css",
-      "bytes": 34961,
-      "sha256": "999a1a0923e88faf651e2503d385fde7e96b119e9ed3bf72980ce4256f3aa49c"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-paper.css",
-      "bytes": 10672,
-      "sha256": "bbc1a39d3a7cdeb8bf29b86ddd6aca476bb4c1909eeb03b5ad53531e2d026e53"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-parchment.css",
-      "bytes": 11090,
-      "sha256": "332ac72ae4ecc09205c1707eb7b5ba0544d8de40b068c3772b88add39d376de4"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-search.css",
-      "bytes": 7266,
-      "sha256": "553aff3a411e37f68b9fb90d5b82b0b5f71b66deb0b2034d11233497a3622419"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-selfwrite.css",
-      "bytes": 3314,
-      "sha256": "d8d9601a0a14d067ef2ee57dc613b8cc3016d777823a6319fe164f4611bfbc8d"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-settings.css",
-      "bytes": 9602,
-      "sha256": "457ce92a05013d8ff71b879ca23ca003138ecd7f643c24a5fc0ec33a0d539b7b"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-states.css",
-      "bytes": 13147,
-      "sha256": "faa9d70dac0388cfddda5e994e8ee016a5a714481e399dd25ca8dc161bc2bc36"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-tab.js",
-      "bytes": 6703,
-      "sha256": "508182fd58d2bc92e6d6d7b96e321dbce9092daf443839f8226caab79d570ac4"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge-ui.js",
-      "bytes": 15402,
-      "sha256": "eccc5daf4384a856736a4c250e9bcc9b1faea983d80425efc0ff47bb2a4eeb79"
-    },
-    {
-      "path": "backups/pre-xk641-rollback/xinge.js",
-      "bytes": 137841,
-      "sha256": "9032eb509ee58d1327d88001fc1a90a5c882c9f94288f07bfb663aa3f9593728"
-    },
-    {
-      "path": "backups/pre-xk644/about.js",
-      "bytes": 5814,
-      "sha256": "c4c0bb4d7700be8df2164d3fcf63eddb533bb8cbaba1f1ef7cbb13e93066e993"
-    },
-    {
-      "path": "backups/pre-xk644/index.html",
-      "bytes": 27349,
-      "sha256": "cf13786943e67184626be2c0092a540f06e9b1c19d414cd2c84bb51c4161672b"
-    },
-    {
-      "path": "backups/pre-xk644/version.json",
-      "bytes": 212,
-      "sha256": "a62d10faf20fea31c78042ebe5f55a86118c84741c49fa8714aebefa3b56fae3"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-activate.css",
-      "bytes": 10773,
-      "sha256": "82194d760873c3e2416e9f24d505672d09fc277ac83e3e721a3759c13288f105"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-anim.css",
-      "bytes": 22417,
-      "sha256": "7dc3a29be68a4fdb35fbdc26b8a3302e49ec8306d008ce55f54212de80ad77da"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-base.css",
-      "bytes": 12943,
-      "sha256": "a18f540d51f8ff3b8d591faec6bdd597435a1af8b23dd8e7b1c24ce41929cac5"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-burst.css",
-      "bytes": 10332,
-      "sha256": "25b874f0ab4cbd331509c7af0ee6487e2ac6eb9e14ac5fbdbfcc1404087cf664"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-components.css",
-      "bytes": 16083,
-      "sha256": "8d94f0347d1f798801615dda710e30fa69c47fd8b1738452e7d74602d3851718"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-compose2.css",
-      "bytes": 10149,
-      "sha256": "3b81c4bdc66ce695256f1ee8aefe9691f6f3fb3b3a62a64a77b468fa3ef02ee5"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-compose3.css",
-      "bytes": 9150,
-      "sha256": "05d0d12a15ff606189d6ddf879c7fb13e539fd297202fc9931362db66eb093ee"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-decor.css",
-      "bytes": 26731,
-      "sha256": "63b307d4e8182f070a68d364a628d74d7df33357f42593035646988bf1b8c89a"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-detail.css",
-      "bytes": 12413,
-      "sha256": "a69adb95e1c50d6ec5ed91178166873673b94921789a495d32376cfe08f6a244"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-effects.js",
-      "bytes": 18540,
-      "sha256": "1660fa633c9c81b349137b8876f439190ccc99121500cb751d8767e207af0c09"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-envelope.css",
-      "bytes": 18250,
-      "sha256": "23c93eec0503acbcf0cc2ec5c0bf4ac58c28b7c27bce7f55d57b43a338c33b2f"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-ext.css",
-      "bytes": 33121,
-      "sha256": "2c7c91a3d9949bd800f5b414ab97973f8a6ade8dcd375c8442ac16cd0f7e2327"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-fan2.css",
-      "bytes": 7592,
-      "sha256": "ef71fbce2750a989c9a9fd0cd1ad3106b9c43ecaa585356ac741c159ad25e644"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-fix.css",
-      "bytes": 1698,
-      "sha256": "047a11bd2dda7366523d5a4e5b9fb93a76176f67e430f0e82e994a1f2d2c8c53"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-inbox.css",
-      "bytes": 11622,
-      "sha256": "0b7034e8192324fb56fd83462d5d2bdb2ef7d4b68f39c9698257d7267ebc8df8"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-letter.css",
-      "bytes": 13511,
-      "sha256": "4e981d43c61f0a6da98c166b1a92ec3a04d22b2a06469a05a885aada95417bed"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-lined.css",
-      "bytes": 10422,
-      "sha256": "a1f5a5c4693ce1ba05e60c74aefd6bdf7d1ded5857b784618c8877d6e592a6b5"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-motion.css",
-      "bytes": 13627,
-      "sha256": "33ee9263b66b768e27d61361ee627469da1e197cecef586673eab01cced855ae"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-pages.css",
-      "bytes": 35508,
-      "sha256": "b137d3d8a5942f4d431bcc03fad92bb0aa07ef88d6c7ee9056f818a38a5f0bbc"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-paper.css",
-      "bytes": 10407,
-      "sha256": "9e420e660d17b1f390ba26723dddeacb397aa91acb78784609daed33c469dfcd"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-parchment.css",
-      "bytes": 11090,
-      "sha256": "332ac72ae4ecc09205c1707eb7b5ba0544d8de40b068c3772b88add39d376de4"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-search.css",
-      "bytes": 7266,
-      "sha256": "553aff3a411e37f68b9fb90d5b82b0b5f71b66deb0b2034d11233497a3622419"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-selfwrite.css",
-      "bytes": 3314,
-      "sha256": "d8d9601a0a14d067ef2ee57dc613b8cc3016d777823a6319fe164f4611bfbc8d"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-settings.css",
-      "bytes": 9602,
-      "sha256": "457ce92a05013d8ff71b879ca23ca003138ecd7f643c24a5fc0ec33a0d539b7b"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-states.css",
-      "bytes": 13147,
-      "sha256": "faa9d70dac0388cfddda5e994e8ee016a5a714481e399dd25ca8dc161bc2bc36"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-tab.js",
-      "bytes": 8050,
-      "sha256": "0498445e147d2070c5cff1304f357a1af77cea638f40d2b56482548865745c1d"
-    },
-    {
-      "path": "backups/pre-xk644/xinge-ui.js",
-      "bytes": 16855,
-      "sha256": "cc897441a49fb319c2c06d4c12d30107402c03c7781eac8a05c124482838d499"
-    },
-    {
-      "path": "backups/pre-xk644/xinge.js",
-      "bytes": 152940,
-      "sha256": "b2f411c7214da9e6c9696986ef1deae690cf84b664561652ebfce2c7b057c2c8"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/about.js.before-6.1.1",
-      "bytes": 5813,
-      "sha256": "127658214400f8aa5339c9525b4c79af55c4a9babd4505c230d32bfa887f20a2"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/index.html",
-      "bytes": 25327,
-      "sha256": "1d086cdc53e9335f1fb1faf2feaa58bbac54597b0760731947ec2611584c947b"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/index.html.before-6.1.1",
-      "bytes": 25327,
-      "sha256": "1d086cdc53e9335f1fb1faf2feaa58bbac54597b0760731947ec2611584c947b"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/relmap.css",
-      "bytes": 21587,
-      "sha256": "db69140f0ad6862ca971594e0cfe2865ab9f256b10c0c031099fadedccdde1ee"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/relmap.js",
-      "bytes": 100533,
-      "sha256": "65e99aea265d62e8045ee736753748edd68ba266ce842d636cea2654309adc7d"
-    },
-    {
-      "path": "backups/relationship-css-20260924-131024/version.json.before-6.1.1",
-      "bytes": 124,
-      "sha256": "e904b435f3e46a76f494bf7367dff3ea78821dea7c5bc06600fda039e5107f6a"
-    },
-    {
-      "path": "backups/slowfix-20261023/memory.js",
-      "bytes": 110134,
-      "sha256": "8bc71e6e6f4614325569b46ffb32ac6b6ddc935761c57489f20778b6a27219be"
-    },
-    {
-      "path": "backups/slowfix-20261023/settings.js",
-      "bytes": 152076,
-      "sha256": "e18e66aee9bb94c039f96512d7485cf9ea32ec4da0cc98dd8ad91d31cb1fff7d"
-    },
-    {
-      "path": "backups/slowfix-20261023/time-page.js",
-      "bytes": 40002,
-      "sha256": "7b82102562b169b39e9ae297bd0e047aa6a16d9463b16c6da66bf3d9b037be03"
-    },
-    {
-      "path": "backups/slowfix-20261023/wechat.js",
-      "bytes": 960545,
-      "sha256": "0771e4a6bd91f491c52f462fc2212cd2d18b722e37582d3dfaa90a1c93691c65"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/about.js",
-      "bytes": 5813,
-      "sha256": "8c1f0487c7bdbf7cb990d5ec011ff0d6b8cf6530703dd5ec09cdef121f45256c"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/home.js",
-      "bytes": 208149,
-      "sha256": "3fbb1492fba71ab01bb324e327a8d8455515748fc1fb2e8daf4333a7f5ceb0a7"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/index.html",
-      "bytes": 25327,
-      "sha256": "9b9239ed353d21b842a1e02ed49775bc7383870dd79e14fe7de2dbd593261c16"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/relmap.css",
-      "bytes": 125005,
-      "sha256": "5dc88bf65c85985c55cbbedcd5a2d0f04dcd3e92851d53f17d246ab515a153c4"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/relmap.js",
-      "bytes": 100533,
-      "sha256": "65e99aea265d62e8045ee736753748edd68ba266ce842d636cea2654309adc7d"
-    },
-    {
-      "path": "backups/task1-deploy-6.2.0/version.json",
-      "bytes": 103,
-      "sha256": "f306351d5ce7a7dc4f5643bc008fe8208dc5f929629bc46db98a573ca4284089"
-    },
-    {
-      "path": "backups/task2-deploy-6.2.1/about.js",
-      "bytes": 5813,
-      "sha256": "80dc74ae97b433bb7ecc9a2cb03bd825e51eb2689a26ee74be2c63fa82ef72bf"
-    },
-    {
-      "path": "backups/task2-deploy-6.2.1/auto-moments.js",
-      "bytes": 40312,
-      "sha256": "f00dfb1d0602a4c4cfa3da72b439d93253a382cab24effdc046f2f0376b8ceee"
-    },
-    {
-      "path": "backups/task2-deploy-6.2.1/index.html",
-      "bytes": 25327,
-      "sha256": "fdaf15bf85b5521ef1634162b4142f8a7912dc5c667bd0393356cedde510e55a"
-    },
-    {
-      "path": "backups/task2-deploy-6.2.1/version.json",
-      "bytes": 129,
-      "sha256": "4ffcb3c3a0dc9ba267c9d428d62de6344c1a0446c294ca83d0bebe18edb49a9d"
-    },
-    {
-      "path": "backups/task3-deploy-6.2.2/about.js",
-      "bytes": 5813,
-      "sha256": "ccb958617aaf2a55d3698d93cababff4ee24cb24c376e3363da22f98c3300968"
-    },
-    {
-      "path": "backups/task3-deploy-6.2.2/index.html",
-      "bytes": 25327,
-      "sha256": "913fd17938a2c85b53899a081681ff61276d7e4362df78b52d73d73e776989da"
-    },
-    {
-      "path": "backups/task3-deploy-6.2.2/version.json",
-      "bytes": 160,
-      "sha256": "c1cfb85db22b3ec534e5c6ccad269cf792440536d6d11ad9c88bb07f16d33939"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/about.js",
-      "bytes": 5813,
-      "sha256": "732e93f0d70ba58a4cc404462ef0b78746ed627d903d3cadc3c823585c17191e"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/auto-moments.js",
-      "bytes": 45550,
-      "sha256": "efe427d7b8970df669776c74456d30d779aa231049bbfa7dc4a093835927f640"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/ensemble.js",
-      "bytes": 62312,
-      "sha256": "cbe5f3e09ef8d72ef6d49bb37f7faebeb157737bd24e83011d9d2499481212b8"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/home.js",
-      "bytes": 208477,
-      "sha256": "63013bf10d7dcc4e82a3e552396ee5d5b10766c888f42ec42f180c30ed78db97"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/imessage.js",
-      "bytes": 71034,
-      "sha256": "63b210b7544cae2213d3715ab9c6a8d57f0b21bf37117a177762e118c37bb72b"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/index.html",
-      "bytes": 25327,
-      "sha256": "bc319e15c51de64f1068614697c951f425c9000589f358ae7b3faa8eafa7cc3f"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/memory-panel.js",
-      "bytes": 19564,
-      "sha256": "76901a94c5bb4d9c8842828b3e2ea282164d2d84ec0761a6b0c53d32de82e832"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/memory.js",
-      "bytes": 108697,
-      "sha256": "04fe9e8d42b42725ce23a0f7dac331da16f0826b2eafff0f17944b92108155c2"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/miss-you.js",
-      "bytes": 90989,
-      "sha256": "6f11b344d3e7858c9092057c66aa8fd3109f80ea84bb71cfbf0c63b258e95721"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/settings.js",
-      "bytes": 150968,
-      "sha256": "2642de6b679fd7384a833b48572ee3164f7ed042137ea809107d3ef54e5244cf"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/version.json",
-      "bytes": 179,
-      "sha256": "72316e0e697220b4db95b4aa7a18fb13af7356af99d2899b257c1460d4fc7f78"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/wechat.js",
-      "bytes": 956404,
-      "sha256": "47b8626c73a6b605e4fdf6f7808066457c54fda3546d19bac76c12b8bfded3c9"
-    },
-    {
-      "path": "backups/task4-deploy-6.2.3/x-page.js",
-      "bytes": 135785,
-      "sha256": "8c40f527c5d56c96bb7251c505b51ce0b3c61f33aa01232329aacf722d8a7b1f"
-    },
-    {
-      "path": "backups/timediary-20261025/miss-you.js",
-      "bytes": 92395,
-      "sha256": "fc9b5f171001009e1e497e6a710311a6d4158ef19a357ba085a38ab70506802d"
-    },
-    {
-      "path": "backups/timediary-20261025/settings.js",
-      "bytes": 153343,
-      "sha256": "aa52b7e8507662902b7fa1d327459bd72c5110bb91bde581587ca67c72369bbd"
-    },
-    {
-      "path": "backups/timediary-20261025/time-book.css",
-      "bytes": 298999,
-      "sha256": "229192db8236b69b068072d7179d484eab453675321000957c6788e72cd56115"
-    },
-    {
-      "path": "backups/timediary-20261025/time-book.js",
-      "bytes": 51752,
-      "sha256": "13d4fab48074f045eee35bd553ecd30f3b6d555fdbf014029b86faf83ad279a8"
-    },
-    {
-      "path": "backups/timediary-20261025/time-page.css",
-      "bytes": 49052,
-      "sha256": "04737b0103b15806972301a471bbe203a7977f910ae1f73084ec0bb2def2143a"
-    },
-    {
-      "path": "backups/timediary-20261025/time-page.js",
-      "bytes": 40965,
-      "sha256": "b684681f16c9cf025cf9d5d1bcb1eabe6eb2f32bb2c42c757ad05db038a5d8a8"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/auto-moments.js",
-      "bytes": 45841,
-      "sha256": "f9bd1a43dfc3c2c18b79f4cd106253912c342fcdade360863a509b4129e6e488"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/bank.js",
-      "bytes": 91360,
-      "sha256": "60a00d56caf9212769b2467b68ffe3fc50b0d4163111052dd1a045540847c394"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/ensemble-chat.js",
-      "bytes": 15264,
-      "sha256": "6dff07ea3053af1f970159318b65c2e27d35f42027533cdbf2e3cb59d2b8978e"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/ensemble.js",
-      "bytes": 62502,
-      "sha256": "151de0860bd839e271b2eb7947ecf82e3476d58ffe2435c4ace93f3b19686c92"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/icity.js",
-      "bytes": 61945,
-      "sha256": "eaf5c2f93c45f8d872d1f466441bf7f31e0ee3b87eb2d6836fa0f8a4ec66db6a"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/ig-page.js",
-      "bytes": 193143,
-      "sha256": "20a6a53a0ab5915ecad84ec872dc2df3d179d5dcf8570898066c1e7f9d4e1209"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/imessage.js",
-      "bytes": 71396,
-      "sha256": "c19eef287248e88f18b8dbb471412cb6c43c73c27a5dc28335d8f3285a17ed01"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/ins-page.js",
-      "bytes": 19502,
-      "sha256": "9702d267502c4388d862f62d7ded98e30a1fccc2e1343f446ee806080c784a97"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/memory.js",
-      "bytes": 109938,
-      "sha256": "3ee3510a4166ceec0b034a99d6578920ea3eabe9e29ff94431292d97ce587bcf"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/miss-you.js",
-      "bytes": 92297,
-      "sha256": "fe38b1b4b4ba824b9f689d1cf06aa8f075f16d196fec1daff0fa1bb6cb961c8e"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/music-invite.js",
-      "bytes": 9224,
-      "sha256": "84f24cf0ae7da764bdacf7c267b050e72f328eee8c7f7ec3bfd34b6a3ea39569"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/spicy-invite.js",
-      "bytes": 16075,
-      "sha256": "092bdd88dad8b1711caf2616d346455af8528373a65482803fccef197add7b89"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/spicy-memory.js",
-      "bytes": 10518,
-      "sha256": "2ac92dd72ee87604a67c11f9fd987bddef7855b4b79be3b90e1ef4693ee73c0d"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/spicy-monopoly.js",
-      "bytes": 65057,
-      "sha256": "a9087363ea56c12ef7e8eb9edf6596c1ca2b853f7382eb0d66e7e77eeef7f345"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/taobao.js",
-      "bytes": 54450,
-      "sha256": "6eb2b2cbd4c6d8e3b8ab873921ab82a9a0a334248ce1433fcabc9e0e895c430b"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/tarot-page.js",
-      "bytes": 68819,
-      "sha256": "855729414e6f2e4edbf2a7a33d125eaad8d8fbe0945ae4bb732dc34baff34792"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/wechat.js",
-      "bytes": 957192,
-      "sha256": "08ac98287b6ec4c5b5ee368c833c63256b1344fd972a7775e10f2d492c74562d"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/work.js",
-      "bytes": 36797,
-      "sha256": "27465250081197d464bbec89fd761d8d504e6f114aebefa1fb4f0a389b16b62d"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/x-page.js",
-      "bytes": 136441,
-      "sha256": "833074338e8ec93677d616bccefa5ad3805d2809dbbf229a3ed4bedfc60dfad9"
-    },
-    {
-      "path": "backups/timeworld-migration-20261017/yumyum.js",
-      "bytes": 245541,
-      "sha256": "306a04c7a728f7100e22e706ffdad98fa848f07e23f87bce55fa85c264eff0a6"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/06-sprig-a.png",
-      "bytes": 690541,
-      "sha256": "4ffee69a741ead2516762f4aa777f06a8ad503b808ff88c5927209350ef5eab4"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/07-sprig-b.png",
-      "bytes": 720033,
-      "sha256": "ebfe1ac89fa1d30e18f546ccb83da279a7bbfa94f8a86c8ea754b393fc39bdc1"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/08-body.png",
-      "bytes": 938874,
-      "sha256": "816eb29149a612f7f8c79db5b1ef651d6aa928d8b620b9ceea6325d2d128a2c2"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/08-flap.png",
-      "bytes": 673081,
-      "sha256": "f84bed784f6ec07e962a373aeb38ee0a4eea38f51fbb0134a9f6943cf323ba11"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/09-paper-heart.png",
-      "bytes": 1088729,
-      "sha256": "1238db036eee7076ec3f02f9072d5c6d8d8da4f8f6c9d70fa3871c414c56e545"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/09-paper-letter.png",
-      "bytes": 1099883,
-      "sha256": "a78fec84cec8d46e387aa380bd686631b1180c59b7185a79064b05470595cdd8"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/12-laurel.png",
-      "bytes": 548696,
-      "sha256": "34a1e5a25fcfe693b10036742ad79b376cb04017e9cd5ad237985fb4a57f9fc3"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/13-olive.png",
-      "bytes": 360743,
-      "sha256": "00d6e61b63cfe3bddb67e44169a68ee3efd20b133d09f09c25b24c951b4b0fd3"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/13-petals.png",
-      "bytes": 332190,
-      "sha256": "4a9c5f2565dbcedff4ecb5d38d85d57ca91cac5f69c8608abff808c8d6f7aebb"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/13-rose-branch.png",
-      "bytes": 426447,
-      "sha256": "b3690b2d5e023a396f7ce25a244486dabff4eb899db99fb17e151a8a39dd987e"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/14-mini-envelope.png",
-      "bytes": 292036,
-      "sha256": "2a1926b63719649a0d11fa9c4dbe6dd2170c640952df6b9ca5fff3802198f62d"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/14-vine.png",
-      "bytes": 320278,
-      "sha256": "cb696331f90bd1027fa69c144ffb04e9729818182df28ea80d6b0589285c4277"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/age-future.svg",
-      "bytes": 615,
-      "sha256": "0d33b730d18d9ad44334c6f78995bc2d8640bbafc897f646236e07adaaa86657"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/age-kid.svg",
-      "bytes": 1755,
-      "sha256": "9e458d7350f2b0f995f08b7e39f74f48c3e6b7215490d2ee5c16750efd5bb1cf"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/age-now.svg",
-      "bytes": 633,
-      "sha256": "d4bc4a796c4e678d247ec5dfcb25f3a8a6c08dfc090921130918c4d31d3ab9c3"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/age-teen.svg",
-      "bytes": 1456,
-      "sha256": "9da15bd10fde000bf998cb38f826b1b5da5b5ebb50f30694121779c4f139f1f0"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/asset-emptybox.png",
-      "bytes": 2666634,
-      "sha256": "6b677e982a884039bd0f7c7504d81cef65b106669e5645550ea129b67ebf40bf"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/asset-stamp.png",
-      "bytes": 1965116,
-      "sha256": "71d4dcd486d29460bd3557eef4ef1633d244d9f3c20ed26c67694233f9c20160"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P0-vx.png",
-      "bytes": 2837407,
-      "sha256": "a752a596e8035643e332afdcd12ad8d97ed8fd74a188bebb63b4e19d20b47218"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P1-vx.png",
-      "bytes": 3128383,
-      "sha256": "8f4a062c80d5a8f09fd7eb2ad6b5d9ba334ae264a3c98e104a0b83eaa061b8a0"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P2-vx.png",
-      "bytes": 2807909,
-      "sha256": "6556a6f78906d5c137926c15a8c3f011a42d2908bc9543b53f08d5f418a592c4"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P3-vx.png",
-      "bytes": 3371566,
-      "sha256": "f96843386511fe49dd5fdebcfb342a6b99313e29111c7bb06405836bc37ce57e"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P3b-vx.png",
-      "bytes": 3428939,
-      "sha256": "341f529de20ae67d1bffd836e5c47448d9ec06dc5384c2fd3700857faaa671c9"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P3c-vx-clean.png",
-      "bytes": 2848800,
-      "sha256": "5742e92412251c75a6591f87bc2bff5b994499897ecbd436e15b44c3478ee057"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P4-vx-clean.png",
-      "bytes": 2215293,
-      "sha256": "2eae299c31f03b5600c27b124613492d37d32b8c48d0f2bdf7d95a958dc8db49"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P5-vx.png",
-      "bytes": 2417041,
-      "sha256": "a19b3e264006dc1ee22e57606e6a808e063aee51d4a9a64bc3ef46755c873990"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/bg-P6-vx.png",
-      "bytes": 3020379,
-      "sha256": "11dfff12601e906bcf5abb40c7cc795f11492f8c02f065a90e3be80aef3fa7f1"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/cut-dove-v2.png",
-      "bytes": 1267177,
-      "sha256": "c0c8100472cd361c55886807f63c3a88ab6427a44eb2244d866c800045af1998"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/cut-dryflower.png",
-      "bytes": 1519389,
-      "sha256": "f029dcfeeb9bfee10970fb22fa16c073a044f365673a897354b28432b27d4e19"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/cut-inkpot.png",
-      "bytes": 2099690,
-      "sha256": "2bb20b695bae8e63c71c4da2b821f47a6f0f9d2a51252573c5dbd1282a557b8f"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/cut-pen.png",
-      "bytes": 1385097,
-      "sha256": "6e3c6d39a667754b59b3c0f8ff1f63c850c5b89e8a80fd5ecc1594c630467b6e"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/cut-ribbon4.png",
-      "bytes": 1580016,
-      "sha256": "50f28ac69d7204f4bfbd25f67c1b6666236a59d0bdbad44677f74cb3c1b79f1a"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-bell.svg",
-      "bytes": 2164,
-      "sha256": "7c724939e4416f5baa4b684fd9bd4a00dadc5b65329080240fa59a79a54f57b7"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-clock.svg",
-      "bytes": 615,
-      "sha256": "0d33b730d18d9ad44334c6f78995bc2d8640bbafc897f646236e07adaaa86657"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-heart.svg",
-      "bytes": 700,
-      "sha256": "9ffe52a5712472198a3a6812911d7c8109cc3313cbb4b4c1cba70ddf45ecbe2f"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-laurel.svg",
-      "bytes": 3244,
-      "sha256": "eb04dc3551d4b45e86b5f804b5027659c257d7fab0b99a8bff2a1063fe03031d"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-person.svg",
-      "bytes": 633,
-      "sha256": "d4bc4a796c4e678d247ec5dfcb25f3a8a6c08dfc090921130918c4d31d3ab9c3"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/icon-seal.svg",
-      "bytes": 2121,
-      "sha256": "ad03528bc2369f98e9e729d2f1a4c7e66657eacdb735623a167354ce9a1309a3"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/xg-crest-laurel.svg",
-      "bytes": 24041,
-      "sha256": "af714993c175b7d40184cce871f95a3d1effea7821e7162a9c0b79120895264d"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/xg-meander.svg",
-      "bytes": 288,
-      "sha256": "23c0de2411602161ace00213a4039a9e862655765b504f1ccb4b02e8f010f072"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/xg-paper.png",
-      "bytes": 41667,
-      "sha256": "99d2a89285d3a0c2897bcacfe0d85cb74feae78c8df07c8866d1114e7fa78033"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/img/xg-postmark.svg",
-      "bytes": 1778,
-      "sha256": "3035085aff8f0b6931c71988831e030c012ef4e5235833b52f6bc6e79eaee508"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-anim.css",
-      "bytes": 22417,
-      "sha256": "7dc3a29be68a4fdb35fbdc26b8a3302e49ec8306d008ce55f54212de80ad77da"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-base.css",
-      "bytes": 11126,
-      "sha256": "2ef868a84009878feafea7bda13c41814e268454232cbde964e50c3512f01db0"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-components.css",
-      "bytes": 15145,
-      "sha256": "e550a0435261772f7d218f98011b8f920b01a27402ee40fb37f6c1e425e42c9e"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-decor.css",
-      "bytes": 25000,
-      "sha256": "add6a8487b6b7f6ed6a6e58f06411804c476e824fa41bf8a09611d740b211203"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-effects.js",
-      "bytes": 17992,
-      "sha256": "c76c11a62b6ccc6e29e42424af3f49c39f5fd64b8e6d342e5cad0ec6c428b8d4"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-ext.css",
-      "bytes": 28714,
-      "sha256": "3c17832e57710aee228164f95da59c6d2c339883f9a4096d9a33fac77397d7fe"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-motion.css",
-      "bytes": 13571,
-      "sha256": "06274d65f8500012785039da57cac5b0bf35c3cd41935e467dbda96da3a26ccf"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-pages.css",
-      "bytes": 32703,
-      "sha256": "dbfef12c1bd7a6ce014673910ad4671d55e358c30cd5ef3fe5eb91ff07b2237b"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-paper.css",
-      "bytes": 9811,
-      "sha256": "90a7f1fc834d5a5e71fa1b7ea0e8370d87b44135002d92e77f5de34f478d1b8a"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-states.css",
-      "bytes": 13095,
-      "sha256": "b8cc21edf861e716eb1148629d23492b5855e2d26183efc49986d01d52fba123"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-tab.js",
-      "bytes": 6703,
-      "sha256": "508182fd58d2bc92e6d6d7b96e321dbce9092daf443839f8226caab79d570ac4"
-    },
-    {
-      "path": "backups/xinge-prev-6.4.0/xinge-ui.js",
-      "bytes": 15019,
-      "sha256": "0c03db1ef80c6ebed66110bb9c250f74f2c4dcf61a865659dbb42b7337638a0b"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/home.css",
-      "bytes": 59789,
-      "sha256": "93e15b9f4e1e2db7392376feed574be82d26016bbdd142e2c19fcf71c3e2f53b"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/index.html",
-      "bytes": 26420,
-      "sha256": "431c55df1433fa01b90c1c0ee0bcafc6f4f4e8885dd34a831d04bc2d71356926"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-anim.css",
-      "bytes": 22417,
-      "sha256": "7dc3a29be68a4fdb35fbdc26b8a3302e49ec8306d008ce55f54212de80ad77da"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-base.css",
-      "bytes": 12492,
-      "sha256": "74c224f35538eebefa448b8ed312247f8191e4f141eef7d695bd0af5ef0ffb88"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-components.css",
-      "bytes": 15697,
-      "sha256": "966728280674678c1b5032b2457ca9eeb7d2b9cff60bc998e6f0864656d5e9a0"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-compose2.css",
-      "bytes": 7084,
-      "sha256": "b80d75aa19508a1e7a9c4c1423094f5bd22147927e44070a151bca599f8c6b2e"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-decor.css",
-      "bytes": 25002,
-      "sha256": "ba23342e7864475b5b10f855c0310969ebd251be9d77bbf1219e4c714dc624a6"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-effects.js",
-      "bytes": 17992,
-      "sha256": "c76c11a62b6ccc6e29e42424af3f49c39f5fd64b8e6d342e5cad0ec6c428b8d4"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-envelope.css",
-      "bytes": 9199,
-      "sha256": "f6ada8eda5488904f70e5f4e1e57807e17d42ff0c3bd8c0000abbdde6e96d008"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-ext.css",
-      "bytes": 30468,
-      "sha256": "6ee78b361edff0c36e669073f3c2670e09a8030e3f7ecf12724ca58a42036d78"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-fan2.css",
-      "bytes": 5106,
-      "sha256": "0b2ed805b1976c2a8b7494d6c7e35d276475e509fe8962074a6f6cbdfd5c486e"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-modal.css",
-      "bytes": 8557,
-      "sha256": "c55b2f69849230fac8ad96c5c6260524543826394026dbcc5bd2e7e1c6f77da8"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-motion.css",
-      "bytes": 13627,
-      "sha256": "33ee9263b66b768e27d61361ee627469da1e197cecef586673eab01cced855ae"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-pages.css",
-      "bytes": 34961,
-      "sha256": "999a1a0923e88faf651e2503d385fde7e96b119e9ed3bf72980ce4256f3aa49c"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-paper.css",
-      "bytes": 11333,
-      "sha256": "04f4c730c960569e835c80fb82af51a5e5ff6e2ce936f033028926d6f2a77efb"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-states.css",
-      "bytes": 13147,
-      "sha256": "faa9d70dac0388cfddda5e994e8ee016a5a714481e399dd25ca8dc161bc2bc36"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-tab.js",
-      "bytes": 6703,
-      "sha256": "508182fd58d2bc92e6d6d7b96e321dbce9092daf443839f8226caab79d570ac4"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge-ui.js",
-      "bytes": 15402,
-      "sha256": "eccc5daf4384a856736a4c250e9bcc9b1faea983d80425efc0ff47bb2a4eeb79"
-    },
-    {
-      "path": "backups/xinge-prev-6.5.1/xinge.js",
-      "bytes": 105926,
-      "sha256": "34bc323cb506c50ccc323dfaedc2f10754cd8aaf24203bc84307765b4cd25b64"
-    },
-    {
       "path": "cleanup-legacy-shili.cjs",
       "bytes": 457,
       "sha256": "0db1a4cf5a0071454bd83b11f85dd7a99003ce89cffc4dc0114c10202ea70753"
@@ -4657,8 +3367,8 @@
     },
     {
       "path": "css/ensemble.css",
-      "bytes": 22294,
-      "sha256": "5e38bf9cc56401f3894b73d4025810bc293f34c91a13cb50e5d838cfe2c1f7fa"
+      "bytes": 25293,
+      "sha256": "1630c65b9e5a8d54338d01e4b9cf6ef95a2f72e050ee0fe4fa3c3acbad5392e3"
     },
     {
       "path": "css/game-hall-addon.css",
@@ -4786,11 +3496,6 @@
       "sha256": "94c8a1331a6d3112d93960b4b7f42ff7ccce6b6a0b08e94fa65f598dd669325f"
     },
     {
-      "path": "css/settings.css.bak",
-      "bytes": 23604,
-      "sha256": "b468cb3cf340c24140cff3b5394bf57d651a2eae543ddbd030146d62b6e58e72"
-    },
-    {
       "path": "css/shili.css",
       "bytes": 234353,
       "sha256": "fdea4b4e477fb43f37ba90090b786c4e7ee1d7d32abc71067f463edfd6d84948"
@@ -4814,11 +3519,6 @@
       "path": "css/tarot-page.css",
       "bytes": 42703,
       "sha256": "c4f4d67f5167c031aa39590d59ec22941e2b8e06bc922ad0838f133be911e79f"
-    },
-    {
-      "path": "css/tarot-page.css.bak",
-      "bytes": 27428,
-      "sha256": "be6376c48671d886d02a7ac00a95a50f009eea01ae0966cbb0e217da03f02e70"
     },
     {
       "path": "css/terminal.css",
@@ -5052,13 +3752,13 @@
     },
     {
       "path": "data/imprint/MEMORY.md",
-      "bytes": 787,
-      "sha256": "3744e02cf5ef20b1fa416fe3ee3f253e647dada13371acda8c6422a94b9fc6d8"
+      "bytes": 1044,
+      "sha256": "61ddcef010f3f522af8ab6093036a5c60ae9e5306a58aec3ac9121c9aa1bb81e"
     },
     {
       "path": "data/imprint/memory.db",
-      "bytes": 200704,
-      "sha256": "9df1b65acff00034f10fe02d226a23e3d8208357ca8e6922cfc89de69de7475c"
+      "bytes": 245760,
+      "sha256": "cadfbe0cabb2b034ed7dbeac1e7cc10a0b8e03634e03043bd9cfa3f543c32ba3"
     },
     {
       "path": "data/memory-upgrade-spec.md",
@@ -5678,7 +4378,7 @@
     {
       "path": "games/bar/index.html",
       "bytes": 16662,
-      "sha256": "b342f9202ba8f9fe3dd13cf5c966133ecbb95f1982ff9d27565ca293343e2b67"
+      "sha256": "45fdf917d322e7aa64991c53f5c6d34e820350826b2ee772b2a73911ca67b325"
     },
     {
       "path": "games/candy/assets/candyjar/candies.json",
@@ -5788,7 +4488,7 @@
     {
       "path": "games/candy/index.html",
       "bytes": 191011,
-      "sha256": "6ecb12729f65c7be1d03aba5db138df76237927118246b08a40dc97f0dfcad4f"
+      "sha256": "47cb95ba00b86597cb2e5bfb998a8d74d72e58f7ebd8b23c3e0860e5fb749753"
     },
     {
       "path": "games/game-runtime.js",
@@ -6617,18 +5317,18 @@
     },
     {
       "path": "index.html",
-      "bytes": 13514,
-      "sha256": "f00a68837765dd6d3627693051f8daa68181ef39225bc834a021004ce9328157"
-    },
-    {
-      "path": "index.html.bak",
-      "bytes": 24799,
-      "sha256": "25c5b98a900b46e3427d40e411052fca0082c4c9352afb64e9c6a55cba1832f3"
+      "bytes": 13635,
+      "sha256": "af8823e6e5383ddf7c9c7cbe3e03a99b1b8678ec35349759e155d9fcd91e405f"
     },
     {
       "path": "js/about.js",
       "bytes": 6521,
-      "sha256": "1617a0c7f89d8a0ee384661a992e3d637bb269539603dd202792b66959fd0ab6"
+      "sha256": "7fb643c6f52e43c1113cf13c688ee1e5fcf93b0220829b53ae33af2e6f37c4de"
+    },
+    {
+      "path": "js/actor-story.js",
+      "bytes": 11351,
+      "sha256": "71a4038d1a9a578f0df603afad490e7a807141fa2e69096e0e808b1ed6dde92a"
     },
     {
       "path": "js/anime.min.js",
@@ -6649,11 +5349,6 @@
       "path": "js/auto-moments.js",
       "bytes": 32795,
       "sha256": "dea5114aaca8af3655825675b31f187bd9e876e84941af95b9cb5e0124ddbfbe"
-    },
-    {
-      "path": "js/auto-moments.js.bak",
-      "bytes": 35243,
-      "sha256": "54f14cc7c8e26d513156cb862508014d8d09f96532b218aca73d32c3cf8df8cb"
     },
     {
       "path": "js/avg.js",
@@ -6746,19 +5441,19 @@
       "sha256": "eecbd230e1ea07fb36d64e41e2fc2d5c3b075b516001be2ae08958ed730a07c2"
     },
     {
+      "path": "js/ensemble-scene.js",
+      "bytes": 12926,
+      "sha256": "9f60fae2c90f50dca08e09f10622d23803a7f3f001fa7ab71762f13cdff82e4b"
+    },
+    {
       "path": "js/ensemble-script.js",
       "bytes": 11350,
       "sha256": "724ee560bead4e68d6ba38e2ac7e20f4b7d7b1d5dd5052d39f825ddd068f730a"
     },
     {
       "path": "js/ensemble.js",
-      "bytes": 79880,
-      "sha256": "38a2406a5e3d7487891ed3ab91e8028dba034eb95eaab01ef52f8f071578d9e4"
-    },
-    {
-      "path": "js/ensemble.js.bak",
-      "bytes": 61344,
-      "sha256": "f098bc4583932fc1d9b92556e69b47b7e3aee6e54d874d013e143b3fdd2dec34"
+      "bytes": 87328,
+      "sha256": "eb5d083ed511056792cd948be13ba8da76b444dc0ca3da24fe8d7315b5ae22db"
     },
     {
       "path": "js/export-stream.js",
@@ -6801,11 +5496,6 @@
       "sha256": "1911366b613980f1e2bcc6014d030015ae0c5cdc7693ba8f0405505d65369d9a"
     },
     {
-      "path": "js/imessage.js.bak",
-      "bytes": 37477,
-      "sha256": "38a4e69fbd4c6e0e33e12ea435fc2fed18c57c68b6e5c567d7ff6658e413a273"
-    },
-    {
       "path": "js/imitator-td.js",
       "bytes": 100658,
       "sha256": "22e4bf4e91f6f94d1397d890b4daab1cef28e76c7a6a569f807630148628f987"
@@ -6832,13 +5522,13 @@
     },
     {
       "path": "js/memory-chronology.js",
-      "bytes": 7869,
-      "sha256": "7ea87f67bc1ae54fda5a9c753059fda30ec7074eab7c2d3bb1a8181a896fa69b"
+      "bytes": 8577,
+      "sha256": "ffd824ae39847b387a31c92a5cb5f32537644caf19b67bc33ce30ad085bdbaa4"
     },
     {
       "path": "js/memory-journal.js",
-      "bytes": 21639,
-      "sha256": "47f6dd31b461a56956c1d989756578134bfc4fb7a094611b0b581e97c7a13503"
+      "bytes": 21675,
+      "sha256": "cb5ea1042c815372f29ec22f6839e29b0060e9833dc0db19d388fff6b52d3b42"
     },
     {
       "path": "js/memory-maintenance.js",
@@ -6851,19 +5541,9 @@
       "sha256": "d36683741bb852ce9c2f9216a55dc7f1e6afa1b92baa499811193b9f844039e0"
     },
     {
-      "path": "js/memory-panel.js.bak",
-      "bytes": 13571,
-      "sha256": "b0038ccdac2abfaaa3e772823af0608dc18c5a35b8bda511121457f8a366987f"
-    },
-    {
       "path": "js/memory.js",
-      "bytes": 141151,
-      "sha256": "8e13c8b0f9cad2d426180d52e9f7230a14d603fa07768086e49d4634fcc6436e"
-    },
-    {
-      "path": "js/memory.js.bak",
-      "bytes": 108308,
-      "sha256": "a239891852d0cbaf588d7fd49286135819036f4572f62aee1208a43f837f1782"
+      "bytes": 143037,
+      "sha256": "0bfa7f411d6be402cd40c27a4c52bc6067508a52d281b390d0d732d26521f7ff"
     },
     {
       "path": "js/memory.js.bak.f58",
@@ -6898,7 +5578,7 @@
     {
       "path": "js/opening-code.js",
       "bytes": 3245,
-      "sha256": "ef11748c6b7f1d8b21a421899aecd38a8c1140ba2b2d359172b82e4574a6f314"
+      "sha256": "a8294a9db68774729a792850db23907bd31c39ba29677c4be9361c03716427b9"
     },
     {
       "path": "js/opening-video.js",
@@ -6908,7 +5588,7 @@
     {
       "path": "js/orig-games.js",
       "bytes": 69201,
-      "sha256": "238f6ee9a19c6a0c1d8f790c3b5f5c5ecddcdfb51647959e0639001039f09e52"
+      "sha256": "155ec62815ab80592d407aa7610ffbd9d6c5864f95acb3fbb1765f781a3ae5c8"
     },
     {
       "path": "js/pet-ball.js",
@@ -6947,13 +5627,13 @@
     },
     {
       "path": "js/relationship-context-router.js",
-      "bytes": 13989,
-      "sha256": "e10ca6de4b59fe414cb60dbb04c9d18319027ea0d9a528f0f7c966fbef555d30"
+      "bytes": 14518,
+      "sha256": "c849487a3dc0f8d7660153236bbd2ac74d938f0b8270c6fccc4d23fdcee88de8"
     },
     {
       "path": "js/relationship-dynamics.js",
-      "bytes": 14153,
-      "sha256": "ab50c4068a0f518fa1abf8ba8632b9f69a67dafd5bb7a8e1d6e20128198f9c1e"
+      "bytes": 14349,
+      "sha256": "16bdaee2b3e15e11746768582fbabef0d44388637d18e60b141c1f9a0d22d00b"
     },
     {
       "path": "js/relationship-garden-host.js",
@@ -6983,7 +5663,7 @@
     {
       "path": "js/relmap-v4-entry.js",
       "bytes": 4010,
-      "sha256": "348d309e8055dba7da9daa569f3edcc2d7e26cda3018c4ef5d27fabc482674d9"
+      "sha256": "08c39792dc085cd925243aa6b8bd42b5b48ff047e2fafd50e1092e4ef04b6b73"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -7007,8 +5687,8 @@
     },
     {
       "path": "js/settings.js",
-      "bytes": 157909,
-      "sha256": "a014790ae910e4425dbf86cbebf89626413d55997e5e0dad169df185503ef90d"
+      "bytes": 158338,
+      "sha256": "56e24936145767ba525b3967844d2bfb80fd27f0b49d7b3d3a5bc984884fd266"
     },
     {
       "path": "js/shili-assets.js",
@@ -7116,11 +5796,6 @@
       "sha256": "686813813714f468297c6b27f2018b635449b59745cf7b224671fc0247bf5dcf"
     },
     {
-      "path": "js/spicy-monopoly.js.bak",
-      "bytes": 53937,
-      "sha256": "12c6756745782679910a756f422ec4e004c18a59a2b7e0235cc4ce6aade87099"
-    },
-    {
       "path": "js/spicy-offline.js",
       "bytes": 11979,
       "sha256": "1540cdf7255b03e10863b7131e64f63e456cad353e2f8e8ee26f331b6c73dca7"
@@ -7149,11 +5824,6 @@
       "path": "js/tarot-page.js",
       "bytes": 111889,
       "sha256": "3122ba24f72f5d6542ba23dad968f17264226568fab6d4412b54b84391834e1b"
-    },
-    {
-      "path": "js/tarot-page.js.bak",
-      "bytes": 68917,
-      "sha256": "946f40d37c8be8f8107e77732fb8ddf9f7469e56d4f8e268e39fced7726b7fa3"
     },
     {
       "path": "js/terminal.js",
@@ -7202,13 +5872,8 @@
     },
     {
       "path": "js/wechat.js",
-      "bytes": 974020,
-      "sha256": "249e30bd46308d29c0786311fe1dc486c0198d36da0dc4d9f14766b1fe48c900"
-    },
-    {
-      "path": "js/wechat.js.bak",
-      "bytes": 955638,
-      "sha256": "47db5eb5b5ec1d4926320ecd0f71fe43c3fa2dd5d794057d21dbd3a7566eea70"
+      "bytes": 975285,
+      "sha256": "4ec666253219da0b9d9442f1a2253fb6542f2f65e874727393d10bc361c50319"
     },
     {
       "path": "js/werewolf-game.js",
@@ -7268,12 +5933,12 @@
     {
       "path": "package-lock.json",
       "bytes": 185,
-      "sha256": "82f79ceff3d816be880597d58e77f0d2d235e92c310b0226cf0d171b1d019231"
+      "sha256": "eb3b25cc2c933ec069eb75a0ec5bbc272a06525fe95ee81fc2052d957b779614"
     },
     {
       "path": "package.json",
       "bytes": 169,
-      "sha256": "ff99908e4df34a416031f425df356ee3c9bcfaf35867654aa52841e957e3e8ad"
+      "sha256": "865ad872768c20d7d704f19de9de40665f7e98728e09df8aebfe8211e17a1c66"
     },
     {
       "path": "push_github.py",
@@ -7883,7 +6548,7 @@
     {
       "path": "relmap-v4-full/index.html",
       "bytes": 1363,
-      "sha256": "0a40bc1680b9a50a2dca1f0a5b0c5727e964f5c581e8fb5d0fb5c4b39d89aff7"
+      "sha256": "d95c6df133295c2fcacb37c4cc0692f81e16596d9538a611732fba397e3d1c94"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -7963,7 +6628,7 @@
     {
       "path": "sw.js",
       "bytes": 3182,
-      "sha256": "d5624ca63eafeebe6e6ddf92dabffdb0ab50d4a4d5b0ac8fdd34cc01dc23ecff"
+      "sha256": "128dc0e01fdb14c73bd3e8b3d7e7f2100d91b6416e834fbb50e92c4c227a3175"
     },
     {
       "path": "tarot-page.js",
@@ -8232,8 +6897,8 @@
     },
     {
       "path": "verification/browser-memory-flow.cjs",
-      "bytes": 7303,
-      "sha256": "496fa4c321ca70b485656d897c28a95de9d13f116045dffd9697b6dd8789ad6b"
+      "bytes": 14687,
+      "sha256": "dfc6f765a7c112f49398616c363b3ee9773cba759e86aed1325878fd6bd60bf7"
     },
     {
       "path": "verification/browser-resume.cjs",
@@ -8252,8 +6917,8 @@
     },
     {
       "path": "verification/check-ensemble-perspective.mjs",
-      "bytes": 3459,
-      "sha256": "c9e7c8055293f415d5cb78b751fc6afa7e6bd2759e7c842b236f9dace017345a"
+      "bytes": 8640,
+      "sha256": "1b83e82c6d92276d53b873622fccab379459e770fbc0f76c519b600a51d7a75e"
     },
     {
       "path": "verification/check-garden-integration.mjs",
@@ -8293,7 +6958,7 @@
     {
       "path": "verification/check-minigame-addon.mjs",
       "bytes": 5942,
-      "sha256": "90c68ea347563d69475f30f5ee21fc42f1276f0bbbe9e1a940bc9f2f0a08560d"
+      "sha256": "b093aae6dbb8d52ff3dd3914ecb21b7fa02fecf97c7c399feed40ee13e1c94d6"
     },
     {
       "path": "verification/check-minigame-inventory.mjs",
@@ -8342,8 +7007,8 @@
     },
     {
       "path": "verification/check-release-guards.mjs",
-      "bytes": 2927,
-      "sha256": "7f0aa1eefb0ac0c5509383e9363c46805519f834d0bc1c10e15143a7d38b9e10"
+      "bytes": 3635,
+      "sha256": "97d5f36ca9bc8af323edd9bf7bf661875ff874672227e428a0632246b52a1097"
     },
     {
       "path": "verification/check-relmap-data.mjs",
@@ -8379,16 +7044,6 @@
       "path": "verification/check-x-publish-owner.mjs",
       "bytes": 995,
       "sha256": "4a783c572f956a6f3ac37106ce56a9f1b53b1a1be6e275dbe0bc3633ca268d4a"
-    },
-    {
-      "path": "verification/continuation-evidence-6.9.5/browser-results.json",
-      "bytes": 2704,
-      "sha256": "420b153f1a58a08454806d93557e1614952403fb794a146cef2c0f697d4edd05"
-    },
-    {
-      "path": "verification/continuation-evidence-6.9.5/project-checks.txt",
-      "bytes": 8124,
-      "sha256": "7c37604db8b194bc55c6543006783b80712a1ae64df76e978d9fcbb46c2afa97"
     },
     {
       "path": "verification/garden-browser.html",
@@ -8446,86 +7101,6 @@
       "sha256": "42aa6f447d0df19394ab483a4940aef9d859c89ff85d8724a1f0b5d548ddf0c9"
     },
     {
-      "path": "verification/integration-evidence-6.10.0/addon-browser-results.json",
-      "bytes": 1829,
-      "sha256": "7245238a198e6db5fd16add6b27f385f49eff4f37740e231e86ca185e9ee68eb"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/imitator-td-page-320.png",
-      "bytes": 114380,
-      "sha256": "685e9121c1b1ce6122e2e0826673735aeeeaa2476966ff480a6a203c315823b0"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/pilulier-page-320.png",
-      "bytes": 71107,
-      "sha256": "1778e984a73969da1708dd12da6b4bc77d41dd428a7a96e0878995af9192a19d"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/previous-features-browser-results.json",
-      "bytes": 2704,
-      "sha256": "939d359be884b329167e57ff96c03dc37fbe1ee815ee77462e63eb82dd02fbaa"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/project-checks.txt",
-      "bytes": 8484,
-      "sha256": "01ec049fa19c0b218d96569f969f6c91461b37ac05f2699949718dca84da2a4e"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/rainholm-fish-page-320.png",
-      "bytes": 84767,
-      "sha256": "2a82a28487a2d2c9639135239b839fe4476e09be556fadfc55852b59b39e6a19"
-    },
-    {
-      "path": "verification/integration-evidence-6.10.0/tiaoxiang-page-320.png",
-      "bytes": 151310,
-      "sha256": "3ce6413934cbc1f992225e121a3e08412c5b4dd6fadf6ac588f64cf196bdb7a3"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/continuity-results.json",
-      "bytes": 528,
-      "sha256": "6d7445ef5bc25a3c130755607f593a5055cd6c72fb1e1241b7fe01cc2835610f"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/project-checks.txt",
-      "bytes": 9260,
-      "sha256": "9ae52eb1500eb6aa17b1952bd3361f933d70a2a673f1a75364a04c202ec32dc0"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/results.json",
-      "bytes": 1277,
-      "sha256": "9b617ceb6377de54af9f557c89bcf0defdcf0f09362aeaddcaf1025ee486f1e0"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/unfinished-390.png",
-      "bytes": 25379,
-      "sha256": "02e183d846cf9a13949f85abe4624693d0d93b9dab3b76dbbcf13676f32dafd2"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/x-ratio-320.png",
-      "bytes": 66601,
-      "sha256": "89912ec0ab1a5af736647163523b43856fc9cee81641bdbe40c695c2182ceeda"
-    },
-    {
-      "path": "verification/journal-x-evidence-6.12.0/x-ratio-390.png",
-      "bytes": 70336,
-      "sha256": "14690dedd5e20369f43a4393a707a014282741e07c0000dc290198d7c31f4eca"
-    },
-    {
-      "path": "verification/memory-evidence-6.11.0/browser-results.json",
-      "bytes": 528,
-      "sha256": "6d7445ef5bc25a3c130755607f593a5055cd6c72fb1e1241b7fe01cc2835610f"
-    },
-    {
-      "path": "verification/memory-evidence-6.11.0/ensemble-continued.png",
-      "bytes": 42519,
-      "sha256": "93eff41073a7284d2f59f8a7d1273d9b6fafc7164957587fb1828f4e7bca1b4d"
-    },
-    {
-      "path": "verification/memory-evidence-6.11.0/project-checks.txt",
-      "bytes": 9089,
-      "sha256": "e8c5c504a42c404e0e73148eac81902ed183a11d1e6fdb1c980e874a079740cc"
-    },
-    {
       "path": "verification/memory-source-browser.html",
       "bytes": 4412,
       "sha256": "30f203c86d25485f5601b98dff7f5e5ce9f484c627d38b80e44223cbf8015f7f"
@@ -8556,64 +7131,9 @@
       "sha256": "0517639ee37e8ef9f7e467e873626076b2ae8931b86edc81dff43d28ea8296d7"
     },
     {
-      "path": "verification/r6-evidence/R6_Checked_Pages.jpg",
-      "bytes": 202706,
-      "sha256": "35862626b977e4454edfe48ecb6e29010e0962e7707ff7cbfbf1236f023206c5"
-    },
-    {
-      "path": "verification/r6-evidence/project-checks.txt",
-      "bytes": 7627,
-      "sha256": "48e74dc4ce32cb6b27a14ec7a9598fe6893115c49048ff9bfe36857180fd185f"
-    },
-    {
-      "path": "verification/r7-evidence/R7_Checked_Pages.jpg",
-      "bytes": 178234,
-      "sha256": "e6b620fa319128370964b883f0014daec4de94b3e617ff8335a113ad24926e36"
-    },
-    {
-      "path": "verification/r7-evidence/project-checks.txt",
-      "bytes": 7813,
-      "sha256": "657a6536b480fb4ca6cd12ab95cd94a428739fbdbe86a9044877e45f4cc114dc"
-    },
-    {
-      "path": "verification/r7-evidence/r7-character-impression.jpg",
-      "bytes": 106713,
-      "sha256": "1b5b18a99aeb6f37030cea2b2e93107009175d916a8bb2bbf88f4e936271d32b"
-    },
-    {
-      "path": "verification/r7-evidence/r7-character-sections.jpg",
-      "bytes": 114902,
-      "sha256": "331af6f7571676a7f54a41c358fdbd4515ab5e2b06480596d0a3d8c7e1dd98e0"
-    },
-    {
-      "path": "verification/r7-evidence/r7-opening-desktop.jpg",
-      "bytes": 45811,
-      "sha256": "fc0b254338af08a98cb829e0678763eef565f14ec19c6ac12c2da0d688b8a8fb"
-    },
-    {
-      "path": "verification/r7-evidence/r7-opening-finale.jpg",
-      "bytes": 59854,
-      "sha256": "fa04bdd9291e0a3bc72c889361dba5b026924aa60a0db179aa330e32547540ae"
-    },
-    {
-      "path": "verification/r7-evidence/r7-opening-play.jpg",
-      "bytes": 39623,
-      "sha256": "2d03f8a7eb3cc49c1996b734490e3377e215bd4568bd57eb4fc6d3a13457d604"
-    },
-    {
-      "path": "verification/r7-evidence/r7-opening-small.jpg",
-      "bytes": 53054,
-      "sha256": "3907c992ff4b2c553ffee453f9bc6fee3b7ef976bb6daf61c943dcac81c093f7"
-    },
-    {
       "path": "version.json",
-      "bytes": 180,
-      "sha256": "7a35c98991256d5220d77e53e41208c22bb7392ff84cba804ad07b30e33581c1"
-    },
-    {
-      "path": "wanwan.apk",
-      "bytes": 92030208,
-      "sha256": "0bef078ae71677ebf9cf878572bc504fcd2ca26a3d32049075ac69b645987524"
+      "bytes": 181,
+      "sha256": "a1a3fee2fd7c1b01ee3aa1e8c5948997d473314086a1c844f080274f4987e2d2"
     },
     {
       "path": "wechat.js",
@@ -8759,7 +7279,7 @@
   "webgl_cloud_verification": "unsupported; Android 3D untested",
   "main_workflow_fix_commit": "016942d6f328e04d171f672b8d8619e1662ba43d",
   "addon_input_sha256": "255bb84dc8b50e15ad7ca95d8e65d0f70138a3d9894b103ccab3884ed2484cbc",
-  "previous_checked_version": "6.11.0",
+  "previous_checked_version": "6.13.1",
   "memory_chronology_version": 1,
   "memory_journal_version": 1,
   "x_composition_version": 1

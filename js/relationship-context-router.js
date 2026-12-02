@@ -59,7 +59,9 @@
     const isPublic=['x','ig','moments','public','phone-public'].includes(options.scene)||options.publicOnly===true;
     const now=options.atTime??root.TimeWorld?.getNow?.()??Date.now();
     const existing=r=>state.people.some(p=>key(p)===key(r));
-    const sortEdges=(a,b)=>Number(mentioned.has(key(b.to)))-Number(mentioned.has(key(a.to)));
+    const onStage=r=>options.scene==='ensemble'&&(active.has(key(r))||options.peers?.has(key(r)));
+    const sortEdges=(a,b)=>Number(onStage(b.to))-Number(onStage(a.to))||
+      Number(mentioned.has(key(b.to)))-Number(mentioned.has(key(a.to)));
     const roleKnowledge=actors.filter(existing).map(actor=>({actor,actorName:state.people.find(p=>key(p)===key(actor))?.name,
       relations:state.edges.filter(e=>key(e.from)===key(actor)).sort(sortEdges).map(e=>factForEdge(state,e,isPublic,true)).filter(Boolean).slice(0,12),
       events:state.events.filter(e=>(e.timeMode==='real'?Date.parse(e.at)<=Date.now():Date.parse(e.at)<=now)&&(e.visibility==='public'||!isPublic&&e.visibility==='participants'&&(e.people.some(p=>key(p)===key(actor))||e.knownBy.some(p=>key(p)===key(actor))))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,6).map(e=>({id:e.id,title:e.title,body:e.body.slice(0,220),at:e.at,timeMode:e.timeMode,source:e.source,people:e.people,knownBy:e.knownBy,visibility:e.visibility}))}));
@@ -102,10 +104,12 @@
       state.edges=snap.edges.filter(e=>state.people.some(p=>key(p)===key(e.from))&&state.people.some(p=>key(p)===key(e.to)));
     }
     const text=textOf(messages,opts.system),found=mentions(state.people,text),actors=actorsFor(state,opts,text,found),scene=sceneOf(opts,text);
-    if (['ensemble','group','story'].includes(scene)) found.refs=[...new Map([...found.refs,...actors].map(p=>[key(p),p])).values()];
+    const peerRefs = (opts.relationshipPeerIds || []).map(id => resolveActor(state.people,id)).filter(Boolean).map(ref);
+    const peers = new Set(peerRefs.map(key));
+    if (['ensemble','group','story'].includes(scene)) found.refs=[...new Map([...found.refs,...actors,...peerRefs].map(p=>[key(p),p])).values()];
     if(!actors.length&&!found.refs.length&&!found.ambiguous.length)return opts;
     const publicOnly=opts.relationshipPublicOnly===true||opts.shiliPublicOnly===true&&!['ensemble','story','group'].includes(scene);
-    const facts=buildFacts(state,actors,found,{scene,publicOnly,atTime:atTime==null?undefined:Number(atTime)});
+    const facts=buildFacts(state,actors,found,{scene,publicOnly,peers,atTime:atTime==null?undefined:Number(atTime)});
     const profileBudget=Math.floor(32000/Math.max(1,facts.roleKnowledge.length));
     if(root.RelationshipKnowledge)for(const role of facts.roleKnowledge){
       role.subjectiveProfiles=[];
@@ -113,7 +117,9 @@
       if(historical){role.subjectiveProfilesStatus='历史快照未保存当时的人物认识，未注入现在的认识';continue;}
       const views=await root.RelationshipKnowledge.perspectives(uid,role.actor);
       const mentioned=new Set(found.refs.map(key).filter(k=>k!==key(role.actor)));
-      const candidates=(views.entries||[]).filter(v=>key(v.to)!==key(role.actor)&&state.people.some(p=>key(p)===key(v.to))).sort((a,b)=>Number(mentioned.has(key(b.to)))-Number(mentioned.has(key(a.to))));
+      const candidates=(views.entries||[]).filter(v=>key(v.to)!==key(role.actor)&&state.people.some(p=>key(p)===key(v.to))).sort((a,b)=>Number(scene==='ensemble'&&(peers.has(key(b.to))||actors.some(p=>key(p)===key(b.to))))-
+        Number(scene==='ensemble'&&(peers.has(key(a.to))||actors.some(p=>key(p)===key(a.to))))||
+        Number(mentioned.has(key(b.to)))-Number(mentioned.has(key(a.to))));
       // The named person receives their complete saved dossier. Remaining people get a bounded digest.
       let budget=profileBudget-2;
       const namedCount=Math.max(1,candidates.filter(v=>mentioned.has(key(v.to))).length);

@@ -75,7 +75,7 @@
           if(!root.WanWanMemory?.getEnsembleEvidence)continue;
           for(const actorId of new Set(row.presentCharIds||[])){
             const scoped=await root.WanWanMemory.getEnsembleEvidence([row],actorId,uid,root.TimeWorld?.getNow?.()??Date.now());
-            if(scoped.length)out.push({table:tableName,id:row.id,charId:actorId,chatId:row.chatId,groupId:row.groupId,createdAt:row.realCreatedAt||row.createdAt,text:scoped.map(x=>x.content).join('\n'),row});
+            if(scoped.length)out.push({table:tableName,id:row.id,charId:actorId,chatId:row.chatId,groupId:row.groupId,createdAt:row.realCreatedAt||row.createdAt,text:scoped.filter(x=>(x.speakerId===undefined||x.speakerId===actorId)&&!/^[(（]心[)）]/.test(x.content)).map(x=>x.content).join('\n'),row});
           }
           continue;
         }
@@ -105,7 +105,7 @@
           const fresh=await db[proof.table].get(proof.id);if(!fresh||fresh.deleted||!replyText(s(fresh.content||fresh.text)).includes(u.evidence))continue;
           if(proof.table==='offlineChats' && fresh.mode==='ensemble'){
             const scoped=await root.WanWanMemory?.getEnsembleEvidence?.([fresh],u.from.id,uid,root.TimeWorld?.getNow?.()??Date.now())||[];
-            if(!scoped.map(x=>x.content).join('\n').includes(u.evidence))continue;
+            if(!scoped.filter(x=>(x.speakerId===undefined||x.speakerId===u.from.id)&&!/^[(（]心[)）]/.test(x.content)).map(x=>x.content).join('\n').includes(u.evidence))continue;
             const target=state.people.find(p=>key(p)===key(u.to));
             if(new Set(fresh.presentCharIds||[]).size>2 && ![target?.name,...(target?.aliases||[])].filter(Boolean).some(n=>u.evidence.includes(n)))continue;
           }
