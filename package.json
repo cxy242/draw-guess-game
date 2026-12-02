@@ -1,6 +1,6 @@
 {
   "name": "wanwan-app",
-  "version": "6.12.1",
+  "version": "6.12.2",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -1,8 +1,17 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..'),OUT=process.env.WANWAN_QA_OUTPUT||path.join(ROOT,'.planning','memory-flow');fs.mkdirSync(OUT,{recursive:true});const requests=[],errors=[],results=[];
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'};
-const server=http.createServer((req,res)=>{if(req.method==='POST'&&req.url.includes('/chat/completions')){let text='';req.on('data',c=>text+=c);req.on('end',()=>{requests.push(JSON.parse(text));res.writeHead(200,{'Content-Type':'application/json'});const turn={speakerId:7,lines:[{kind:'action',text:'小北保持着距离，攥紧了信。'},{kind:'speech',text:'阿月，你先解释清楚。'}]};
- const output=requests.length===1||requests.length===3?{premise:{situation:'两人在门口碰面，旧信仍未交出。',stances:[{from:2,to:7,stance:'不信任',goal:'守住那封信',basis:'曾经争执'},{from:7,to:2,stance:'防备',goal:'追问解释',basis:'尚未和解'}]},turns:[turn]}:{turns:[{speakerId:2,lines:[{kind:'speech',text:'小北，我仍不信任你。'}]},turn,{speakerId:2,lines:[{kind:'action',text:'阿月把信收回口袋。'}]}]};
+const server=http.createServer((req,res)=>{if(req.method==='POST'&&req.url.includes('/chat/completions')){let text='';req.on('data',c=>text+=c);req.on('end',()=>{requests.push(JSON.parse(text));res.writeHead(200,{'Content-Type':'application/json'});const turn={speakerId:7,targetId:2,lines:[{kind:'action',text:'小北保持着距离，攥紧了信。'},{kind:'speech',text:'阿月，你先解释清楚。'}]};
+ const premise={situation:'两人在门口碰面，旧信仍未交出。',stances:[{from:2,to:7,stance:'不信任',goal:'守住那封信',basis:'曾经争执'},{from:7,to:2,stance:'防备',goal:'追问解释',basis:'尚未和解'}]};
+ const response={speakerId:2,targetId:7,lines:[{kind:'speech',text:'你先把信交出来。'}]};
+ const output=[
+   {premise,turns:[turn],handoff:0},
+   {turns:[{...response,replyTo:'previous'},{...turn,replyTo:0},{speakerId:2,lines:[{kind:'action',text:'阿月把信收回口袋。'}]}]},
+   {premise,turns:[turn,{...response,replyTo:0}]},
+   {turns:[{speakerId:7,lines:[{kind:'speech',text:'我只想跟你聊聊天。'}]}],
+    relationshipUpdates:[{from:{kind:'character',id:7},to:{kind:'character',id:2},delta:5,reason:'不应保存',evidence:'我只想跟你聊聊天。',addLabels:['好友']}]}
+
+ ][requests.length-1];
  res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(output)}}]}));});return;}const file=path.resolve(ROOT,'.'+(new URL(req.url,'http://local').pathname==='/'?'/index.html':decodeURIComponent(new URL(req.url,'http://local').pathname)));if(!file.startsWith(ROOT+'/'))return res.writeHead(403).end();fs.readFile(file,(e,b)=>{if(e)return res.writeHead(404).end();res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(b);});});
 const record=(phase,data={})=>{results.push({phase,...data});console.log(JSON.stringify(results.at(-1)));};
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;const cm=process.env.WANWAN_QA_CHROMIUM_MODULE;const runtime=cm?(require(cm).default||require(cm)):null;const browser=await chromium.launch(runtime?{executablePath:await runtime.executablePath(),headless:true,args:runtime.args}:{headless:true});try{
@@ -22,11 +31,15 @@ const record=(phase,data={})=>{results.push({phase,...data});console.log(JSON.st
  assert.equal(await initial.locator('.ens-char-avatar img').getAttribute('src'),'/favicon-b.ico');
  assert.equal(await initial.locator('.miss-entry-head').count(),0);
  const persisted=await page.evaluate(async()=> (await queryMsgRows()).find(r=>r.role==='assistant'));
- assert.equal(persisted.scenePremise.stances.length,2);assert.equal(persisted.sceneTurns[0].speakerId,7);
+ assert.equal(persisted.scenePremise.stances.length,2);assert.equal(persisted.sceneTurns[0].speakerId,7);assert.equal(persisted.sceneHandoff,0);
  await page.evaluate(async()=>{await Promise.all(_state.pendingWrites);document.getElementById('ens-page').remove();await showEnsemblePage();enterMeet(document.getElementById('ens-page'),'11',[{char:await db.characters.get(2)},{char:await db.characters.get(7)}],'qa-memory-session');await _state.historyReady;});assert.ok((await page.locator('#ens-log').textContent()).includes('保持着距离'));await page.waitForFunction(()=>Math.abs(document.getElementById('ens-page').getBoundingClientRect().top)<1);await page.screenshot({path:OUT+'/ensemble-continued.png'});assert.deepEqual(await log.locator('.is-char .ens-char-name').allTextContents(),['小北']);
  await page.locator('#ens-ai-gen').click();await page.waitForFunction(()=>!_state.sending);
  assert.equal(requests.length,2);assert.match(requests[1].messages[0].content,/两人在门口碰面/);
  assert.doesNotMatch(requests[1].messages[0].content,/先写 premise/);
+ assert.match(requests[1].messages[0].content,/"from":7,"to":2,"cue":/);
+ assert.match(requests[1].messages[0].content,/阿月，你先解释清楚/);
+ const continued=await page.evaluate(async()=> (await queryMsgRows()).findLast(r=>r.role==='assistant'));
+ assert.equal(continued.sceneTurns[0].replyTo,'previous');
  assert.deepEqual(await log.locator('.is-char').last().locator('.ens-char-name').allTextContents(),['阿月','小北','阿月']);
  record('reopen-same-group',{historyRestored:true,premiseReused:true,avatarById:true,alternatingSpeakers:true});
  await page.evaluate(async()=>{await clearChatHistory();renderChat(document.getElementById('ens-page'));await _state.historyReady;});
@@ -34,6 +47,12 @@ const record=(phase,data={})=>{results.push({phase,...data});console.log(JSON.st
  assert.equal(requests.length,3);const newScene=requests[2].messages[0].content;
  assert.match(newScene,/先写 premise/);assert.match(newScene,/阿月把信收回口袋/);
  assert.equal(await log.locator('.is-char').count(),1);record('fresh-scene',{keepsArchivedScenesAsEvidence:true,newPremise:true});
+ assert.doesNotMatch(newScene,/上一轮待回应的可见动作或台词/);
+ await page.locator('#ens-ai-gen').click();await page.waitForFunction(()=>!_state.sending);
+ assert.equal(requests.length,4);assert.equal(await log.locator('.is-char').count(),1);
+ assert.equal(await page.evaluate(async()=> (await queryMsgRows()).filter(r=>r.role==='assistant').length),1);
+ assert.equal(await page.evaluate(async()=> (await db.config.get('relmap:pending:11'))?.value?.length||0),0);
+ record('role-to-role-guard',{handoffSurvivesReopen:true,invalidOutputNotStored:true,noAutomaticRetry:true});
 
  await page.evaluate(async()=>{document.getElementById('ens-page').remove();await showRelationshipPage();});if(await page.locator('.phone-gate-continue').count())await page.locator('.phone-gate-continue').click();const frame=page.frameLocator('#rel-v4-page iframe');await frame.locator('[data-route="graph"]').first().click();await frame.locator('#graph-stage .node').first().waitFor();assert.equal(await frame.locator('#graph-stage .node').count(),4);record('complete-roster',{nodes:4,includesUnknownCharacters:true});
  assert.deepEqual(errors,[]);record('runtime-errors',{errors});await context.close();

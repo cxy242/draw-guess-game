@@ -384,7 +384,7 @@ function renderChat(page) {
         '<button class="miss-end-meet" id="ens-phone" type="button" title="\u624b\u673a"><i class="fa fa-mobile-screen"></i></button>' +
         '<button class="miss-end-meet" id="ens-cast" type="button" title="\u73b0\u573a\u4eba\u5458"><i class="fa-solid fa-users"></i></button>' +
         '<textarea class="miss-input" id="ens-input" rows="1" placeholder="\u8bf4\u70b9\u4ec0\u4e48..."></textarea>' +
-        '<button class="miss-continue" id="ens-ai-gen" type="button" title="AI\u751f\u6210"><i class="fa-solid fa-wand-magic-sparkles"></i></button>' +
+        '<button class="miss-continue" id="ens-ai-gen" type="button" title="推进角色互动" aria-label="推进角色互动"><i class="fa-solid fa-wand-magic-sparkles"></i></button>' +
         '<button class="miss-send" id="ens-send" type="button" title="\u53d1\u9001"><i class="fa-solid fa-paper-plane"></i></button>' +
       '</div>' +
     '</div>';
@@ -467,19 +467,24 @@ async function requestEnsembleTurn(page, text, replaceRow) {
   const sameCast = lastAssistant && window.EnsembleScene.castKey(castForRow(lastAssistant)) === castKey;
   const saved = sameCast && lastAssistant.scenePremise?.cast === castKey ? lastAssistant.scenePremise : null;
   const needsPremise = state.mode !== 'script' && !saved;
+  const interaction = state.mode !== 'script' && cast.length > 1 ? {
+    autonomous:replaceRow ? replaceRow.sceneAutonomous === true : !text,
+    pending:window.EnsembleScene.pendingExchange(lastAssistant, cast)
+  } : null;
   const query = text || '继续当前场景，推进在场角色彼此的互动。';
   const recent = text && !replaceRow ? history : [...history,{role:'user',content:query}];
   const system = await buildGroupPrompt(cast, state.mode, state.scriptData, recent, session) +
-    '\n\n' + window.EnsembleScene.prompt(cast, needsPremise, saved);
+    '\n\n' + window.EnsembleScene.prompt(cast, needsPremise, saved, interaction);
   assertScene();
   if (!text || replaceRow) history.push({role:'user',content:query});
+  const parseTurn = raw => window.EnsembleScene.parse(raw, cast, needsPremise, interaction);
   const raw = await window.callAI(history, {
-    system, responseFormat:'json_object', ensembleTurnOutput:true, maxTokens:6000,
+    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:6000,
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
     shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1
   });
   assertScene();
-  const result = window.EnsembleScene.parse(raw, cast, needsPremise);
+  const result = parseTurn(raw);
   if (saved) result.scenePremise = saved;
   return result;
 }
@@ -1185,7 +1190,7 @@ async function saveChatMsgInternal(role, text, scene) {
       mode: 'ensemble',
       role: role,
       content: text,
-      ...(scene ? {sceneTurns:scene.sceneTurns, scenePremise:scene.scenePremise} : {}),
+      ...(scene ? {sceneTurns:scene.sceneTurns, scenePremise:scene.scenePremise, sceneHandoff:scene.sceneHandoff, sceneAutonomous:scene.sceneAutonomous} : {}),
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       realCreatedAt: Date.now(),
       timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
@@ -1345,7 +1350,7 @@ function bindMsgActions(page) {
           if (!row || String(row.ownerUid) !== String(window._wechatUid)) return;
           const text = prompt('编辑消息', row.content);
           if (!text?.trim() || text === row.content) return;
-          await persistOfflineEdit(row.id, {content:text, sceneTurns:null, scenePremise:null});
+          await persistOfflineEdit(row.id, {content:text, sceneTurns:null, scenePremise:null, sceneHandoff:null});
           const body = article.querySelector('.miss-msg-text, .ens-narr-body');
           if (!body) return;
           if (isUser) body.textContent = text;

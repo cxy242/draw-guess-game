@@ -1,9 +1,9 @@
 {
   "date": "2026-12-02",
-  "version": "6.12.1",
+  "version": "6.12.2",
   "repository": "cxy242/draw-guess-game",
   "branch": "codex/phone-repair-20261127",
-  "base_commit": "2cd2cee9c5ae327119e59570eb0c493e2d3a2ce0",
+  "base_commit": "c72a9fd2b438064155a7633326b71bb3a79f0c32",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
@@ -888,7 +888,7 @@
     {
       "path": "about.js",
       "bytes": 6521,
-      "sha256": "92b449f0b733d77bd714b0237599a4aee1dcc3daa03f960d7e068bf05444c22d"
+      "sha256": "800f98d8480cef2de12d6ee3eca34eced995fadf999dacf0f41b08b5156c4068"
     },
     {
       "path": "assets/opening/v15/GPL-2.txt",
@@ -918,7 +918,7 @@
     {
       "path": "assets/opening/v15/assets.js",
       "bytes": 67432,
-      "sha256": "ced15159b61bb05046f906f958259ffeecf98e94d3e547c7c8a22b5d3f2322cf"
+      "sha256": "0692a5cd88eea046aaac6992d5e991ece3ab9faf96c7643950586feda96ab50a"
     },
     {
       "path": "assets/opening/v15/audio-events.json",
@@ -943,7 +943,7 @@
     {
       "path": "assets/opening/v15/player.js",
       "bytes": 13719,
-      "sha256": "b5e101206943dc22e99582c7d512e9b23ec9ec199983b5d25ab925d9e6196a2e"
+      "sha256": "baf065ae3e7bd959d5b8bb4d8cbde583a70eaa25e67df559fe972a678180787b"
     },
     {
       "path": "assets/opening/v15/scene.js",
@@ -5678,7 +5678,7 @@
     {
       "path": "games/bar/index.html",
       "bytes": 16662,
-      "sha256": "7cbaf8e5900e4c8ca14f793b55be1d875c9f39ae7ea1d5e5bd18a0cedd10f819"
+      "sha256": "b9d9052534bcfe4c2c769d614d379a3036719ce7769542e7f0ec2cf82658e9b0"
     },
     {
       "path": "games/candy/assets/candyjar/candies.json",
@@ -5788,7 +5788,7 @@
     {
       "path": "games/candy/index.html",
       "bytes": 191011,
-      "sha256": "af26210f5cf46287a958a629f9f72735e534fb82ca6880301ca90667c34465e2"
+      "sha256": "d853236b11f23e8c162dbe884b8d41a65b3ffe7bd7243f43e24119e07179bf02"
     },
     {
       "path": "games/game-runtime.js",
@@ -6618,7 +6618,7 @@
     {
       "path": "index.html",
       "bytes": 13576,
-      "sha256": "48995f91428fb5941a301c88632d3b6ce41551481f2ffd6e29d511b94f32a2e1"
+      "sha256": "306718dec8063c37f1fe1643c2cedb3fab87633793db8ddb7ddbe3c1e25b75e8"
     },
     {
       "path": "index.html.bak",
@@ -6628,7 +6628,7 @@
     {
       "path": "js/about.js",
       "bytes": 6521,
-      "sha256": "92b449f0b733d77bd714b0237599a4aee1dcc3daa03f960d7e068bf05444c22d"
+      "sha256": "800f98d8480cef2de12d6ee3eca34eced995fadf999dacf0f41b08b5156c4068"
     },
     {
       "path": "js/anime.min.js",
@@ -6747,8 +6747,8 @@
     },
     {
       "path": "js/ensemble-scene.js",
-      "bytes": 7053,
-      "sha256": "139e73825ea6397a4469905785991a6d67aa76a4397c1ac09c6eba6d3fc9c77b"
+      "bytes": 11737,
+      "sha256": "5cf500b1fa4c2bb35d77838efabacd80255a4388ab22128819b64ceccfc109bd"
     },
     {
       "path": "js/ensemble-script.js",
@@ -6757,8 +6757,8 @@
     },
     {
       "path": "js/ensemble.js",
-      "bytes": 77182,
-      "sha256": "0e97f1c484748c3f3423ba540e686c517cc0fdd4384106fdd572cbc9fd8a4996"
+      "bytes": 77634,
+      "sha256": "2aaea4b0b58be5cd86add8adc21cd52b0a4fc6a0d3d4f0ef784c6d37fb65a125"
     },
     {
       "path": "js/ensemble.js.bak",
@@ -6903,7 +6903,7 @@
     {
       "path": "js/opening-code.js",
       "bytes": 3245,
-      "sha256": "70900e35749a1b8924943ec845011acdbca5dfca91e269a0e92e92e5c7a9706a"
+      "sha256": "b963ff51b4167a2cd4253731727c4fdfd3f67ae51d5c1f5921f1c76ac36422c3"
     },
     {
       "path": "js/opening-video.js",
@@ -6913,7 +6913,7 @@
     {
       "path": "js/orig-games.js",
       "bytes": 69201,
-      "sha256": "b1a3188458a9093832c5f3fd64106295492a32cf51070258f10692176a8581b6"
+      "sha256": "b02699d1781c18a79a7c53afb15f18d444ae78c14f1de42c7ef007e3b4aad7c9"
     },
     {
       "path": "js/pet-ball.js",
@@ -6988,7 +6988,7 @@
     {
       "path": "js/relmap-v4-entry.js",
       "bytes": 4010,
-      "sha256": "48ba23ff88fb77f3819b2520cd7fdfbed8e0754fc2b7fe18735b4f494d192998"
+      "sha256": "ab776f412bbc70e5dee511908d4b08c8c5f23b6bdb500a2a3101a28b84ce06e8"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -7012,8 +7012,8 @@
     },
     {
       "path": "js/settings.js",
-      "bytes": 158021,
-      "sha256": "4c9c719cbde5dc1e47cbb2741279a40fedf97047a6811c696fdd89c41882ff6d"
+      "bytes": 158098,
+      "sha256": "5c155c4bc31a60198214ff3b64585af231bd0fa47e45877ae228f0cd17f8bcef"
     },
     {
       "path": "js/shili-assets.js",
@@ -7273,12 +7273,12 @@
     {
       "path": "package-lock.json",
       "bytes": 185,
-      "sha256": "9d0711ac8737d481aa76e25eb3c12592fbf7b35e21718fbaa8a99059ab6bebde"
+      "sha256": "c9ad0527971d978381ce20068653bce5818751c148f9b55ae7161f2e28204a77"
     },
     {
       "path": "package.json",
       "bytes": 169,
-      "sha256": "7002e923acbd0e04b682d5468fb7c01e02af7afbb0071dab992ada6b4ac1a79c"
+      "sha256": "21d9f9870c9266efe4a5a718e2c26332842abbf6d1e88ebbbb7aa492369c8109"
     },
     {
       "path": "push_github.py",
@@ -7888,7 +7888,7 @@
     {
       "path": "relmap-v4-full/index.html",
       "bytes": 1363,
-      "sha256": "2e4fd0e3fcfb924e92ec0afd7fa0fdd8959a11546d344b8b291bec8a070ca2ec"
+      "sha256": "a49e92a5a3c468634401c9c1aa6a8dc455418db972b59420e9c2681a05dc338e"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -7968,7 +7968,7 @@
     {
       "path": "sw.js",
       "bytes": 3182,
-      "sha256": "4004199cb8b912373e5ad22ba45c3e1e519d84052a71ef3af0dabb5c0420ccf8"
+      "sha256": "722378b56d3b05ab2941d217d19f8633efcbce67448a0f273e2ccd8f530f80f7"
     },
     {
       "path": "tarot-page.js",
@@ -8237,8 +8237,8 @@
     },
     {
       "path": "verification/browser-memory-flow.cjs",
-      "bytes": 10134,
-      "sha256": "73bf8b3dda8994e49ea375fa5789c78695dd375ad47f0fafcbe7a4b1c2b98f04"
+      "bytes": 11488,
+      "sha256": "6b2d7c2e1ac82b859cb95a3f8e646b6b4e4ddb9e4c2a9cf9b9c0df566f5c91ca"
     },
     {
       "path": "verification/browser-resume.cjs",
@@ -8257,8 +8257,8 @@
     },
     {
       "path": "verification/check-ensemble-perspective.mjs",
-      "bytes": 4613,
-      "sha256": "dc612315b47e24cf5bb4a760b603025c38b2aeadbb480c00587a14ff7857d9bd"
+      "bytes": 6165,
+      "sha256": "e62b0c1d04e591c40ef412d1d6f71df0e2cf6652f014f222b55853bbe03de721"
     },
     {
       "path": "verification/check-garden-integration.mjs",
@@ -8298,7 +8298,7 @@
     {
       "path": "verification/check-minigame-addon.mjs",
       "bytes": 5942,
-      "sha256": "61a308d285d33a2bd01568bb33adfe47b79d49340ed2c21f1595e303a27dd8bd"
+      "sha256": "ca207062a9bf2b1d5445d698d442682768aa2d0db5efaf7d717c90328825382b"
     },
     {
       "path": "verification/check-minigame-inventory.mjs",
@@ -8612,8 +8612,8 @@
     },
     {
       "path": "version.json",
-      "bytes": 172,
-      "sha256": "92f6554e388f8d7eb1822cc8fda80eb3b96eda37b4f39a589a064c3617b1d917"
+      "bytes": 154,
+      "sha256": "025dcf48a77b1ef6ea21f6bdaab8e77bf52a01518ddf62e3875176a4506ff675"
     },
     {
       "path": "wanwan.apk",
@@ -8764,7 +8764,7 @@
   "webgl_cloud_verification": "unsupported; Android 3D untested",
   "main_workflow_fix_commit": "016942d6f328e04d171f672b8d8619e1662ba43d",
   "addon_input_sha256": "255bb84dc8b50e15ad7ca95d8e65d0f70138a3d9894b103ccab3884ed2484cbc",
-  "previous_checked_version": "6.12.0",
+  "previous_checked_version": "6.12.1",
   "memory_chronology_version": 1,
   "memory_journal_version": 1,
   "x_composition_version": 1
