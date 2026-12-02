@@ -43,7 +43,7 @@
   active(u);await db.config.put({key:key(u),value:state});return state;
  });}
  function futureOnly(text){return /(?:准备|打算|计划|将要|以后|等会|还没|尚未|并未|没有完成|未完成|如果|假如|明天|后天)/.test(text);}
- function visible(raw){raw=S(raw).replace(/<relationship-updates>[\s\S]*?<\/relationship-updates>/gi,'');try{const p=JSON.parse(raw);const walk=x=>typeof x==='string'?x:Array.isArray(x)?x.map(walk).join('\n'):x&&typeof x==='object'?['reply','speech','text','content','messages','dialogue','narration'].filter(k=>k in x).map(k=>walk(x[k])).join('\n'):'';return walk(p);}catch{return S(raw);}}
+ function visible(raw){raw=S(raw).replace(/<relationship-updates>[\s\S]*?<\/relationship-updates>/gi,'');try{const p=JSON.parse(raw);const walk=x=>typeof x==='string'?x:Array.isArray(x)?x.map(walk).join('\n'):x&&typeof x==='object'&&x.kind!=='thought'?['reply','speech','text','content','messages','dialogue','narration','turns','lines'].filter(k=>k in x).map(k=>walk(x[k])).join('\n'):'';return walk(p);}catch{return S(raw);}}
  async function prepare(db,messages,opts){
   if(opts.relationshipScene && !['chat','story','ensemble'].includes(opts.relationshipScene))return opts;
   if(opts.noTimeDiary||opts.noMemoryJournal||opts.shiliAllowBackground||['x','public','moments','ig'].includes(opts.relationshipScene))return opts;

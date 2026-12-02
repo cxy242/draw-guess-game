@@ -919,8 +919,9 @@ ${lines}`
     var people = await db.characters.toArray()
     var names = new Map()
     people.filter(function(c) { return c.type !== 'user' && (!c.ownerUid || String(c.ownerUid) === String(ownerUid)) }).forEach(function(c) {
-      var name = String(c.wechatName || c.nick || c.name || '').trim()
-      if (name) names.set(name, names.has(name) ? null : c)
+      for (const name of new Set([c.wechatName, c.nick, c.name].map(n => String(n || '').trim()).filter(Boolean))) {
+        names.set(name, names.has(name) && names.get(name)?.id !== c.id ? null : c)
+      }
     })
     var matches=function(a,b){return a===b || String(a)===String(b) && people.filter(function(p){return p.type!=='user' && String(p.id)===String(b)}).length===1};
     var known = Array.from(names.keys()).sort(function(a,b) { return b.length - a.length })
@@ -932,6 +933,18 @@ ${lines}`
       if (!isValidTimestamp(at) || (isValidTimestamp(Number(endedAt)) && at > Number(endedAt))) return
       if (row.role === 'user') {
         result.push({role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at,timeMode:row.timeMode})
+        return
+      }
+      const turns = window.EnsembleScene?.storedTurns(row)
+      if (turns) {
+        for (const turn of turns) {
+          if (turn.speakerId === null || !present.includes(turn.speakerId)) continue
+          for (const line of turn.lines) {
+            if (line.kind === 'thought' && !matches(turn.speakerId, charId)) continue
+            const tag = window.EnsembleScene.labels[line.kind]
+            if (tag) result.push({id:row.id, role:'assistant', speakerId:turn.speakerId, speakerName:turn.name, content:('（'+tag+'）'+line.text).slice(0,4000), createdAt:at, timeMode:row.timeMode})
+          }
+        }
         return
       }
       var speaker = null
@@ -1173,7 +1186,10 @@ ${lines}`
     }).sort(function(a, b) { return b.score - a.score })
     // 返回 top 5-8 条
     var surfacelimit = Math.max(1, Math.min(50, settings.injectLimit)) // [v6.2.2] 设置真生效：下限1(原钳死5-8致用户设置无效)，上限8留性能保护
-    var selected = scored.slice(0, surfacelimit).filter(function(x) { return x.score > 0.05 || x.memory.status === 'active' })
+    var eligible = scored.filter(x => x.score > 0.05 || x.memory.status === 'active')
+    var selected = options.ensemblePeers?.length && window.EnsembleScene
+      ? window.EnsembleScene.selectMemories(eligible.filter(x => getDecayPercent(x.memory, atTime) > 0), surfacelimit, options.ensemblePeers)
+      : eligible.slice(0, surfacelimit)
     var now = (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
     if (!options.readOnly) await Promise.all(selected.map(function(x) {
       return db.memories.update(x.memory.id, {

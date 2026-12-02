@@ -40,3 +40,18 @@ const parsed=ensembleContext.parseNarrationSegments('未署名的开场\n阿月\
 assert.equal(parsed[0].name,'未归属叙述');
 assert.equal(parsed[1].name,'阿月');
 console.log('PASS 群像双角色私有心声、在场时间、旁白、跨账号及生成中切号隔离');
+
+vm.runInContext(fs.readFileSync('js/ensemble-scene.js','utf8'),context);
+const scene=window.EnsembleScene;
+const sameNameCast=[{char:{id:1,name:'同名',avatar:'/a.png'}},{char:{id:2,name:'同名',avatar:'/b.png'}}];
+const raw=JSON.stringify({turns:[{speakerId:2,lines:[{kind:'speech',text:'这段只有我在说话。'},{kind:'thought',text:'只有小星知道的内心话'}]}]});
+const turn=scene.parse(raw,sameNameCast,false);
+assert.equal(turn.sceneTurns[0].speakerId,2);
+assert.throws(()=>scene.parse(raw.replace('"speakerId":2','"speakerId":"2"'),sameNameCast,false),/发言者/);
+assert.throws(()=>scene.parse(raw,sameNameCast,true),/开场处境/);
+window._wechatUid='11';
+const scoped=await window.WanWanMemory.getEnsembleEvidence([{...turn,id:8,ownerUid:11,role:'assistant',createdAt:1200,presentCharIds:[1,2]}],1,11,2000);
+assert.equal(scoped.length,1);assert.equal(scoped[0].speakerId,2);
+assert.doesNotMatch(scoped[0].content,/内心话/);
+assert.equal(scene.storedTurns({...turn,content:'手动编辑后'}),null);
+console.log('PASS 群像同名角色按类型化ID区分、缺失前情及错误ID不落库、记忆沿用实际发言人');
