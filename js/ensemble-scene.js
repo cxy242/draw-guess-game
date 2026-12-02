@@ -27,10 +27,79 @@
     return [candidates[0].char.id];
   }
 
+  function userReplyTargets(text, cast) {
+    const names = new Map();
+    for (const {char} of cast) {
+      for (const name of [char.nick,char.name,char.wechatName].filter(Boolean)) {
+        if (names.has(name) && names.get(name) !== char.id) names.set(name,null);
+        else names.set(name,char.id);
+      }
+    }
+    const targets = new Set();
+    const uniqueNames = [...names.keys()].filter(name => names.get(name) != null).sort((a,b) => b.length-a.length);
+    let addressed = [];
+    const dialogue = String(text || '').trim().replace(/^(?:“([^”]+)”|「([^」]+)」)$/u,'$1$2')
+      .replace(/“[^”]*”|「[^」]*」|（[^）]*）|\([^)]*\)/gu,'');
+    for (const part of dialogue.match(/[^，,。；;！!？?\n]+[！？!?]?/gu) || []) {
+      let line = part.trim();
+      const namesOnly = line.split(/、|或者|以及|和|跟|与/u).map(name => names.get(name.trim()));
+      if (namesOnly.every(id => id != null)) {
+        addressed.push(...namesOnly);
+        continue;
+      }
+      const directName = uniqueNames.find(name => line.startsWith(name+'你'));
+      if (directName) {
+        addressed.push(names.get(directName));
+        line = line.slice(directName.length);
+      }
+      line = line.replace(/^(?:那不如|那就|那|要不然|要不|不如|接下来|所以|现在)\s*/u,'');
+      const question = /[？?]$|(?:吗|么|如何|怎么样|好不好|行不行|对不对)[呀啊呢]?[！!]?$/u.test(line) ||
+        /^(?:你(?:们|俩)?)?(?:还)?(?:愿不愿意|能不能|可不可以|要不要|想不想|去不去)/u.test(line);
+      const invitation = /(?:^|[就也])(?:我们|咱们|大家|你们|你俩|你们俩|两位).+[吧呀呗][！!]?$/u.test(line) ||
+        /^(?:愿不愿意|能不能|可不可以|要不要|想不想)?(?:(?:跟|和)我)?(?:一起|一块)(?:去|来|走|回|坐|吃|看|聊|等|玩|出发|过去|留下).*(?:吧|呀|呗|吗|么|？|\?)[！!]?$/u.test(line);
+      const direct = /^(?:请|麻烦)?(?:你们俩|你们|你俩|你二位|两位|大家|咱们|我们)/u.test(line);
+      const request = /^(?:请|麻烦)(?:你们俩|你们|你俩|你|两位|大家)?(?:回答|告诉|帮|过来|等一下|等我|跟我|和我)/u.test(line);
+      if (question || invitation || request) {
+        if (addressed.length) addressed.forEach(id => targets.add(id));
+        else if (invitation || direct) cast.forEach(({char}) => targets.add(char.id));
+      }
+      addressed = [];
+    }
+    return [...targets];
+  }
+
   function canHear(line, turn, actorId) {
     if (turn.speakerId === actorId) return true;
     if (line.kind === 'thought') return false;
     return !Array.isArray(line.privateTo) || line.privateTo.includes(actorId);
+  }
+
+  function cueFor(turn, recipientId) {
+    return turn.lines.filter(line => ['speech','action'].includes(line.kind) && canHear(line,turn,recipientId))
+      .map(line => line.text).join('\n');
+  }
+
+  // Only public directions set the shared scene. Memories, questions and private dialogue cannot move it.
+  function sceneFrame(rows) {
+    const frame = {location:null,timeOfDay:null};
+    for (const row of rows) {
+      if (row.role !== 'user' || Array.isArray(row.storyUserAudience)) continue;
+      const content = String(row.content || '');
+      if (/^[“「]/.test(content.trim())) continue;
+      let recalling = false;
+      for (const clause of content.split(/[，,。；;！!？?\n]/u)) {
+        const part = clause.trim().replace(/^[(（]|[)）]$/g,'').trim();
+        recalling ||= /回忆|想起|记得|当时|曾经|昨天|那天|上次|梦里/.test(part);
+        if (recalling) continue;
+        const time = /^(?:(?:场景时间|时间)\s*[：:]|(?:现在|此刻)(?:已经|正)?(?:是|到)?)[ \t]*(早上|清晨|上午|中午|午后|下午|傍晚|晚上|夜里|深夜|凌晨)(?:了)?$/u.exec(part);
+        if (time) frame.timeOfDay = time[1];
+        const place = /^(?:(?:地点|场景地点)\s*[：:]|(?:现在|此刻)?(?:我们|三人|两人|大家|所有人)(?:都)?(?:来到了?|走到了?|到了|在|位于)|(?:现在|此刻)(?:都)?在)([^：:“”「」?？]{1,45})$/u.exec(part);
+        if (place && !/(?:吗|么|哪里|哪儿|何处|是不是|是否|的人|还是)/u.test(place[1]) && !/[？?]/u.test(content)) {
+          frame.location = place[1].trim();
+        }
+      }
+    }
+    return frame;
   }
 
   function serialize(turns) { return transcript(turns); }
@@ -131,6 +200,7 @@
           throw Error('群像发言类型有误');
         }
         const ownLine = { kind:line.kind, text };
+        if (line.toUser === true && ['speech','action'].includes(line.kind)) ownLine.toUser = true;
         if (['speech','action'].includes(line.kind) && Object.hasOwn(line,'privateTo')) {
           if (!Array.isArray(line.privateTo) || line.privateTo.some(recipient => !people.has(recipient))) {
             throw Error('无法确认私下行动的知情范围');
@@ -201,5 +271,5 @@
     return [...selected];
   }
 
-  root.EnsembleScene = {serialize,userAudience,canHear,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
+  root.EnsembleScene = {serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
 })(window);

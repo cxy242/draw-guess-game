@@ -457,42 +457,66 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
     story:window.TimeWorld?.getNow?.() ?? Date.now(), real:Date.now(),
     timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone, session
   };
-  const userLine = !replaceRow && text ? preceding.findLast(row => row.role === 'user' && row.content === text) : null;
+  const latest = preceding.at(-1);
+  const userLine = latest?.role === 'user' && (!replaceRow || !interaction.autonomous) ? latest : null;
+  const userText = userLine?.content;
   const audience = userLine?.storyUserAudience;
-  const pending = interaction.pending?.cue && (!Array.isArray(audience) || audience.includes(interaction.pending.to))
+  const shared = !Array.isArray(audience);
+  const requiredReplies = shared ? S.userReplyTargets(userText,cast) : [];
+  const frame = S.sceneFrame(preceding);
+  const pending = !requiredReplies.length && interaction.pending?.cue && (!Array.isArray(audience) || audience.includes(interaction.pending.to))
     ? interaction.pending : null;
   const records = await A.collect(db,owner,cast,preceding,clock);
   assertScene();
   const due = cast.flatMap(({char}) => A.eligible(records.get(char.id))).sort((a,b) =>
     a.day.localeCompare(b.day) || a.minutes-b.minutes || a.recordedAt-b.recordedAt);
-  const named = text && cast.filter(({char}) => [char.nick,char.name,char.wechatName].some(n => n && text.includes(n)));
+  const named = userText && cast.filter(({char}) => [char.nick,char.name,char.wechatName].some(n => n && userText.includes(n)));
   const prior = preceding.flatMap(row => S.storedTurns(row) || []);
   const lastSeen = new Map(prior.map((turn,index) => [turn.speakerId,index]));
   const idle = cast.reduce((a,b) => (lastSeen.get(a.char.id) ?? -1) <= (lastSeen.get(b.char.id) ?? -1) ? a : b);
-  const firstId = audience?.[0] ?? pending?.to ?? (named?.length === 1 ? named[0].char.id : due[0]?.actorId ?? idle.char.id);
-  const output = [];
+  const groupContext = '\n【同一场见面】' + JSON.stringify(frame) +
+    '。这轮所有在场角色共享同一地点、时段和连续动作。' +
+    (frame.location ? '地点已经确定，在这个地点内行动。' : '地点尚未交代，保持在当前会面现场，使用相对位置，不编造具体地名或突然换场。') +
+    (frame.timeOfDay ? '用户给出的时段用于现场描写，系统时钟仍用于计算计划日期。' : '') +
+    '。提起某人的旧事只是话题，现场其他角色仍然在场，不能跳到回忆发生的地点。';
+  const preferred = pending?.to ?? (named?.length === 1 ? named[0].char.id : due[0]?.actorId ?? idle.char.id);
+  const firstId = audience?.[0] ?? (requiredReplies.length && !requiredReplies.includes(preferred) ? requiredReplies[0] : preferred);
   const updates = [];
   const roster = cast.map(({char}) => ({id:char.id,name:chName(char)}));
 
-  async function play(actorId, cue, mustAddress) {
+  async function play(actorId, cue) {
     const actor = cast.find(c => c.char.id === actorId);
     const record = records.get(actorId) || {knowledge:[],plans:[]};
     const plan = A.eligible(record).find(p => !cue || p.targetId === cue.from);
     const anchor = cue?.from ?? plan?.targetId;
+    const mustReply = requiredReplies.includes(actorId);
     const history = await window.WanWanMemory.getEnsembleEvidence(preceding.slice(-24),actorId,owner,clock.story);
     const messages = history.slice(-36).map(row => ({
       role:row.role === 'user' ? 'user' : 'assistant',
       content:row.speakerName + '：' + row.content, createdAt:row.createdAt
     }));
     let system = await buildGroupPrompt([actor],'meet',null,messages,session,cast,record);
+    system += groupContext;
     system += '\n【独立角色回合】只扮演 ' + JSON.stringify({id:actorId,name:chName(actor.char)}) +
       '。其他角色的经历没有提供时，保持未知。关系网中的主观印象是你自己的判断；传闻不是事实。' +
       '\n在场名单（仅姓名与ID）：' + JSON.stringify(roster) +
       '\n只返回JSON {"turns":[{"speakerId":你的原始ID,"targetId":互动对象ID,"lines":[{"kind":"speech","text":"台词"}]}]}。只生成你自己的一个行动段，不能替对方或用户发言或决定结果。' +
       '动作写action，独白写thought，说话写speech。私下说给指定在场角色时给speech加privateTo：[听到的角色ID]，只有少数人看到的动作也可加这个字段。小声只告诉用户时填[]；公开台词和动作省略privateTo。' +
-      '如果直接对用户说话则省略targetId；群像并不要求每次谈论用户。动作和话语要有具体对象与后果。';
+      '如果只对用户说话则省略targetId；群像并不要求每次谈论用户。动作和话语要有具体对象与后果。';
+    if (shared && !cue) system += '\n你在开启同一轮见面互动，至少留出一句其他角色听得到的话或一个看得见的动作，让他们有东西可接。直接与某位角色互动时填写 targetId。';
     if (cue) {
-      system += '\n【你刚听到或看到的动作】' + JSON.stringify(cue) + '。就这个动作作出自己的决定，不提前代写对方的反应。';
+      system += (mustReply && requiredReplies.length > 1
+        ? '\n【另一位角色本轮的表态与待接续动作】'
+        : '\n【你刚听到或看到的动作】') + JSON.stringify(cue) +
+        '。你们仍在同一个现场。接住这位角色的说法或动作，继续讨论或一起行动，可把用户也带入接下来的互动。不要提前代写别人的反应。' +
+        '。本段必须有对角色 ' + JSON.stringify(anchor) + ' 可见的动作或台词，turns[0].targetId 使用它。';
+    }
+    if (mustReply) {
+      system += '\n【先回应用户】用户这句话也在问你或邀请你。turns[0].lines 的第一行必须直接对用户回答、表态或用可见动作明确作答，并在这一行加 "toUser":true。' +
+        '答案由你自己的性格、态度与计划决定，可以同意、拒绝或提出条件。其他需要回答的人会先各自表态，之后才继续角色之间的行动。先作答时不要把待接续动作当作已经发生。' +
+        '后续台词和动作不要再标 toUser，可以继续和角色、用户一起交流。未得到同意之前不要替别人答应，也不要直接写所有人已经出发。';
+    } else if (userText) {
+      system += '\n用户若在对你提问或让你做决定，给出自然回应；只是在描述场景、转述旧事，或问题是问另一人时，按现场自然接戏。';
     }
     if (plan) {
       system += '\n【到期的个人计划】' + JSON.stringify({id:plan.id,targetId:plan.targetId,quote:plan.quote,day:plan.day,phase:plan.phase}) +
@@ -504,22 +528,28 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
     const waiting = (record?.plans || []).filter(plan => plan.phase === 'waiting').slice(0,4);
     if (waiting.length) system += '\n【尚未到时的安排】这些安排仍在等待条件，不提前兑现：' +
       JSON.stringify(waiting.map(({quote,day,targetId}) => ({quote,day,targetId})));
-    if (mustAddress && anchor != null) system += '\n本段必须有对角色 ' + JSON.stringify(anchor) + ' 可见的动作或台词，turns[0].targetId 使用它。';
-    else if (mustAddress) system += '\n本段必须明确面向一位在场角色发起可以接续的动作或说话，填写其 targetId。';
-    if (text && (!Array.isArray(audience) || audience.includes(actorId))) system += '\n【用户本轮发言或剧情要求】' + JSON.stringify(text) + '。尊重用户已明确的剧情安排，仍按自身关系和计划作决定。';
+    if (userText && (shared || audience.includes(actorId))) system += '\n【用户本轮发言或剧情要求】' + JSON.stringify(userText) + '。尊重用户已明确的剧情安排，仍按自身关系和计划作决定。';
+    if (replaceRow && text) system += '\n【本轮演出指令】' + JSON.stringify(text);
     messages.push({role:'user',content:'根据当前时钟、你知道的证据和现场变化，演出你的这一步。'});
     assertScene();
     const parse = raw => {
       const result = S.parse(raw,cast,false,{autonomous:false});
       const turn = result.sceneTurns[0];
       if (result.sceneTurns.length !== 1 || turn.speakerId !== actorId) throw Error('角色回复跨越了自己的行动范围');
-      const publicCue = turn.targetId == null ? '' : turn.lines.filter(line => ['speech','action'].includes(line.kind) &&
-        S.canHear(line,turn,turn.targetId)).map(line => line.text).join('\n');
-      if (mustAddress && (!publicCue || anchor != null && turn.targetId !== anchor)) throw Error('角色没有向应回应的人作出明确动作或回答');
+      if (mustReply && (!turn.lines[0].toUser || Array.isArray(turn.lines[0].privateTo) || turn.lines.slice(1).some(line => line.toUser))) {
+        throw Error(chName(actor.char) + ' 没有先明确回应用户');
+      }
+      const followup = mustReply ? {...turn,lines:turn.lines.slice(1)} : turn;
+      // The responder has one actual interlocutor; bind that ID even if the model leaves it out.
+      if (cue && turn.targetId == null && S.cueFor(followup,anchor)) turn.targetId = anchor;
+      if (cue && (turn.targetId !== anchor || !S.cueFor(followup,anchor))) throw Error('角色没有接住对方刚才的动作或台词');
+      if (shared && !cue && !roster.some(person => person.id !== actorId && S.cueFor(turn,person.id))) {
+        throw Error('第一段没有其他在场角色能接续的动作或台词');
+      }
       const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
-      const update = A.ownOutcome(data.planOutcome,plan,turn,clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
+      const update = A.ownOutcome(data.planOutcome,plan,{...followup,targetId:turn.targetId},clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
       if (plan && !update) throw Error('角色没有处理已到时的个人安排，请重新生成');
-      return {turn,update,publicCue};
+      return {turn,update};
     };
     const raw = await window.callAI(messages,{
       system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,maxTokens:4200,
@@ -531,27 +561,37 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
     return parse(raw);
   }
 
-  const first = await play(firstId,pending,Boolean(pending || interaction.autonomous));
-  output.push(first.turn);
+  const first = await play(firstId,pending);
+  const turns = [first.turn];
   if (first.update) updates.push(first.update);
-  let handoff = null;
   if (pending && first.turn.targetId === pending.from) first.turn.replyTo = 'previous';
-  // A responder taking an inherited handoff completes the current turn; don't restart a loop.
-  if (!pending && first.publicCue) {
-    try {
-      const second = await play(first.turn.targetId,{from:firstId,to:first.turn.targetId,cue:first.publicCue},true);
-      output.push({...second.turn,replyTo:0});
-      if (second.update) updates.push(second.update);
-    } catch (error) {
-      assertScene();
-      handoff = 0;
-      console.warn('[ensemble] 对方尚未回应，保留已完成的角色段落',error.message);
-      window.toast?.('已保存第一位角色的行动，再点「推进角色互动」让对方接续');
+
+  if (shared) {
+    const witnesses = roster.filter(person => person.id !== firstId && S.cueFor(first.turn,person.id));
+    const addressed = witnesses.filter(person => requiredReplies.includes(person.id));
+    const candidates = addressed.length ? addressed : witnesses;
+    const partner = candidates.find(person => person.id === first.turn.targetId)
+      || candidates.find(person => person.id === pending?.from)
+      || candidates.find(person => due.some(plan => plan.actorId === person.id && plan.targetId === firstId))
+      || candidates.reduce((a,b) => (lastSeen.get(a.id) ?? -1) <= (lastSeen.get(b.id) ?? -1) ? a : b);
+    const replyingIds = [partner.id,...requiredReplies.filter(id => id !== firstId && id !== partner.id)];
+    for (const id of replyingIds) {
+      const next = await play(id,{from:firstId,to:id,cue:S.cueFor(first.turn,id)});
+      turns.push({...next.turn,replyTo:0});
+      if (next.update) updates.push(next.update);
     }
   }
+  let output = turns;
+  if (requiredReplies.length > 1) {
+    const answers = turns.map(({speakerId,name,lines}) => ({speakerId,name,lines:[lines[0]]}));
+    const rest = turns.map(turn => ({...turn,lines:turn.lines.slice(1)}));
+    output = [...answers,...rest.filter(turn => turn.lines.length).map(turn => turn.replyTo === 0
+      ? {...turn,replyTo:rest[0].lines.length ? answers.length : 0}
+      : turn)];
+  }
   return {
-    content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:handoff,
-    sceneAutonomous:interaction.autonomous,storyPlanUpdates:updates
+    content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:null,
+    sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates
   };
 }
 
@@ -628,7 +668,7 @@ async function runEnsembleTurn(page, input) {
     await addMsg(page, 'assistant', result.content, result);
   } catch (error) {
     console.error('[ensemble] generation:', error);
-    window.toast?.(error.message || '群像生成失败');
+    window.toast?.((error.message || '群像生成失败') + '。可点「推进角色互动」再试。');
   } finally {
     state.sending = false;
     if (state === _state) hideTyping(page);

@@ -98,3 +98,37 @@ console.log('PASS 个人计划按原话日期和虚拟时钟到期、对象缺�
 assert.deepEqual(Array.from(scene.userAudience('我悄悄对小星说：这一句只给你。',[{char:people[1]},{char:people[2]}])),[2]);
 assert.throws(()=>scene.userAudience('我悄悄对同名说：保密',sameNameCast),/无法确认/);
 assert.throws(()=>scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'把信藏进柜子。',privateTo:'2'}]}),sameNameCast,false),/知情范围/);
+
+const sameScene=scene.sceneFrame([
+ {role:'user',content:'地点：教室。'},
+ {role:'user',content:'现在是早上。'},
+ {role:'user',content:'我记得上次我们在礼堂。'},
+ {role:'user',content:'地点：图书馆。',storyUserAudience:[1]}
+]);
+assert.equal(sameScene.location,'教室');
+assert.equal(sameScene.timeOfDay,'早上');
+assert.equal(scene.sceneFrame([{role:'user',content:'我们到了图书馆。'}]).location,'图书馆');
+assert.equal(scene.sceneFrame([{role:'user',content:'我们在礼堂吗？'}]).location,null);
+const privateCue={speakerId:1,lines:[{kind:'thought',text:'此处是心声'},{kind:'speech',text:'悄悄话',privateTo:[2]},{kind:'action',text:'推开门'}]};
+assert.equal(scene.cueFor(privateCue,3),'推开门');
+assert.equal(scene.cueFor(privateCue,2),'悄悄话\n推开门');
+console.log('PASS 群像共享地点与时段，回忆和悄悄话不换场，接话只携带角色能感知的内容');
+
+const meetingCast=['阿月','小北','阿南'].map((name,i)=>({char:{id:i+1,name}}));
+for (const [utterance,ids] of [
+  ['那我们一起去吧。',[1,2,3]],
+  ['小北、阿月，那我们一起去吧。',[2,1]],
+  ['阿月，你记得上次在礼堂发生的事吗？',[1]],
+  ['小北你愿意和我一起去吗？',[2]],
+  ['接下来我们去哪儿？',[1,2,3]],
+  ['能不能一起去呀？',[1,2,3]],
+  ['大家觉得怎么样',[1,2,3]],
+  ['现在是早上。',[]],
+  ['你们继续说。',[]],
+  ['我记得他说过“那我们一起去吧”。',[]]
+]) assert.deepEqual(Array.from(scene.userReplyTargets(utterance,meetingCast)),ids,utterance);
+const answerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'朝用户点头。',toUser:true}]}),meetingCast,false);
+assert.equal(answerTurn.sceneTurns[0].lines[0].toUser,true);
+const innerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'thought',text:'心里同意。',toUser:true}]}),meetingCast,false);
+assert.equal(innerTurn.sceneTurns[0].lines[0].toUser,undefined);
+console.log('PASS 群像辨别集体邀请、点名提问、场景说明与转述，心声不能当作对用户的回答');
