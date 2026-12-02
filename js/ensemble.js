@@ -1,10 +1,4 @@
-// ensemble.js - 群像模块（一体化）
-// 参考：SillyTavern group-chats.js 架构
-// 功能：账号选择、角色多选、见面模式、剧本模式、动态人员
-
 window.showEnsemblePage = async function() {
-  if (!window._wechatUid) { window.toast && window.toast('请先登录微信账号'); return; }
-  window.toast && window.toast('群像打开中...');
   try {
     var old = document.getElementById('ens-page');
     if (old) old.remove();
@@ -14,7 +8,7 @@ window.showEnsemblePage = async function() {
     page.className = 'full-page ens-page';
     page.innerHTML =
       '<div class="ens-header">' +
-        '<button class="ens-header-back" id="ens-back"><i class="fa fa-angle-left"></i></button>' +
+        '<button class="ens-header-back" id="ens-back" type="button" aria-label="返回"><i class="ens-icon ens-icon--back" aria-hidden="true"></i></button>' +
         '<span class="ens-header-title" id="ens-title">群像</span>' +
       '</div>' +
       '<div class="ens-body" id="ens-body"></div>';
@@ -23,36 +17,9 @@ window.showEnsemblePage = async function() {
     if (backBtn) backBtn.onclick = function() { handleBack(page); };
     window.openPage(page);
 
-    // Load user avatar and name from database
-    try {
-      var uid = window._wechatUid;
-      if (uid) {
-        _state.uid = uid;
-        var user = await window.getCharacter(uid);
-        if (user) {
-          _state.userName = user.name || user.nick || '\u6211';
-          _state.userAvatar = user.avatar || '';
-        }
-      }
-    } catch(e) { console.warn('[ensemble] load user:', e); }
-
-    // Check for active session (temporary exit auto-resume)
-    var activeSession = null;
-    try { activeSession = JSON.parse(localStorage.getItem('ensemble_active_session') || 'null'); } catch(e) {}
-    if (activeSession && uid && String(activeSession.uid) === String(uid) && activeSession.chars && activeSession.chars.length) {
-      // Auto-resume: reload characters and enter chat
-      var reloadedChars = [];
-      try {
-        var fullChars = await Promise.all(activeSession.chars.map(function(c) { return window.getCharacter(c.id); }));
-        reloadedChars = fullChars.filter(function(ch) { return ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid)); }).map(function(ch) { return { char: ch }; });
-      } catch(e) {}
-      if (reloadedChars.length) {
-        _state._historyLoaded = false;
-        enterMeet(page, activeSession.uid, reloadedChars, activeSession.sessionId);
-        return;
-      }
-    }
-
+    _state = {};
+    await waitForDB();
+    if (!page.isConnected || page.classList.contains('is-closing')) return;
     await renderAccounts(page);
   } catch(e) {
     console.error('[ensemble] open error:', e);
@@ -64,7 +31,8 @@ window.showEnsemblePage = async function() {
 var _state = {};
 document.addEventListener('wanwan-wechat-identity-changed', function() {
   var page = document.getElementById('ens-page');
-  if (page) page.remove();
+  if (!page || _state.view === 'accounts' || String(_state.uid) === String(window._wechatUid)) return;
+  page.remove();
   _state = {};
 });
 
@@ -99,11 +67,14 @@ function showExitModal(page) {
   overlay.onclick = close;
 
   modal.querySelector('#exit-temp').onclick = function() {
-    // Temporary exit: save session to localStorage, close page
-    // Re-opening will auto-resume
+    if (_state.sending || _state.summaryPending) {
+      window.toast?.('请等本轮生成和保存完成');
+      return;
+    }
+    // Save the session under this identity for the picker’s resume option.
     close();
     try {
-      localStorage.setItem('ensemble_active_session', JSON.stringify({
+      localStorage.setItem('ensemble_active_session:'+_state.uid, JSON.stringify({
         uid: _state.uid,
         chars: (_state.chars || []).map(function(c) { return { id: c.char.id, name: chName(c.char) }; }),
         currentIds: (_state.current || []).map(function(c) { return c.char.id; }),
@@ -115,30 +86,19 @@ function showExitModal(page) {
   };
 
   modal.querySelector('#exit-save').onclick = async function() {
-    // Direct exit: save to history, close page
-    // Re-opening goes to account selection
+    if (_state.sending || _state.summaryPending) {
+      window.toast?.('请等本轮生成和保存完成');
+      return;
+    }
     close();
     try {
-      localStorage.removeItem('ensemble_active_session');
-      if (_state.uid && db.offlineChats) {
-        var charNames = (_state.current || []).map(function(c) { return chName(c.char); }).join('\u3001');
-        var now = Date.now();
-        await db.config.put({
-          key: 'ensemble_history_' + now,
-          value: {
-            uid: _state.uid,
-            chars: (_state.chars || []).map(function(c) { return { id: c.char.id, name: chName(c.char) }; }),
-        currentIds: (_state.current || []).map(function(c) { return c.char.id; }),
-            mode: _state.mode || 'meet',
-            charNames: charNames,
-            endedAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
-            msgCount: (_state.history || []).length
-          }
-        });
-      }
-    } catch(e) { console.error('[ensemble] save history:', e); }
-    _state._historyLoaded = false;
-    window.closePage('ens-page');
+      const state = _state;
+      await clearChatHistory();
+      clearSavedEnsembleSession(state.uid);
+      if (_state === state) window.closePage('ens-page');
+    } catch (error) {
+      window.toast?.(error.message || '群像记录归档失败');
+    }
   };
 }
 
@@ -189,100 +149,147 @@ function userAvatarHtml(user) {
 
 // ===== 账号选择 =====
 async function renderAccounts(page) {
-  setState(page, { view: 'accounts' });
+  _state = {view:'accounts'};
   setTitle(page, '群像');
   var body = page.querySelector('#ens-body');
   if (!body) return;
-  body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
+  body.innerHTML = '<div class="miss-loading"><i class="ens-icon ens-icon--busy" aria-hidden="true"></i></div>';
 
-  var users = (await db.characters.where('type').equals('user').toArray()).filter(function(u) { return String(u.id) === String(window._wechatUid || ''); });
-  users.sort(function(a,b) { return (b.id||0)-(a.id||0); });
+  const view = _state;
+  const users = (await db.characters.where('type').equals('user').toArray())
+    .filter(user => !user.deleted && !user.isDeleted);
+  if (!page.isConnected || view !== _state) return;
+  users.sort((a,b) => Number(String(b.id)===String(window._wechatUid)) -
+    Number(String(a.id)===String(window._wechatUid)) || (Number(b.id)||0)-(Number(a.id)||0));
 
   if (!users.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
-        '<div class="ens-empty-icon"><i class="fa fa-user-plus"></i></div>' +
-        '<div class="ens-empty-title">请先登录微信账号</div>' +
-        '<div class="ens-empty-desc">登录后使用当前身份进入群像</div>' +
+        '<div class="ens-empty-icon"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></div>' +
+        '<div class="ens-empty-title">还没有用户身份</div>' +
+        '<div class="ens-empty-desc">在角色档案创建一个 USER 身份后，就可以来这里选择。</div>' +
+        '<button class="btn-pill" id="ens-create-profile" type="button">打开角色档案</button>' +
       '</div>';
+    body.querySelector('#ens-create-profile').onclick = openEnsembleProfiles;
     return;
   }
 
   var h =
     '<div class="ens-page-header">' +
-      '<div class="ens-page-icon"><i class="fa-solid fa-users-viewfinder"></i></div>' +
+      '<div class="ens-page-icon"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></div>' +
       '<div class="ens-page-title">选择身份</div>' +
-      '<div class="ens-page-desc">选择微信账号开始群像</div>' +
+      '<div class="ens-page-desc">选择你要扮演的用户身份</div>' +
     '</div>' +
     '<div class="miss-list">';
-  users.forEach(function(u) {
+  users.forEach(function(u, index) {
     h +=
-      '<button class="miss-row" data-uid="' + u.id + '">' +
+      '<button class="miss-row" type="button" data-user-index="' + index + '">' +
         '<div class="miss-avatar">' + avatarHtml(u.avatar, u.name) + '</div>' +
         '<div class="miss-row-main">' +
           '<div class="miss-row-title">' + esc(u.name) + '</div>' +
-          '<div class="miss-row-sub">' + esc(u.description || '微信账号') + '</div>' +
+          '<div class="miss-row-sub">' + esc(u.description || '用户身份') + '</div>' +
         '</div>' +
-        '<i class="fa fa-angle-right"></i>' +
+        '<i class="ens-icon ens-icon--next" aria-hidden="true"></i>' +
       '</button>';
   });
   h += '</div>';
   body.innerHTML = h;
 
-  body.querySelectorAll('.miss-row').forEach(function(r) {
-    r.onclick = function() {
-      var uid = parseInt(r.dataset.uid);
-      var u = users.find(function(x) { return x.id === uid; });
-      _state.userName = u ? (u.name || '我') : '我';
-      _state.userAvatar = u ? (u.avatar || '') : '';
-      renderChars(page, uid);
+  const buttons = [...body.querySelectorAll('[data-user-index]')];
+  for (const button of buttons) {
+    button.onclick = async function() {
+      buttons.forEach(item => { item.disabled = true; });
+      try {
+        const user = await window.selectLocalPhoneIdentity(users[Number(button.dataset.userIndex)].id,
+          () => page.isConnected && !page.classList.contains('is-closing') && _state === view);
+        if (!user) return;
+        await renderChars(page,user.id);
+      } catch (error) {
+        window.toast?.(error.message || '无法选择此身份');
+        if (page.isConnected) buttons.forEach(item => { item.disabled = false; });
+      }
     };
-  });
+  }
+}
+
+function openEnsembleProfiles() {
+  window.closePage('ens-page');
+  window.showCharacterPage?.();
+}
+
+function savedEnsembleSession(uid) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('ensemble_active_session:'+uid) ||
+      localStorage.getItem('ensemble_active_session') || 'null');
+    return saved && String(saved.uid) === String(uid) ? saved : null;
+  } catch { return null; }
+}
+
+function clearSavedEnsembleSession(uid) {
+  const saved = savedEnsembleSession(uid);
+  localStorage.removeItem('ensemble_active_session:'+uid);
+  if (saved) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('ensemble_active_session') || 'null');
+      if (legacy && String(legacy.uid) === String(uid)) localStorage.removeItem('ensemble_active_session');
+    } catch {}
+  }
 }
 
 // ===== 角色选择 =====
 async function renderChars(page, uid) {
-  if (!window._wechatUid || String(uid) !== String(window._wechatUid)) throw new Error('当前微信账号已切换');
-  setState(page, { view: 'chars', uid: uid });
+  if (!window._wechatUid || String(uid) !== String(window._wechatUid)) throw Error('当前身份已切换');
+  setState(page, {view:'chars',uid});
+  const view = _state;
   setTitle(page, '选择角色');
-  var body = page.querySelector('#ens-body');
+  const body = page.querySelector('#ens-body');
   if (!body) return;
-  body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
+  body.innerHTML = '<div class="miss-loading"><i class="ens-icon ens-icon--busy" aria-hidden="true"></i></div>';
 
-  var chats = (await db.chats.toArray()).filter(function(c) { return String(c.ownerUid) === String(uid); });
-  var items = [];
-  for (var i = 0; i < chats.length; i++) {
-    var ch = await window.getCharacter(chats[i].charId);
-    if (ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid))) items.push({ chat: chats[i], char: ch });
-  }
-
+  const [user,profiles] = await Promise.all([
+    db.characters.get(uid),db.characters.where('type').anyOf(['char','npc']).toArray()
+  ]);
+  if (!page.isConnected || _state !== view || String(window._wechatUid) !== String(uid)) return;
+  _state.userName = user?.nick || user?.name || '我';
+  _state.userAvatar = user?.avatar || '';
+  const items = profiles
+    .filter(ch => !ch.deleted && !ch.isDeleted && (ch.ownerUid == null || ch.ownerUid === '' || String(ch.ownerUid) === String(uid)))
+    .sort((a,b) => chName(a).localeCompare(chName(b),'zh-CN'))
+    .map(char => ({char}));
+  const saved = savedEnsembleSession(uid);
+  const resumeCast = Array.isArray(saved?.chars) && saved.sessionId
+    ? saved.chars.map(record => items.find(item => item.char.id === record.id)) : [];
+  const canResume = resumeCast.length > 0 && resumeCast.every(Boolean);
   if (!items.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
-        '<div class="ens-empty-icon"><i class="fa fa-user-group"></i></div>' +
+        '<div class="ens-empty-icon"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></div>' +
         '<div class="ens-empty-title">还没有角色</div>' +
-        '<div class="ens-empty-desc">请先在微信里和角色建立私聊</div>' +
+        '<div class="ens-empty-desc">在角色档案创建角色后，即可直接邀请见面。</div>' +
+        '<button class="btn-pill" id="ens-create-character" type="button">打开角色档案</button>' +
       '</div>';
+    body.querySelector('#ens-create-character').onclick = openEnsembleProfiles;
     return;
   }
 
-  var sel = {};
+  const selected = new Set();
   var h =
     '<div class="ens-page-header">' +
-      '<div class="ens-page-icon"><i class="fa-solid fa-user-group"></i></div>' +
+      '<div class="ens-page-icon"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></div>' +
       '<div class="ens-page-title">选择角色</div>' +
-      '<div class="ens-page-desc">可多选，至少选一个</div>' +
+      '<div class="ens-page-desc">以 ' + esc(_state.userName) + ' 的身份见面，可多选</div>' +
     '</div>' +
+    (canResume ? '<div class="ens-confirm-bar"><button class="btn-ghost" type="button" id="ens-resume">继续上次群像</button></div>' : '') +
     '<div class="miss-list">';
-  items.forEach(function(it) {
+  items.forEach(function(it,index) {
     h +=
-      '<button class="miss-row ens-char-row" data-cid="' + it.char.id + '">' +
+      '<button class="miss-row ens-char-row" type="button" data-char-index="' + index + '" aria-pressed="false">' +
         '<div class="miss-avatar">' + avatarHtml(it.char.avatar, chName(it.char)) + '</div>' +
         '<div class="miss-row-main">' +
           '<div class="miss-row-title">' + esc(chName(it.char)) + '</div>' +
           '<div class="miss-row-sub">' + esc((it.char.description || '').slice(0, 40)) + '</div>' +
         '</div>' +
-        '<div class="ens-check"><i class="fa fa-check" style="display:none"></i></div>' +
+        '<div class="ens-check"><i class="ens-icon ens-icon--check" aria-hidden="true" style="display:none"></i></div>' +
       '</button>';
   });
   h +=
@@ -290,32 +297,27 @@ async function renderChars(page, uid) {
     '<div class="ens-confirm-bar"><button class="btn-pill" id="ens-confirm" disabled>确认选择</button></div>';
   body.innerHTML = h;
 
-  body.querySelectorAll('.ens-char-row').forEach(function(r) {
-    r.onclick = function() {
-      var cid = parseInt(r.dataset.cid);
-      var ci = r.querySelector('.ens-check i');
-      if (sel[cid]) {
-        delete sel[cid];
-        if (ci) ci.style.display = 'none';
-        r.classList.remove('selected');
-      } else {
-        var it = items.find(function(x) { return x.char.id === cid; });
-        sel[cid] = it;
-        if (ci) ci.style.display = 'inline';
-        r.classList.add('selected');
-      }
-      var confirmBtn = body.querySelector('#ens-confirm');
-      if (confirmBtn) confirmBtn.disabled = Object.keys(sel).length === 0;
+  const confirmBtn = body.querySelector('#ens-confirm');
+  body.querySelectorAll('.ens-char-row').forEach(function(row) {
+    row.onclick = function() {
+      const item = items[Number(row.dataset.charIndex)];
+      if (selected.has(item)) selected.delete(item);
+      else selected.add(item);
+      const checked = selected.has(item);
+      row.classList.toggle('selected',checked);
+      row.setAttribute('aria-pressed',String(checked));
+      const tick = row.querySelector('.ens-check i');
+      if (tick) tick.style.display = checked ? 'inline' : 'none';
+      confirmBtn.disabled = selected.size === 0;
     };
   });
-
-  var confirmBtn = body.querySelector('#ens-confirm');
-  if (confirmBtn) {
-    confirmBtn.onclick = function() {
-      var chars = Object.values(sel);
-      if (chars.length) renderModes(page, uid, chars);
-    };
-  }
+  confirmBtn.onclick = () => {
+    if (selected.size && _state === view) renderModes(page,uid,[...selected]);
+  };
+  const resume = body.querySelector('#ens-resume');
+  if (resume) resume.onclick = () => {
+    if (_state === view) enterMeet(page,uid,resumeCast,saved.sessionId,saved);
+  };
 }
 
 // ===== 模式选择 =====
@@ -328,27 +330,25 @@ async function renderModes(page, uid, chars) {
 
   body.innerHTML =
     '<div class="ens-page-header">' +
-      '<div class="ens-page-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>' +
+      '<div class="ens-page-icon"><i class="ens-icon ens-icon--spark" aria-hidden="true"></i></div>' +
       '<div class="ens-page-title">选择模式</div>' +
       '<div class="ens-page-desc">和 ' + esc(names) + ' 一起开始</div>' +
     '</div>' +
     '<div class="ens-mode-grid">' +
       '<button class="ens-mode-card" data-mode="meet">' +
-        '<div class="ens-mode-icon"><i class="fa-solid fa-people-group"></i></div>' +
+        '<div class="ens-mode-icon"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></div>' +
         '<div class="ens-mode-title">见面模式</div>' +
         '<div class="ens-mode-desc">多人实时聊天，支持动态增删</div>' +
       '</button>' +
       '<button class="ens-mode-card" data-mode="script">' +
-        '<div class="ens-mode-icon"><i class="fa-solid fa-book-open"></i></div>' +
+        '<div class="ens-mode-icon"><i class="ens-icon ens-icon--book" aria-hidden="true"></i></div>' +
         '<div class="ens-mode-title">剧本模式</div>' +
         '<div class="ens-mode-desc">AI生成剧本，进入故事世界</div>' +
       '</button>' +
-    '</div>';
-
     '</div>' +
     '<div class="ens-mode-grid" style="padding:0 16px 16px">' +
       '<button class="ens-mode-card" data-mode="history">' +
-        '<div class="ens-mode-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>' +
+        '<div class="ens-mode-icon"><i class="ens-icon ens-icon--clock" aria-hidden="true"></i></div>' +
         '<div class="ens-mode-title">\u5386\u53f2\u8bb0\u5f55</div>' +
         '<div class="ens-mode-desc">\u67e5\u770b\u4e4b\u524d\u7684\u7ebf\u4e0b\u804a\u5929</div>' +
       '</button>' +
@@ -364,10 +364,12 @@ async function renderModes(page, uid, chars) {
 }
 
 // ===== 见面模式 =====
-function enterMeet(page, uid, chars, sessionId) {
+function enterMeet(page, uid, chars, sessionId, saved) {
   // sessionId按"参与者组合"稳定生成：同一群人=同一会话，历史不丢
-  setState(page, { view: 'chat', mode: 'meet', uid: uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [] });
-  try { var saved=JSON.parse(localStorage.getItem('ensemble_active_session')||'null');if(saved&&saved.sessionId===sessionId&&Array.isArray(saved.currentIds))_state.current=chars.filter(function(c){return saved.currentIds.map(String).includes(String(c.char.id))}); } catch(e){}
+  setState(page, { view: 'chat', mode: 'meet', uid: uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
+  if (saved?.sessionId === sessionId && Array.isArray(saved?.currentIds)) {
+    _state.current = chars.filter(({char}) => saved.currentIds.includes(char.id));
+  }
   setTitle(page, '群像 · ' + chars.length + '人在线');
   renderChat(page);
 }
@@ -389,11 +391,11 @@ function renderChat(page) {
     '<div class="ens-chat">' +
       '<div class="ens-chat-log" id="ens-log"></div>' +
       '<div class="miss-compose">' +
-        '<button class="miss-end-meet" id="ens-phone" type="button" title="\u624b\u673a"><i class="fa fa-mobile-screen"></i></button>' +
-        '<button class="miss-end-meet" id="ens-cast" type="button" title="\u73b0\u573a\u4eba\u5458"><i class="fa-solid fa-users"></i></button>' +
+        '<button class="miss-end-meet" id="ens-phone" type="button" title="\u624b\u673a"><i class="ens-icon ens-icon--phone" aria-hidden="true"></i></button>' +
+        '<button class="miss-end-meet" id="ens-cast" type="button" title="\u73b0\u573a\u4eba\u5458"><i class="ens-icon ens-icon--people" aria-hidden="true"></i></button>' +
         '<textarea class="miss-input" id="ens-input" rows="1" placeholder="\u8bf4\u70b9\u4ec0\u4e48..."></textarea>' +
-        '<button class="miss-continue" id="ens-ai-gen" type="button" title="AI\u751f\u6210"><i class="fa-solid fa-wand-magic-sparkles"></i></button>' +
-        '<button class="miss-send" id="ens-send" type="button" title="\u53d1\u9001"><i class="fa-solid fa-paper-plane"></i></button>' +
+        '<button class="miss-continue" id="ens-ai-gen" type="button" title="推进角色互动" aria-label="推进角色互动"><i class="ens-icon ens-icon--spark" aria-hidden="true"></i></button>' +
+        '<button class="miss-send" id="ens-send" type="button" title="\u53d1\u9001"><i class="ens-icon ens-icon--send" aria-hidden="true"></i></button>' +
       '</div>' +
     '</div>';
 
@@ -410,11 +412,11 @@ function renderChat(page) {
       titleEl.outerHTML =
         '<span class="ens-header-title">' + esc(chars.map(function(c) { return chName(c.char); }).join('、')) + '</span>' +
         '<div class="ens-header-cast">' + castAvatars + '</div>' +
-        '<button class="ens-header-more" id="ens-settings-btn"><i class="fa-solid fa-ellipsis"></i></button>';
+        '<button class="ens-header-more" id="ens-settings-btn" type="button" aria-label="群像设置"><i class="ens-icon ens-icon--more" aria-hidden="true"></i></button>';
     }
     var settingsBtn = header.querySelector('#ens-settings-btn');
     if (settingsBtn) {
-      settingsBtn.onclick = function() { openEnsembleSettings(page, _state.uid, chars); };
+      settingsBtn.onclick = function() { if (!_state.sending) openEnsembleSettings(page, _state.uid, chars); };
     }
   }
 
@@ -427,7 +429,7 @@ function renderChat(page) {
   if (phone) phone.onclick = function() { if (window.showWechatPage) window.showWechatPage(); };
 
   var cast = body.querySelector('#ens-cast');
-  if (cast) cast.onclick = function() { showCastModal(page); };
+  if (cast) cast.onclick = function() { if (!_state.sending) showCastModal(page); };
 
   var input = body.querySelector('#ens-input');
   var sendBtn = body.querySelector('#ens-send');
@@ -447,83 +449,200 @@ function renderChat(page) {
   if (aiGenBtn) aiGenBtn.onclick = function() { doAIGenerate(page); };
 }
 
-// ===== AI生成 =====
-async function doAIGenerate(page) {
-  if (_state.sending) return;
-  _state.sending = true;
+// ===== 开场与续写 =====
+async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,interaction,assertScene}) {
+  const S = window.EnsembleScene;
+  const A = window.ActorStory;
+  const clock = {
+    story:window.TimeWorld?.getNow?.() ?? Date.now(), real:Date.now(),
+    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone, session
+  };
+  const userLine = !replaceRow && text ? preceding.findLast(row => row.role === 'user' && row.content === text) : null;
+  const audience = userLine?.storyUserAudience;
+  const pending = interaction.pending?.cue && (!Array.isArray(audience) || audience.includes(interaction.pending.to))
+    ? interaction.pending : null;
+  const records = await A.collect(db,owner,cast,preceding,clock);
+  assertScene();
+  const due = cast.flatMap(({char}) => A.eligible(records.get(char.id))).sort((a,b) =>
+    a.day.localeCompare(b.day) || a.minutes-b.minutes || a.recordedAt-b.recordedAt);
+  const named = text && cast.filter(({char}) => [char.nick,char.name,char.wechatName].some(n => n && text.includes(n)));
+  const prior = preceding.flatMap(row => S.storedTurns(row) || []);
+  const lastSeen = new Map(prior.map((turn,index) => [turn.speakerId,index]));
+  const idle = cast.reduce((a,b) => (lastSeen.get(a.char.id) ?? -1) <= (lastSeen.get(b.char.id) ?? -1) ? a : b);
+  const firstId = audience?.[0] ?? pending?.to ?? (named?.length === 1 ? named[0].char.id : due[0]?.actorId ?? idle.char.id);
+  const output = [];
+  const updates = [];
+  const roster = cast.map(({char}) => ({id:char.id,name:chName(char)}));
+
+  async function play(actorId, cue, mustAddress) {
+    const actor = cast.find(c => c.char.id === actorId);
+    const record = records.get(actorId) || {knowledge:[],plans:[]};
+    const plan = A.eligible(record).find(p => !cue || p.targetId === cue.from);
+    const anchor = cue?.from ?? plan?.targetId;
+    const history = await window.WanWanMemory.getEnsembleEvidence(preceding.slice(-24),actorId,owner,clock.story);
+    const messages = history.slice(-36).map(row => ({
+      role:row.role === 'user' ? 'user' : 'assistant',
+      content:row.speakerName + '：' + row.content, createdAt:row.createdAt
+    }));
+    let system = await buildGroupPrompt([actor],'meet',null,messages,session,cast,record);
+    system += '\n【独立角色回合】只扮演 ' + JSON.stringify({id:actorId,name:chName(actor.char)}) +
+      '。其他角色的经历没有提供时，保持未知。关系网中的主观印象是你自己的判断；传闻不是事实。' +
+      '\n在场名单（仅姓名与ID）：' + JSON.stringify(roster) +
+      '\n只返回JSON {"turns":[{"speakerId":你的原始ID,"targetId":互动对象ID,"lines":[{"kind":"speech","text":"台词"}]}]}。只生成你自己的一个行动段，不能替对方或用户发言或决定结果。' +
+      '动作写action，独白写thought，说话写speech。私下说给指定在场角色时给speech加privateTo：[听到的角色ID]，只有少数人看到的动作也可加这个字段。小声只告诉用户时填[]；公开台词和动作省略privateTo。' +
+      '如果直接对用户说话则省略targetId；群像并不要求每次谈论用户。动作和话语要有具体对象与后果。';
+    if (cue) {
+      system += '\n【你刚听到或看到的动作】' + JSON.stringify(cue) + '。就这个动作作出自己的决定，不提前代写对方的反应。';
+    }
+    if (plan) {
+      system += '\n【到期的个人计划】' + JSON.stringify({id:plan.id,targetId:plan.targetId,quote:plan.quote,day:plan.day,phase:plan.phase}) +
+        '。结合眼下情况实际推进这件事，或者明确说明为何改期或放弃。' +
+        '在顶层写 planOutcome:{id:"原计划ID",status:"attempted、deferred 或 cancelled 三选一",evidence:"你这段可见台词或动作中的逐字证据"}。' +
+        'attempted 表示已经对目标做了具体尝试，不代表成功或得到想要的结果。不要用问好代替实际行动；如果改期，尽量让证据包含新的时间。' +
+        '改期或放弃也可以是自己的心声，但要明确说出这个决定；别人不会因此知情。';
+    }
+    const waiting = (record?.plans || []).filter(plan => plan.phase === 'waiting').slice(0,4);
+    if (waiting.length) system += '\n【尚未到时的安排】这些安排仍在等待条件，不提前兑现：' +
+      JSON.stringify(waiting.map(({quote,day,targetId}) => ({quote,day,targetId})));
+    if (mustAddress && anchor != null) system += '\n本段必须有对角色 ' + JSON.stringify(anchor) + ' 可见的动作或台词，turns[0].targetId 使用它。';
+    else if (mustAddress) system += '\n本段必须明确面向一位在场角色发起可以接续的动作或说话，填写其 targetId。';
+    if (text && (!Array.isArray(audience) || audience.includes(actorId))) system += '\n【用户本轮发言或剧情要求】' + JSON.stringify(text) + '。尊重用户已明确的剧情安排，仍按自身关系和计划作决定。';
+    messages.push({role:'user',content:'根据当前时钟、你知道的证据和现场变化，演出你的这一步。'});
+    assertScene();
+    const parse = raw => {
+      const result = S.parse(raw,cast,false,{autonomous:false});
+      const turn = result.sceneTurns[0];
+      if (result.sceneTurns.length !== 1 || turn.speakerId !== actorId) throw Error('角色回复跨越了自己的行动范围');
+      const publicCue = turn.targetId == null ? '' : turn.lines.filter(line => ['speech','action'].includes(line.kind) &&
+        S.canHear(line,turn,turn.targetId)).map(line => line.text).join('\n');
+      if (mustAddress && (!publicCue || anchor != null && turn.targetId !== anchor)) throw Error('角色没有向应回应的人作出明确动作或回答');
+      const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+      const update = A.ownOutcome(data.planOutcome,plan,turn,clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
+      if (plan && !update) throw Error('角色没有处理已到时的个人安排，请重新生成');
+      return {turn,update,publicCue};
+    };
+    const raw = await window.callAI(messages,{
+      system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,maxTokens:4200,
+      charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:[actorId],
+      relationshipPeerIds:roster.map(person => person.id).filter(id => id !== actorId),shiliPublicOnly:true,
+      ...(replaceRow ? {noRelationshipUpdates:true,noMemoryJournal:true} : {})
+    });
+    assertScene();
+    return parse(raw);
+  }
+
+  const first = await play(firstId,pending,Boolean(pending || interaction.autonomous));
+  output.push(first.turn);
+  if (first.update) updates.push(first.update);
+  let handoff = null;
+  if (pending && first.turn.targetId === pending.from) first.turn.replyTo = 'previous';
+  // A responder taking an inherited handoff completes the current turn; don't restart a loop.
+  if (!pending && first.publicCue) {
+    try {
+      const second = await play(first.turn.targetId,{from:firstId,to:first.turn.targetId,cue:first.publicCue},true);
+      output.push({...second.turn,replyTo:0});
+      if (second.update) updates.push(second.update);
+    } catch (error) {
+      assertScene();
+      handoff = 0;
+      console.warn('[ensemble] 对方尚未回应，保留已完成的角色段落',error.message);
+      window.toast?.('已保存第一位角色的行动，再点「推进角色互动」让对方接续');
+    }
+  }
+  return {
+    content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:handoff,
+    sceneAutonomous:interaction.autonomous,storyPlanUpdates:updates
+  };
+}
+
+async function requestEnsembleTurn(page, text, replaceRow) {
+  const state = _state;
+  const owner = state.uid;
+  const session = getSessionId();
+  const cast = (replaceRow ? castForRow(replaceRow) : state.current || []).slice();
+  const activeCast = window.EnsembleScene.castKey(state.current || []);
+  const assertScene = () => {
+    if (!page.isConnected || state !== _state || String(window._wechatUid) !== String(owner) ||
+        getSessionId() !== session || window.EnsembleScene.castKey(state.current || []) !== activeCast) {
+      throw Error('账号、会话或在场角色已切换');
+    }
+  };
+  if (!cast.length) throw Error('请先选择在场角色');
+  if (state.pendingWrites?.length) await Promise.all(state.pendingWrites);
+  assertScene();
+  const rows = await queryMsgRows();
+  const replaceIndex = replaceRow ? rows.findIndex(row => row.id === replaceRow.id) : -1;
+  if (replaceRow && replaceIndex < 0) throw Error('这条回复已移除');
+  const preceding = replaceRow ? rows.slice(0, replaceIndex) : rows;
+  const history = preceding.filter(row => row.role === 'user' || row.role === 'assistant' || row.role === 'ai')
+    .slice(-20).map(row => ({role:row.role === 'user' ? 'user' : 'assistant', content:row.content, createdAt:row.createdAt}));
+  const castKey = window.EnsembleScene.castKey(cast);
+  // Only reuse a premise from this active scene and the same cast; a different cast gets a fresh one.
+  const lastAssistant = preceding.findLast(row => row.role === 'assistant' || row.role === 'ai');
+  const sameCast = lastAssistant && window.EnsembleScene.castKey(castForRow(lastAssistant)) === castKey;
+  const saved = sameCast && lastAssistant.scenePremise?.cast === castKey ? lastAssistant.scenePremise : null;
+  const needsPremise = state.mode !== 'script' && !saved;
+  const interaction = state.mode !== 'script' && cast.length > 1 ? {
+    autonomous:replaceRow ? replaceRow.sceneAutonomous === true : !text,
+    pending:window.EnsembleScene.pendingExchange(lastAssistant, cast)
+  } : null;
+  if (interaction && window.ActorStory) {
+    return requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,interaction,assertScene});
+  }
+  const query = text || '继续当前场景，推进在场角色彼此的互动。';
+  const recent = text && !replaceRow ? history : [...history,{role:'user',content:query}];
+  const system = await buildGroupPrompt(cast, state.mode, state.scriptData, recent, session) +
+    '\n\n' + window.EnsembleScene.prompt(cast, needsPremise, saved, interaction);
+  assertScene();
+  if (!text || replaceRow) history.push({role:'user',content:query});
+  const parseTurn = raw => window.EnsembleScene.parse(raw, cast, needsPremise, interaction);
+  const raw = await window.callAI(history, {
+    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:6000,
+    charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
+    shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1
+  });
+  assertScene();
+  const result = parseTurn(raw);
+  if (saved) result.scenePremise = saved;
+  return result;
+}
+
+async function runEnsembleTurn(page, input) {
+  const state = _state;
+  if (state.sending || state.summaryPending) return;
+  const text = input?.value.trim();
+  if (input && !text) return;
+  state.sending = true;
   showTyping(page);
-  var requestOwner = _state.uid, requestSession = getSessionId();
   try {
-    if (_state.historyReady) await _state.historyReady;
-    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
-    var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
-    if(String(_state.uid)!==String(requestOwner)||String(window._wechatUid)!==String(requestOwner)||getSessionId()!==requestSession)throw new Error('账号或会话已切换');
-    var msgs = [{ role: 'system', content: sys }];
-    var hist = (_state.history || []).slice(-20);
-    msgs = msgs.concat(hist);
-    msgs.push({ role: 'user', content: '\u7ee7\u7eed\u5267\u60c5\uff0c\u8ba9\u89d2\u8272\u4eec\u81ea\u7136\u4e92\u52a8\u3002' });
-    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
-    if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
-    _state.history = (_state.history || []).concat([
-      { role: 'user', content: '\u7ee7\u7eed\u5267\u60c5' },
-      { role: 'assistant', content: reply }
-    ]);
-    hideTyping(page);
-    addMsg(page, 'ai', reply);
-  } catch(e) {
-    console.error('[ensemble] ai gen error:', e);
-    window.toast && window.toast('\u751f\u6210\u5931\u8d25');
-    hideTyping(page);
+    await state.historyReady;
+    if (state !== _state || !page.isConnected || String(window._wechatUid) !== String(state.uid)) return;
+    if (input) {
+      const audience = state.mode !== 'script' && state.current?.length > 1
+        ? window.EnsembleScene.userAudience(text,state.current) : null;
+      input.value = '';
+      input.style.height = 'auto';
+      await addMsg(page, 'user', text,{storyUserAudience:audience});
+    }
+    const result = await requestEnsembleTurn(page, text);
+    await addMsg(page, 'assistant', result.content, result);
+  } catch (error) {
+    console.error('[ensemble] generation:', error);
+    window.toast?.(error.message || '群像生成失败');
   } finally {
-    _state.sending = false;
+    state.sending = false;
+    if (state === _state) hideTyping(page);
   }
 }
 
-// ===== 发送 =====
-async function doSend(page) {
-  if (_state.sending) return;
-  var input = page.querySelector('#ens-input');
-  if (!input) return;
-  var text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  input.style.height = 'auto';
-
-  if (_state.historyReady) await _state.historyReady;
-  addMsg(page, 'user', text);
-  _state.sending = true;
-  showTyping(page);
-  var requestOwner = _state.uid, requestSession = getSessionId();
-
-  try {
-    if (_state.historyReady) await _state.historyReady;
-    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
-    var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
-    if(String(_state.uid)!==String(requestOwner)||String(window._wechatUid)!==String(requestOwner)||getSessionId()!==requestSession)throw new Error('账号或会话已切换');
-    var msgs = [{ role: 'system', content: sys }];
-    var hist = (_state.history || []).slice(-20);
-    msgs = msgs.concat(hist);
-    msgs.push({ role: 'user', content: text });
-
-    var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
-    if (String(_state.uid) !== String(requestOwner) || String(window._wechatUid) !== String(requestOwner) || getSessionId() !== requestSession) return;
-    _state.history = (_state.history || []).concat([
-      { role: 'user', content: text },
-      { role: 'assistant', content: reply }
-    ]);
-    hideTyping(page);
-    addMsg(page, 'ai', reply);
-  } catch(e) {
-    console.error('[ensemble] send error:', e);
-    window.toast && window.toast('回复失败');
-    hideTyping(page);
-  } finally {
-    _state.sending = false;
-  }
+function doAIGenerate(page) { return runEnsembleTurn(page); }
+function doSend(page) {
+  const input = page.querySelector('#ens-input');
+  if (input) return runEnsembleTurn(page, input);
 }
 
 // ===== 构建群聊提示词（参考SillyTavern） =====
-async function buildGroupPrompt(chars, mode, scriptData) {
+async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session, fullCast = chars, actorRecord) {
   var p = '';
   var narrative = _state.narrative || 'third';
 
@@ -552,7 +671,7 @@ async function buildGroupPrompt(chars, mode, scriptData) {
 
     // Load memories
     var memCtx = '';
-    memCtx = await loadMemoriesForChars(chars, _state.uid, (_state.history||[]).slice(-12));
+    memCtx = await loadMemoriesForChars(chars, _state.uid, recentMessages || [], session, fullCast, actorRecord);
     if (memCtx) {
       p += '## 角色记忆（线上+线下历史）\n' + memCtx + '\n\n';
     }
@@ -579,31 +698,13 @@ async function buildGroupPrompt(chars, mode, scriptData) {
     }
   });
 
-  p += '## 用户\n用户（我）正在与这些角色互动。\n\n';
-
-  p += '## \u56de\u590d\u683c\u5f0f\uff08\u4e25\u683c\u9075\u5b88\uff0c\u56fa\u5316\u6807\u8bb0\uff09\n';
-  p += '\u6bcf\u6b21\u56de\u590d\u5fc5\u987b\u6309\u4ee5\u4e0b\u683c\u5f0f\u5199\uff0c\u6bcf\u4e2a\u89d2\u8272\u5355\u72ec\u4e00\u6bb5\uff0c\u6bb5\u9996\u5355\u72ec\u4e00\u884c\u5199\u89d2\u8272\u540d\uff1a\n';
-  p += '\n';
-  p += '\u683c\u5f0f\u793a\u4f8b\uff1a\n';
-  p += '\u6e29\u666f\u7136\n';
-  p += '\uff08\u5fc3\uff09\u4ed6\u770b\u7740\u7a97\u5916\u7684\u96e8\uff0c\u5fc3\u60f3\u4eca\u5929\u7684\u5929\u6c14\u771f\u4e0d\u9519\u3002\n';
-  p += '\uff08\u52a8\uff09\u4ed6\u8f7b\u8f7b\u53f9\u4e86\u53e3\u6c14\uff0c\u8f6c\u8fc7\u5934\u3002\n';
-  p += '\uff08\u8a00\uff09\u201c\u4eca\u5929\u7684\u5929\u6c14\u771f\u4e0d\u9519\u3002\u201d\n';
-  p += '\n';
-  p += '\u89c4\u5219\uff1a\n';
-  p += '1. \u89d2\u8272\u540d\u5fc5\u987b\u5355\u72ec\u4e00\u884c\uff0c\u540e\u9762\u8ddf\u8be5\u89d2\u8272\u7684\u5168\u90e8\u63cf\u5199\u548c\u53f0\u8bcd\n';
-  p += '2. \u6bcf\u884c\u5f00\u5934\u5fc5\u987b\u5e26\u6807\u8bb0\uff1a\uff08\u5fc3\uff09=\u5fc3\u7406\u6216\u73af\u5883\u63cf\u5199\u3001\uff08\u52a8\uff09=\u52a8\u4f5c\u795e\u6001\u3001\uff08\u8a00\uff09=\u89d2\u8272\u8bf4\u7684\u8bdd\n';
-  p += '3. \u53f0\u8bcd\u7528\u4e2d\u6587\u53cc\u5f15\u53f7\u201c\u201d\u5305\u88f9\uff0c\u4e00\u884c\u53ea\u5199\u4e00\u53e5\u8bdd\u6216\u4e00\u6bb5\u63cf\u5199\n';
-  p += '4. \u7981\u6b62\u4f7f\u7528\u661f\u53f7*\u3001\u52a0\u7c97**\u3001\u659c\u4f53_\u3001\u6ce2\u6d6a\u7ebf~\u7b49\u4efb\u4f55markdown\u6807\u8bb0\n';
-  p += '5. \u6bcf\u6b21\u56de\u590d\u5fc5\u987b\u8ba9\u6240\u6709\u5728\u573a\u89d2\u8272\u90fd\u51fa\u573a\uff0c\u6bcf\u4e2a\u89d2\u8272\u5fc5\u987b\u6709\u81ea\u5df1\u72ec\u7acb\u7684\u6bb5\u843d\uff0c\u4e0d\u80fd\u628a\u6240\u6709\u89d2\u8272\u5199\u5728\u540c\u4e00\u6bb5\n';
-  p += '6. \u53ea\u80fd\u5199\u4e0a\u9762\u5217\u51fa\u7684\u5728\u573a\u89d2\u8272\uff0c\u4e0d\u5728\u573a\u7684\u4eba\u7edd\u5bf9\u4e0d\u80fd\u51fa\u573a\u3001\u4e0d\u80fd\u6709\u52a8\u4f5c\u548c\u53f0\u8bcd\n';
-  var minW = _state.minWords || 200; var maxW = _state.maxWords || 600;
-  p += '7. ' + minW + '-' + maxW + '\u5b57\n';
+  p += '用户也在场，是否参与取决于其实际发言。保持旁白视角，禁止代替用户发言或行动。\n';
+  p += '演出正文约 ' + (_state.minWords || 200) + '–' + (_state.maxWords || 600) + ' 字。\n';
 
   // 已离场角色清单——请离后彻底退场（M/N病根）
   try {
     var removedNames = (_state.chars || []).map(function(c) { return chName(c.char); })
-      .filter(function(n) { return !(chars || []).some(function(c) { return chName(c.char) === n; }); });
+      .filter(function(n) { return !(fullCast || []).some(function(c) { return chName(c.char) === n; }); });
     if (removedNames.length) {
       p += '\n\u8b66\u544a\uff1a' + removedNames.join('\u3001') + ' \u5df2\u7ecf\u79bb\u5f00\u573a\u666f\uff01\u4ed6\u4eec\u7edd\u5bf9\u4e0d\u80fd\u518d\u51fa\u73b0\uff0c\u4e0d\u80fd\u6709\u4efb\u4f55\u63cf\u5199\u3001\u52a8\u4f5c\u6216\u53f0\u8bcd\u3002\n';
     }
@@ -617,22 +718,9 @@ async function buildGroupPrompt(chars, mode, scriptData) {
 }
 
 // ===== 消息渲染 =====
-function stripMarkdown(text) {
-  if (!text) return '';
-  // Remove **bold** markers
-  text = text.replace(/\*\*(.+?)\*\*/g, '');
-  // Remove *italic* markers
-  text = text.replace(/\*(.+?)\*/g, '');
-  // Remove __underline__ markers
-  text = text.replace(/__(.+?)__/g, '');
-  // Remove ~~strikethrough~~ markers
-  text = text.replace(/~~(.+?)~~/g, '');
-  // Remove markdown headers
-  text = text.replace(/^#{1,6}\s+/gm, '');
-  return text;
-}
 
-function addMsg(page, role, text) {
+
+function addMsg(page, role, text, scene) {
   var log = page.querySelector('#ens-log');
   if (!log) return;
   var div = document.createElement('div');
@@ -658,8 +746,8 @@ function addMsg(page, role, text) {
         '<div class="miss-msg-text">' + esc(text) + '</div>' +
         '<div class="miss-entry-footer">' +
           '<span>' + esc(time) + '</span>' +
-          '<button type="button" class="miss-entry-more" data-idx="' + idx + '" title="更多"><i class="fa-solid fa-ellipsis"></i></button>' +
-          '<button type="button" class="miss-entry-delete" data-idx="' + idx + '" title="删除"><i class="fa-regular fa-trash-can"></i></button>' +
+          '<button type="button" class="miss-entry-more" data-idx="' + idx + '" title="更多"><i class="ens-icon ens-icon--more" aria-hidden="true"></i></button>' +
+          '<button type="button" class="miss-entry-delete" data-idx="' + idx + '" title="删除"><i class="ens-icon ens-icon--delete" aria-hidden="true"></i></button>' +
         '</div>' +
       '</div>';
   } else {
@@ -667,60 +755,25 @@ function addMsg(page, role, text) {
     div.className = 'miss-entry is-char';
     div.setAttribute('data-msg-idx', idx);
 
-    // 解析文本，按角色分段（离场角色自动丢弃）
-    var segments = parseNarrationSegments(text, chars);
-    var charsHTML = '';
-    segments.forEach(function(seg) {
-      charsHTML +=
-        '<div class="ens-char-unit">' +
-          '<div class="ens-char-head">' +
-            '<div class="ens-char-avatar">' + seg.avatarHtml + '</div>' +
-            '<div class="ens-char-name">' + esc(seg.name) + '</div>' +
-          '</div>' +
-          seg.bodyHtml +
-        '</div>';
-    });
-
-    // 如果没有解析出段落，显示原始文本
-    if (!charsHTML) {
-      charsHTML = '<div class="ens-text-env">' + esc(text) + '</div>';
-    }
-
-    var avHtml = '';
-    if (chars.length > 0) {
-      var ch = chars[0].char;
-      avHtml = ch.avatar ? '<img src="' + esc(ch.avatar) + '" alt="">' : '<span>' + esc(chName(ch).charAt(0)) + '</span>';
-    }
-    var charNames = chars.map(function(c) { return chName(c.char); }).join('\u3001');
-
+    var charsHTML = renderEnsembleTurns(text, chars, scene);
     div.innerHTML =
-      '<button class="miss-entry-head" type="button">' +
-        '<div class="miss-entry-person">' +
-          '<div class="miss-msg-avatar">' + avHtml + '</div>' +
-          '<div class="miss-entry-nameblock">' +
-            '<div class="miss-msg-name">' + esc(charNames) + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="miss-entry-floor">#' + (idx + 1) + '</div>' +
-      '</button>' +
       '<div class="miss-entry-card">' +
         '<div class="ens-narr-body">' + charsHTML + '</div>' +
         '<div class="miss-entry-footer">' +
           '<span>' + esc(time) + '</span>' +
-          '<button type="button" class="miss-entry-more" data-idx="' + idx + '" title="更多"><i class="fa-solid fa-ellipsis"></i></button>' +
-          '<button type="button" class="miss-entry-delete" data-idx="' + idx + '" title="删除"><i class="fa-regular fa-trash-can"></i></button>' +
+          '<button type="button" class="miss-entry-more" data-idx="' + idx + '" title="更多"><i class="ens-icon ens-icon--more" aria-hidden="true"></i></button>' +
+          '<button type="button" class="miss-entry-delete" data-idx="' + idx + '" title="删除"><i class="ens-icon ens-icon--delete" aria-hidden="true"></i></button>' +
         '</div>' +
       '</div>';
   }
 
-  log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
-  // 挂上数据库ID，编辑/删除按ID精确定位
-  saveChatMsg(role, text).then(function(id) {
-    if (id) div.setAttribute('data-mid', id);
+  return saveChatMsg(role, text, scene).then(function(id) {
+    if (!log.isConnected) return;
+    div.setAttribute('data-mid', id);
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    bindMsgActions(page);
   });
-  // 新消息也要能编辑/删除
-  bindMsgActions(page);
 }
 
 function addSysMsg(page, text) {
@@ -733,6 +786,33 @@ function addSysMsg(page, text) {
   log.scrollTop = log.scrollHeight;
 }
 
+function castForRow(row) {
+  const present = row.presentCharIds || row.participantIds;
+  const roster = _state.chars || _state.current || [];
+  return Array.isArray(present) ? roster.filter(c => present.includes(c.char.id)) : roster;
+}
+
+function renderEnsembleTurns(text, cast, row) {
+  const turns = window.EnsembleScene?.storedTurns(row);
+  const segments = turns ? turns.map(turn => {
+    const char = cast.find(c => c.char.id === turn.speakerId)?.char;
+    const name = char ? chName(char) : turn.name;
+    return {
+      name,
+      avatarHtml: turn.speakerId === null ? '' : avatarHtml(char?.avatar, name),
+      bodyHtml: turn.speakerId === null
+        ? '<div class="ens-text-env">' + esc(turn.lines.map(l => l.text).join('\n')) + '</div>'
+        : renderNarrLines(turn.lines.map(l => '（' + window.EnsembleScene.labels[l.kind] + '）' + l.text))
+    };
+  }) : parseNarrationSegments(text, cast);
+  return segments.map(seg =>
+    '<div class="ens-char-unit">' +
+    (seg.avatarHtml ? '<div class="ens-char-head"><div class="ens-char-avatar">' + seg.avatarHtml +
+      '</div><div class="ens-char-name">' + esc(seg.name) + '</div></div>' : '') +
+    seg.bodyHtml + '</div>'
+  ).join('') || '<div class="ens-text-env">' + esc(text) + '</div>';
+}
+
 // ===== 叙事文本解析 =====
 // ===== 叙事文本解析（格式固化版） =====
 // 固化格式：角色名单独一行；每行以（心）（动）（言）标记开头
@@ -742,37 +822,19 @@ function parseNarrationSegments(text, chars) {
   if (!text) return [];
   var lines = String(text).split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l; });
 
-  // 在场角色表
-  var nameMap = {};
-  (chars || []).forEach(function(c) {
-    var n = chName(c.char);
-    if (n) nameMap[n] = c.char;
-  });
-
-  // 全员名单（含已离场），用于识别"离场者的段落"并整段丢弃
-  var allNames = Object.keys(nameMap);
-  try {
-    (_state.chars || []).forEach(function(c) {
-      var n = chName(c.char);
-      if (n && allNames.indexOf(n) === -1) allNames.push(n);
-    });
-  } catch(e) {}
-  allNames.sort(function(a, b) { return b.length - a.length; });
-
-  // 只认行首的角色名——台词里提到别人名字绝不再乱切段
-  function matchLineStart(t) {
-    for (var i = 0; i < allNames.length; i++) {
-      var n = allNames[i];
-      if (t === n) return { name: n, rest: '' };
-      if (t.indexOf(n) === 0) {
-        var after = t.charAt(n.length);
-        if (!after || after === '\uff1a' || after === ':' || after === '\uff0c' || after === ',' ||
-            after === '\u3001' || after === ' ' || after === '\u3000' || after === '\u2014' || after === '-') {
-          return { name: n, rest: t.substring(n.length).replace(/^[\s\uff1a:,，、\u3000-]+/, '') };
-        }
-      }
+  const nameMap = new Map();
+  for (const {char} of chars || []) {
+    for (const name of new Set([char.nick, char.name, char.wechatName].filter(Boolean))) {
+      const prior = nameMap.get(name);
+      nameMap.set(name, nameMap.has(name) && prior?.id !== char.id ? null : char);
     }
-    return null;
+  }
+  const known = [...nameMap.keys()].sort((a, b) => b.length - a.length);
+  function matchLineStart(line) {
+    const t = line.replace(/^\*\*(.+?)\*\*/, '$1').trim();
+    const name = known.find(n => t === n || t.startsWith(n + '：') || t.startsWith(n + ':'));
+    if (!name) return null;
+    return { name, rest: t.slice(name.length).replace(/^[：:]\s*/, '') };
   }
 
   var segments = [];
@@ -780,8 +842,7 @@ function parseNarrationSegments(text, chars) {
 
   function flush() {
     if (!cur) return;
-    // 已离场角色的段落整段丢弃，绝不顶着别人的头像出现
-    if (!cur.removed && cur.lines.length) {
+    if (cur.lines.length) {
       segments.push({
         name: cur.char ? chName(cur.char) : '未归属叙述',
         avatarHtml: cur.char ? avatarHtml(cur.char.avatar, chName(cur.char)) : '',
@@ -795,11 +856,12 @@ function parseNarrationSegments(text, chars) {
     var hit = matchLineStart(line);
     if (hit) {
       flush();
-      var ch = nameMap[hit.name] || null;
-      cur = { char: ch, removed: !ch, lines: [] };
+      var ch = nameMap.get(hit.name) || null;
+      cur = { char: ch, lines: [] };
       if (hit.rest) cur.lines.push(hit.rest);
     } else {
-      if (!cur) cur = { char: null, removed: false, lines: [] };
+      if (cur?.char && cur.lines.length && !/^[（(](心|动|言)[）)]/.test(line)) flush();
+      if (!cur) cur = { char: null, lines: [] };
       cur.lines.push(line);
     }
   });
@@ -927,7 +989,7 @@ function showCastModal(page) {
       '<div class="ens-person-row">' +
         '<div class="miss-avatar">' + avatarHtml(c.char.avatar, chName(c.char)) + '</div>' +
         '<div class="ens-person-name">' + esc(chName(c.char)) + '</div>' +
-        '<button class="ens-remove-btn" data-cid="' + c.char.id + '">移除</button>' +
+        '<button class="ens-remove-btn" data-index="' + cur.indexOf(c) + '">移除</button>' +
       '</div>';
   });
   h += '<div class="ens-section-label">不在场</div>';
@@ -938,7 +1000,7 @@ function showCastModal(page) {
       '<div class="ens-person-row">' +
         '<div class="miss-avatar">' + avatarHtml(c.char.avatar, chName(c.char)) + '</div>' +
         '<div class="ens-person-name">' + esc(chName(c.char)) + '</div>' +
-        '<button class="ens-add-btn" data-cid="' + c.char.id + '">加入</button>' +
+        '<button class="ens-add-btn" data-index="' + all.indexOf(c) + '">加入</button>' +
       '</div>';
   });
   h +=
@@ -961,9 +1023,8 @@ function showCastModal(page) {
 
   modal.querySelectorAll('.ens-remove-btn').forEach(function(b) {
     b.onclick = function() {
-      var cid = parseInt(b.dataset.cid);
-      var ch = cur.find(function(x) { return x.char.id === cid; });
-      _state.current = (_state.current || []).filter(function(x) { return x.char.id !== cid; });
+      const ch = cur[Number(b.dataset.index)];
+      _state.current = (_state.current || []).filter(item => item !== ch);
       if (ch) addSysMsg(page, chName(ch.char) + ' 离开了聊天');
       close();
       refreshHeaderCast();
@@ -973,9 +1034,8 @@ function showCastModal(page) {
 
   modal.querySelectorAll('.ens-add-btn').forEach(function(b) {
     b.onclick = function() {
-      var cid = parseInt(b.dataset.cid);
-      var ch = all.find(function(x) { return x.char.id === cid; });
-      if (ch && !(_state.current || []).find(function(x) { return x.char.id === cid; })) {
+      const ch = all[Number(b.dataset.index)];
+      if (ch && !(_state.current || []).includes(ch)) {
         _state.current.push(ch);
         addSysMsg(page, chName(ch.char) + ' 加入了聊天');
       }
@@ -1023,7 +1083,7 @@ function openScriptSettings(page, uid, chars) {
 
   body.innerHTML =
     '<div class="ens-page-header">' +
-      '<div class="ens-page-icon"><i class="fa-solid fa-book-open"></i></div>' +
+      '<div class="ens-page-icon"><i class="ens-icon ens-icon--book" aria-hidden="true"></i></div>' +
       '<div class="ens-page-title">剧本设置</div>' +
       '<div class="ens-page-desc">设置参数，AI生成剧本</div>' +
     '</div>' +
@@ -1079,7 +1139,7 @@ async function generateScript(page, uid, chars) {
   await saveScriptCfg(uid, cfg);
 
   body.innerHTML =
-    '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>' +
+    '<div class="miss-loading"><i class="ens-icon ens-icon--busy" aria-hidden="true"></i></div>' +
     '<div style="text-align:center;color:#8a8a8a;margin-top:12px;">AI生成剧本中...</div>';
 
   try {
@@ -1159,7 +1219,7 @@ async function showHistory(page, uid, chars) {
   if (!list.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
-        '<div class="ens-empty-icon"><i class="fa fa-clock-rotate-left"></i></div>' +
+        '<div class="ens-empty-icon"><i class="ens-icon ens-icon--clock" aria-hidden="true"></i></div>' +
         '<div class="ens-empty-title">暂无历史剧本</div>' +
       '</div>';
     return;
@@ -1203,26 +1263,29 @@ function queryMsgRows() {
   // 按会话ID匹配；旧数据没有sessionId时回退到"charId在本会话角色表内"
   var sid = getSessionId();
   var sessCharIds = (_state.chars || _state.current || []).map(function(c) { return c.char.id; });
-  return db.offlineChats.toArray().then(function(all) {
+  const uid = _state.uid;
+  const owners = String(uid) === String(Number(uid)) ? [String(uid),Number(uid)] : [uid];
+  return db.offlineChats.where('ownerUid').anyOf(owners).toArray().then(function(all) {
     return all.filter(function(m) {
-      if (String(m.ownerUid) !== String(_state.uid) || m.mode !== 'ensemble' || m.ended) return false;
+      if (String(m.ownerUid) !== String(uid) || m.mode !== 'ensemble' || m.ended || m.deleted || m.isDeleted) return false;
       if (m.sessionId) return m.sessionId === sid;
       return sessCharIds.indexOf(m.charId) !== -1;
-    }).sort(function(a, b) { return (a.createdAt||0) - (b.createdAt||0); });
+    }).sort(function(a, b) { return (a.createdAt||0) - (b.createdAt||0) || a.id-b.id; });
   });
 }
 
-function saveChatMsg(role,text){
-  var task=saveChatMsgInternal(role,text);_state.pendingWrites=_state.pendingWrites||[];_state.pendingWrites.push(task);
+function saveChatMsg(role,text,scene){
+  var task=saveChatMsgInternal(role,text,scene);_state.pendingWrites=_state.pendingWrites||[];_state.pendingWrites.push(task);
   task.catch(function(e){_state.saveError=e;window.toast&&toast('群像记录保存失败，请重试后再结束');});
   return task;
 }
 async function persistOfflineEdit(id,patch){var result=await db.offlineChats.update(id,patch);var row=await db.offlineChats.get(id);if(row&&window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,row.ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下消息已保存，礼物待补扫',e.message||e);}return result;}
-async function saveChatMsgInternal(role, text) {
+async function saveChatMsgInternal(role, text, scene) {
   try {
     if (!_state.uid || String(window._wechatUid) !== String(_state.uid) || !db.offlineChats || _state._loading) throw new Error('微信账号已切换，记录未保存');
+    const ownerUid = _state.uid;
     var id = await db.offlineChats.add({
-      ownerUid: _state.uid,
+      ownerUid,
       chatId: 0,
       charId: _state.current && _state.current[0] ? _state.current[0].char.id : 0,
       sessionId: getSessionId(),
@@ -1232,11 +1295,13 @@ async function saveChatMsgInternal(role, text) {
       mode: 'ensemble',
       role: role,
       content: text,
+      ...(role === 'user' ? {storyUserAudience:scene?.storyUserAudience || null} : {}),
+      ...(role !== 'user' && scene ? {sceneTurns:scene.sceneTurns, scenePremise:scene.scenePremise, sceneHandoff:scene.sceneHandoff, sceneAutonomous:scene.sceneAutonomous, storyPlanUpdates:scene.storyPlanUpdates} : {}),
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       realCreatedAt: Date.now(),
       timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
     });
-    if(window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,_state.uid,'offline',id);}catch(e){console.warn('[拾礼] 线下记录待补扫',e.message||e);}
+    if(window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下记录待补扫',e.message||e);}
     return id;
   } catch(e) { console.error('[ensemble] save:', e); throw e; }
 }
@@ -1253,55 +1318,25 @@ async function loadChatHistory(page) {
 
     var rows = await queryMsgRows();
 
-    if (!rows.length) { _state.history = []; _state._loading = false; return; }
+    if (!rows.length) { _state._loading = false; return; }
 
-    _state.history = [];
     var userName = _state.userName || '\u6211';
-    var chars = _state.current || [];
-    var charNames = chars.map(function(c) { return chName(c.char); }).join('\u3001');
-
     log.innerHTML = rows.map(function(m, i) {
       var isUser = m.role === 'user';
-      var name = isUser ? userName : charNames;
-      var avHtml = '';
-      if (isUser) {
-        avHtml = userAvatarHtml(null);
-      } else if (chars.length > 0) {
-        var ch = chars[0].char;
-        avHtml = ch.avatar ? '<img src="' + esc(ch.avatar) + '" alt="">' : '<span>' + esc(chName(ch).charAt(0)) + '</span>';
-      }
+      var name = userName;
+      var avHtml = isUser ? userAvatarHtml(null) : '';
       var time = formatTime(m.createdAt || 0);
       var rank = '#' + (i + 1);
 
       if (!isUser) {
-        var segments = parseNarrationSegments(m.content || '', chars);
-        var charsHTML = '';
-        segments.forEach(function(seg) {
-          charsHTML += '<div class="ens-char-unit">' +
-            '<div class="ens-char-head">' +
-              '<div class="ens-char-avatar">' + seg.avatarHtml + '</div>' +
-              '<div class="ens-char-name">' + esc(seg.name) + '</div>' +
-            '</div>' +
-            seg.bodyHtml +
-          '</div>';
-        });
-        if (!charsHTML) charsHTML = '<div class="ens-text-env">' + esc(m.content || '') + '</div>';
+        var charsHTML = renderEnsembleTurns(m.content || '', castForRow(m), m);
         return '<article class="miss-entry is-char" data-msg-idx="' + i + '" data-mid="' + (m.id || '') + '">' +
-          '<button class="miss-entry-head" type="button">' +
-            '<div class="miss-entry-person">' +
-              '<div class="miss-msg-avatar">' + avHtml + '</div>' +
-              '<div class="miss-entry-nameblock">' +
-                '<div class="miss-msg-name">' + esc(name) + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="miss-entry-floor">' + esc(rank) + '</div>' +
-          '</button>' +
           '<div class="miss-entry-card">' +
             '<div class="ens-narr-body">' + charsHTML + '</div>' +
             '<div class="miss-entry-footer">' +
               '<span>' + esc(time) + '</span>' +
-              '<button type="button" class="miss-entry-more" data-idx="' + i + '" title="\u66f4\u591a"><i class="fa-solid fa-ellipsis"></i></button>' +
-              '<button type="button" class="miss-entry-delete" data-idx="' + i + '" title="\u5220\u9664"><i class="fa-regular fa-trash-can"></i></button>' +
+              '<button type="button" class="miss-entry-more" data-idx="' + i + '" title="\u66f4\u591a"><i class="ens-icon ens-icon--more" aria-hidden="true"></i></button>' +
+              '<button type="button" class="miss-entry-delete" data-idx="' + i + '" title="\u5220\u9664"><i class="ens-icon ens-icon--delete" aria-hidden="true"></i></button>' +
             '</div>' +
           '</div>' +
         '</article>';
@@ -1321,22 +1356,14 @@ async function loadChatHistory(page) {
           '<div class="miss-msg-text">' + esc(m.content || '') + '</div>' +
           '<div class="miss-entry-footer">' +
             '<span>' + esc(time) + '</span>' +
-              '<button type="button" class="miss-entry-more" data-idx="' + i + '" title="\u66f4\u591a"><i class="fa-solid fa-ellipsis"></i></button>' +
-              '<button type="button" class="miss-entry-delete" data-idx="' + i + '" title="\u5220\u9664"><i class="fa-regular fa-trash-can"></i></button>' +
+              '<button type="button" class="miss-entry-more" data-idx="' + i + '" title="\u66f4\u591a"><i class="ens-icon ens-icon--more" aria-hidden="true"></i></button>' +
+              '<button type="button" class="miss-entry-delete" data-idx="' + i + '" title="\u5220\u9664"><i class="ens-icon ens-icon--delete" aria-hidden="true"></i></button>' +
           '</div>' +
         '</div>' +
       '</article>';
     }).join('');
 
     log.scrollTop = log.scrollHeight;
-
-    rows.forEach(function(m) {
-      if (m.role === 'user') {
-        _state.history.push(Object.assign({},m,{role:'user'}));
-      } else if (m.role === 'assistant' || m.role === 'ai') {
-        _state.history.push(Object.assign({},m,{role:'assistant'}));
-      }
-    });
 
     // Bind three-dot menu actions
     bindMsgActions(page);
@@ -1399,9 +1426,9 @@ function bindMsgActions(page) {
       popup.id = 'ens-msg-popup';
       popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;background:#fff;border-radius:12px;padding:16px;width:240px;box-shadow:0 8px 40px rgba(0,0,0,0.15);';
       popup.innerHTML =
-        '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;border-bottom:1px solid #eee" id="popup-edit"><i class="fa-regular fa-pen-to-square" style="margin-right:8px"></i>\u7f16\u8f91</button>' +
-        (isUser ? '' : '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;border-bottom:1px solid #eee" id="popup-regen"><i class="fa-solid fa-rotate-right" style="margin-right:8px"></i>\u91cd\u65b0\u751f\u6210</button>') +
-        '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;color:#c41c1c" id="popup-delete"><i class="fa-regular fa-trash-can" style="margin-right:8px"></i>\u5220\u9664</button>';
+        '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;border-bottom:1px solid #eee" id="popup-edit"><i class="ens-icon ens-icon--edit" aria-hidden="true" style="margin-right:8px"></i>\u7f16\u8f91</button>' +
+        (isUser ? '' : '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;border-bottom:1px solid #eee" id="popup-regen"><i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>\u91cd\u65b0\u751f\u6210</button>') +
+        '<button style="width:100%;height:40px;border:none;background:none;text-align:left;font-size:14px;cursor:pointer;color:#c41c1c" id="popup-delete"><i class="ens-icon ens-icon--delete" aria-hidden="true" style="margin-right:8px"></i>\u5220\u9664</button>';
       document.body.appendChild(popup);
 
       var overlay2 = document.createElement('div');
@@ -1413,72 +1440,52 @@ function bindMsgActions(page) {
 
       // Edit
       var editBtn = popup.querySelector('#popup-edit');
-      if (editBtn) editBtn.onclick = function() {
+      if (editBtn) editBtn.onclick = async function() {
         closePopup();
-        var textEl = article.querySelector('.miss-msg-text, .ens-narr-body');
-        if (!textEl) return;
-        var oldText = textEl.textContent;
-        var newText = prompt('\u7f16\u8f91\u6d88\u606f', oldText);
-        if (newText && newText !== oldText) {
-          textEl.textContent = newText;
-          // Update in db
-          try {
-            var mid = rowIdOf(btn);
-            if (mid) { persistOfflineEdit(mid, { content: newText }); }
-            else {
-              queryMsgRows().then(function(rows) {
-                if (rows[idx]) persistOfflineEdit(rows[idx].id, { content: newText });
-              });
-            }
-          } catch(e) {}
-        }
+        try {
+          const row = await db.offlineChats.get(rowIdOf(btn));
+          if (!row || String(row.ownerUid) !== String(window._wechatUid)) return;
+          const text = prompt('编辑消息', row.content);
+          if (!text?.trim() || text === row.content) return;
+          await persistOfflineEdit(row.id, {
+            content:text, sceneTurns:null, scenePremise:null, sceneHandoff:null, storyPlanUpdates:null,
+            ...(isUser ? {storyUserAudience:_state.mode !== 'script'
+              ? window.EnsembleScene.userAudience(text,castForRow(row)) : null} : {})
+          });
+          const body = article.querySelector('.miss-msg-text, .ens-narr-body');
+          if (!body) return;
+          if (isUser) body.textContent = text;
+          else body.innerHTML = renderEnsembleTurns(text, castForRow(row));
+        } catch (error) { window.toast?.(error.message || '编辑未保存'); }
       };
 
       // Regenerate
       var regenBtn = popup.querySelector('#popup-regen');
       if (regenBtn) regenBtn.onclick = async function() {
         closePopup();
-        if (_state.sending) return;
-        _state.sending = true;
+        const state = _state;
+        if (state.sending) return;
+        state.sending = true;
         showTyping(page);
         try {
-          if (_state.historyReady) await _state.historyReady;
-    if (_state.pendingWrites?.length) await Promise.all(_state.pendingWrites);
-    var sys = await buildGroupPrompt(_state.current, _state.mode, _state.scriptData);
-          var msgs = [{ role: 'system', content: sys }];
-          var hist = (_state.history || []).slice(-20);
-          msgs = msgs.concat(hist);
-          msgs.push({ role: 'user', content: '\u91cd\u65b0\u751f\u6210\u4e0a\u4e00\u6761\u56de\u590d\u3002' });
-          var reply = await window.callAI(msgs, { charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:_state.uid,shiliActorIds:(_state.current||[]).map(function(c){return c.char.id;}),shiliPublicOnly:(_state.current||[]).length>1 });
-          if (String(window._wechatUid) !== String(_state.uid)) throw new Error('账号已切换');
-          _state.history.pop(); // Remove old AI reply
-          _state.history.push({ role: 'assistant', content: reply });
-          hideTyping(page);
-          // Replace the card content
-          var narrBody = article.querySelector('.ens-narr-body');
-          if (narrBody) {
-            var segments = parseNarrationSegments(reply, _state.current || []);
-            var charsHTML = '';
-            segments.forEach(function(seg) {
-              charsHTML += '<div class="ens-char-unit"><div class="ens-char-head"><div class="ens-char-avatar">' + seg.avatarHtml + '</div><div class="ens-char-name">' + esc(seg.name) + '</div></div>' + seg.bodyHtml + '</div>';
-            });
-            if (!charsHTML) charsHTML = '<div class="ens-text-env">' + esc(reply) + '</div>';
-            narrBody.innerHTML = charsHTML;
+          await state.historyReady;
+          const row = await db.offlineChats.get(rowIdOf(btn));
+          if (!row || row.role === 'user' || String(row.ownerUid) !== String(state.uid) ||
+              (row.sessionId && row.sessionId !== getSessionId())) throw Error('找不到这条群像回复');
+          const result = await requestEnsembleTurn(page, '重新演出选中的这轮，承接它之前的剧情。', row);
+          const current = await db.offlineChats.get(row.id);
+          if (state !== _state || String(window._wechatUid) !== String(state.uid) || current?.content !== row.content) {
+            throw Error('原记录已变更，请重新打开后再试');
           }
-          // Update in db
-          try {
-            var mid = rowIdOf(btn);
-            if (mid) { persistOfflineEdit(mid, { content: reply }); }
-            else {
-              queryMsgRows().then(function(rows) {
-                if (rows[idx]) persistOfflineEdit(rows[idx].id, { content: reply });
-              });
-            }
-          } catch(e) {}
-        } catch(e) {
-          hideTyping(page);
-          window.toast && window.toast('\u91cd\u65b0\u751f\u6210\u5931\u8d25');
-        } finally { _state.sending = false; }
+          await persistOfflineEdit(row.id, result);
+          const body = article.querySelector('.ens-narr-body');
+          if (body) body.innerHTML = renderEnsembleTurns(result.content, castForRow(row), result);
+        } catch (error) {
+          window.toast?.(error.message || '重新生成失败');
+        } finally {
+          state.sending = false;
+          if (state === _state) hideTyping(page);
+        }
       };
 
       // Delete
@@ -1503,14 +1510,14 @@ function bindMsgActions(page) {
 }
 
 async function clearChatHistory() {
-  try {
-    if (!_state.uid || !db.offlineChats) return;
-    var rows = await queryMsgRows();
-    var ids = rows.map(function(m) { return m.id; });
-    if (ids.length) await db.offlineChats.where('id').anyOf(ids).modify({ ended: true });
-    _state.history = [];
-    _state._historyLoaded = false;
-  } catch(e) { console.error('[ensemble] clear:', e); }
+  const state = _state;
+  if (!state.uid || String(window._wechatUid) !== String(state.uid)) throw Error('微信账号已切换');
+  await Promise.all(state.pendingWrites || []);
+  const rows = await queryMsgRows();
+  if (state !== _state || String(window._wechatUid) !== String(state.uid)) throw Error('群像会话已切换');
+  const ids = rows.map(row => row.id);
+  if (ids.length) await db.offlineChats.where('id').anyOf(ids).modify({ended:true});
+  state._historyLoaded = false;
 }
 
 // ===== 设置页 =====
@@ -1518,7 +1525,7 @@ async function openEnsembleSettings(page, uid, chars) {
   var body = page.querySelector('#ens-body');
   if (!body) return;
 
-  setState(page, { view: 'settings', uid: uid, chars: chars });
+  setState(page, { view: 'settings', uid: uid });
 
   // 加载历史
   var history = [];
@@ -1526,7 +1533,7 @@ async function openEnsembleSettings(page, uid, chars) {
     if (db.offlineChats) {
       var all = await db.offlineChats.toArray();
       history = all.filter(function(m) {
-        return m.ownerUid === uid && m.mode === 'ensemble';
+        return String(m.ownerUid) === String(uid) && m.mode === 'ensemble';
       }).sort(function(a,b) { return (b.createdAt||0)-(a.createdAt||0); });
     }
   } catch(e) { /* ignore */ }
@@ -1586,7 +1593,7 @@ async function openEnsembleSettings(page, uid, chars) {
       }
     });
     Object.keys(days).slice(0, 10).forEach(function(d) {
-      h += '<div class="ens-history-item ens-history-clickable" data-date="' + esc(d) + '" style="cursor:pointer"><span>' + esc(d) + '</span><span class="ens-history-count">' + days[d] + '条 <i class="fa fa-angle-right" style="margin-left:4px;opacity:0.5"></i></span></div>';
+      h += '<div class="ens-history-item ens-history-clickable" data-date="' + esc(d) + '" style="cursor:pointer"><span>' + esc(d) + '</span><span class="ens-history-count">' + days[d] + '条 <i class="ens-icon ens-icon--next" aria-hidden="true" style="margin-left:4px;opacity:0.5"></i></span></div>';
     });
   } else {
     h += '<div style="color:#8a8a8a;font-size:13px;padding:8px 0;">暂无记录</div>';
@@ -1627,7 +1634,7 @@ async function openEnsembleSettings(page, uid, chars) {
         clearChatHistory().then(function() {
           window.toast && window.toast('已清空');
           renderChat(page);
-        });
+        }).catch(error => window.toast?.(error.message || '群像记录归档失败'));
       }
     };
   }
@@ -1655,17 +1662,17 @@ function _ensShowHistoryDay(page, dateStr, history) {
     var isU = m.role === 'user';
     return '<div style="margin:10px 0;padding:10px 14px;border-radius:12px;background:' + (isU ? 'rgba(107,125,141,0.08)' : '#f6f7f9') + '">' +
       '<div style="font-size:11px;color:#9aabab;margin-bottom:4px">' + (isU ? '用户' : '角色') + (m.createdAt ? ' · ' + esc(new Date(m.createdAt).toLocaleString()) : '') + '</div>' +
-      '<div style="font-size:14px;line-height:1.65;color:#2d2b2e;white-space:pre-wrap;word-break:break-word">' + esc(m.content || '') + '</div></div>';
+      '<div style="font-size:14px;line-height:1.65;color:#2d2b2e;white-space:pre-wrap;word-break:break-word">' + (isU ? esc(m.content || '') : renderEnsembleTurns(m.content || '', castForRow(m), m)) + '</div></div>';
   }).join('') : '<div style="padding:24px;text-align:center;color:#9aabab;font-size:13px">当天没有可显示的消息</div>';
   box.innerHTML =
     '<div style="padding:16px 20px;border-bottom:1px solid rgba(107,125,141,0.1);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">' +
       '<div><div style="font-size:16px;font-weight:600;color:#2d2b2e">' + esc(dateStr) + '</div>' +
       '<div style="font-size:11px;color:#9aabab;margin-top:2px">' + dayMsgs.length + '条记录</div></div>' +
-      '<button class="ens-history-close" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(107,125,141,0.15);background:#fff;cursor:pointer;color:#6b7d8d;font-size:15px"><i class="fa fa-times"></i></button>' +
+      '<button class="ens-history-close" type="button" aria-label="关闭记录" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(107,125,141,0.15);background:#fff;cursor:pointer;color:#6b7d8d;font-size:15px"><i class="ens-icon ens-icon--close" aria-hidden="true"></i></button>' +
     '</div>' +
     '<div style="flex:1;overflow-y:auto;padding:6px 20px 12px;-webkit-overflow-scrolling:touch">' + rowsHtml + '</div>' +
     '<div style="padding:14px 20px;border-top:1px solid rgba(107,125,141,0.1);flex-shrink:0">' +
-      '<button class="ens-history-resum" style="width:100%;padding:13px;border-radius:12px;border:none;background:#6b7d8d;color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 160ms ease-out"><i class="fa fa-rotate" style="margin-right:8px"></i>重新总结这一天</button>' +
+      '<button class="ens-history-resum" style="width:100%;padding:13px;border-radius:12px;border:none;background:#6b7d8d;color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 160ms ease-out"><i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这一天</button>' +
     '</div>';
   overlay.appendChild(box);
   document.body.appendChild(overlay);
@@ -1685,7 +1692,7 @@ function _ensShowHistoryDay(page, dateStr, history) {
     if (!dayMsgs.length) { window.toast && window.toast('这一天没有可总结的内容'); return; }
     var btn = this;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa fa-spinner fa-spin" style="margin-right:8px"></i>正在重新总结...';
+    btn.innerHTML = '<i class="ens-icon ens-icon--busy" aria-hidden="true" style="margin-right:8px"></i>正在重新总结...';
     try {
       if (!window.WanWanMemory || !window.WanWanMemory.summarizeMeeting) throw new Error('记忆系统未加载');
       var uid = _state.uid;
@@ -1699,22 +1706,22 @@ function _ensShowHistoryDay(page, dateStr, history) {
       });
       if (!groups.size) throw new Error('当天记录缺少在场角色，无法安全重新总结');
       for (var group of groups.values()) {
-        var ch = await db.characters.get(Number(group.charId) || group.charId);
+        var ch = await db.characters.get(group.charId);
         if (!ch || ch.type === 'user') continue;
         var chat = await db.chats.where('[ownerUid+charId]').equals([uid, ch.id]).first();
         var chatId = chat && chat.id || await db.chats.add({ownerUid:uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
         var records = group.rows.sort(function(a,b){return Number(a.createdAt)-Number(b.createdAt)});
         var sourceId = group.sessionId + ':' + records[0].id + '-' + records[records.length-1].id;
-        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true});
+        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true,sourceSnapshot:records,originalEnsembleSession:group.sessionId});
         if (!result || !result.ok) throw new Error((ch.name || '角色') + '总结失败，原文已保留');
       }
-      btn.innerHTML = '<i class="fa fa-check" style="margin-right:8px"></i>总结完成';
+      btn.innerHTML = '<i class="ens-icon ens-icon--check" aria-hidden="true" style="margin-right:8px"></i>总结完成';
       window.toast && window.toast('已重新总结当天的见面记录'); // 日期不进toast，防二次解析
       setTimeout(close, 900);
     } catch(e) {
       console.error('[ensemble] resummarize error:', e);
       btn.disabled = false;
-      btn.innerHTML = '<i class="fa fa-rotate" style="margin-right:8px"></i>重新总结这一天';
+      btn.innerHTML = '<i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这一天';
       window.toast && window.toast('总结失败：' + (e.message || '未知错误'));
     }
   });
@@ -1722,7 +1729,7 @@ function _ensShowHistoryDay(page, dateStr, history) {
 
 // ===== 见面总结 =====
 async function summarizeAndEnd(page) {
-  if(_state.summaryPending)return;_state.summaryPending=true;
+  if(_state.summaryPending || _state.sending)return;_state.summaryPending=true;
   try{
     await Promise.all(_state.pendingWrites||[]);
     if(_state.saveError)throw _state.saveError;
@@ -1732,35 +1739,62 @@ async function summarizeAndEnd(page) {
     rows.forEach(function(m){(m.presentCharIds||m.participantIds||(_state.chars||[]).map(function(c){return c.char.id})).forEach(function(id){participants.add(id)})});
     var failures=[];
     for(var id of participants){
-      var ch=await db.characters.get(Number(id)||id);if(!ch||ch.type==='user')continue;
-      var source=rows.filter(function(m){return !m.presentCharIds||m.presentCharIds.map(String).includes(String(id))});
+      var ch=await db.characters.get(id);if(!ch||ch.type==='user')continue;
+      var source=rows.filter(function(m){return (m.presentCharIds || m.participantIds || []).includes(id)});
       if(!source.some(function(m){return m.role!=='system'}))continue;
       var chat=await db.chats.where('[ownerUid+charId]').equals([_state.uid,ch.id]).first();
       var chatId=chat&&chat.id||await db.chats.add({ownerUid:_state.uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
       var sourceId=getSessionId()+':'+rows[0].id+'-'+rows[rows.length-1].id;
       try{
-        var result=await WanWanMemory.summarizeMeeting(chatId,ch.id,_state.uid,sourceId,source,WanWanRuntime.now(),{sourceType:'ensemble',participants:Array.from(participants)});
+        var result=await WanWanMemory.summarizeMeeting(chatId,ch.id,_state.uid,sourceId,source,WanWanRuntime.now(),{sourceType:'ensemble',participants:Array.from(participants),sourceSnapshot:source,originalEnsembleSession:source[0].sessionId || 'legacy'});
         if(!result||!result.ok)failures.push(ch.name);
       }catch(e){failures.push(ch.name);console.error('[ensemble] 总结待重试',e)}
     }
     if(failures.length)throw new Error(failures.join('、')+'总结失败，原文已保留，可重试');
-    await clearChatHistory();localStorage.removeItem('ensemble_active_session');
+    await clearChatHistory();clearSavedEnsembleSession(_state.uid);
     window.toast&&toast('参与角色的独立记忆已保存，原文已归档');renderChat(page);
   }catch(e){window.toast&&toast(e.message||'总结失败，原文已保留');}
   finally{_state.summaryPending=false;}
 }
 
 // ===== 记忆读取 =====
-async function loadMemoriesForChars(chars, uid, recentMessages) {
-  var parts = [];
-  for (var i = 0; i < chars.length; i++) {
-    var ch = chars[i].char;
-    try {
-      if (window.WanWanMemory && window.WanWanMemory.getMemoryContext) {
-        var ctx = await window.WanWanMemory.getMemoryContext(null, ch.id, uid, recentMessages || [], {readOnly:true,includeStoryContinuity:true});
-        if (ctx) parts.push(ch.name + '的记忆：\n' + ctx);
+async function loadMemoriesForChars(chars, uid, recentMessages, session, fullCast = chars, actorRecord) {
+  const countAliases = new Map();
+  const people = fullCast.map(({char}) => {
+    const aliases = [...new Set([char.nick, char.name, char.wechatName].map(x => String(x || '').trim()).filter(x => x.length > 1))];
+    for (const alias of aliases) countAliases.set(alias, (countAliases.get(alias) || 0) + 1);
+    return { id:char.id, aliases };
+  });
+  const ownerKeys = String(uid) === String(Number(uid)) ? [String(uid),Number(uid)] : [uid];
+  if (!(await window.WanWanMemory.getSettings(null)).enabled) return '';
+  const chats = actorRecord !== undefined ? [] : await db.chats.where('ownerUid').anyOf(ownerKeys).toArray();
+  const now = window.TimeWorld?.getNow?.() ?? Date.now();
+  const parts = [];
+  for (const {char} of chars) {
+    const peers = people.filter(p => p.id !== char.id).map(p => ({
+      ...p, aliases:p.aliases.filter(alias => countAliases.get(alias) === 1)
+    }));
+    const options = {readOnly:true, skipEmbedding:true, includeStoryContinuity:true, ensemblePeers:peers, ensembleSession:session};
+    const context = await window.WanWanMemory?.getMemoryContext(null, char.id, uid, recentMessages.slice(-12), options);
+    const peerLines = [];
+    for (const chat of chats.filter(c => c.charId === char.id)) {
+      if (!(await window.WanWanMemory.getSettings(chat.id)).enabled) continue;
+      const rows = await db.messages.where('chatId').equals(chat.id).reverse().limit(240).toArray();
+      for (const row of rows) {
+        if (!['user','assistant'].includes(row.role) || row.deleted || row.isDeleted || row.visibility === 'private' ||
+            typeof row.content !== 'string' || !Number.isFinite(Number(row.createdAt)) ||
+            Number(row.createdAt) > (row.timeMode === 'real' ? Date.now() : now)) continue;
+        if (peers.some(peer => window.EnsembleScene.mentionsPeer(row.content, peer))) peerLines.push(row);
       }
-    } catch(e) { throw new Error(chName(ch)+'的记忆未能读取：'+(e.message||e)); }
+    }
+    const source = peerLines.sort((a,b) => a.createdAt-b.createdAt).slice(-8).map(row =>
+      '[' + window.MemoryChronology.date(row.createdAt) + ' 记录] ' +
+      (row.role === 'user' ? '用户告诉该角色：' : '该角色在私聊中表达：') + row.content.slice(0,900)
+    ).join('\n');
+    parts.push(chName(char) + '的记忆（角色 ID ' + JSON.stringify(char.id) + '）：\n' + (context || '无可用总结') +
+      (source ? '\n【与在场他人有关的近期私聊原话，仅这个角色知道。用户转述不等于客观事实】\n' + source : '') +
+      (actorRecord?.knowledge.length ? '\n【我曾听到或表达的原话，推测不等于事实】\n' + JSON.stringify(actorRecord.knowledge) : ''));
   }
-  return '各段记忆只属于段首角色。旁白可用于安排场景，但角色不能知道别人的私有经历。已有反感、敌意、爱意和竞争必须影响言语、动作、选择；不得因进入多人场景自动变成朋友。表面客气不等于内心和解，变化须有实际经历依据。\n'+parts.join('\n\n');
+  if (String(window._wechatUid) !== String(uid)) throw Error('读取群像记忆时账号已切换');
+  return '各段记忆只属于段首角色。旁白可用于安排场景，角色不能知道别人的私有经历或私聊。\n' + parts.join('\n\n');
 }

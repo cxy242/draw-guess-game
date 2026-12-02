@@ -19,6 +19,7 @@
 
 /* ===== 页面基础 ===== */
 .ens-page {
+  z-index: 400;
   display: flex;
   flex-direction: column;
   background: var(--ens-bg);
@@ -541,7 +542,7 @@
 .ens-page .miss-row-title { font-size: 15px; font-weight: 500; }
 .ens-page .miss-row-sub { font-size: 12px; color: var(--ens-gray-hint); margin-top: 2px; }
 
-.ens-page .fa-angle-right { color: var(--ens-gray-hint); font-size: 13px; }
+.ens-page .ens-icon--next { color: var(--ens-gray-hint); font-size: 13px; }
 
 /* 多选 */
 .ens-char-row.selected { background: rgba(255,86,0,0.04); }
@@ -949,3 +950,55 @@
   margin-bottom: 8px;
   margin-top: 4px;
 }
+/* The phone and other pages launched above the ensemble stay in the normal back stack. */
+.ens-page ~ .full-page { z-index: 401; }
+
+.ens-icon {
+  display: inline-block;
+  position: relative;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -.13em;
+}
+.ens-icon::before,
+.ens-icon::after { content: ''; position: absolute; box-sizing: border-box; }
+.ens-icon--back::before,
+.ens-icon--next::before {
+  inset: 20% 25%; border: solid currentColor; border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+.ens-icon--next::before { transform: rotate(225deg); }
+.ens-icon--check::before {
+  inset: 12% 25% 20% 20%; border: solid currentColor; border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.ens-icon--busy::before,
+.ens-icon--retry::before,
+.ens-icon--clock::before {
+  inset: 7%; border: 2px solid currentColor; border-radius: 50%;
+}
+.ens-icon--busy::before,
+.ens-icon--retry::before { border-right-color: transparent; }
+.ens-icon--busy::before { animation: ens-icon-spin .85s linear infinite; }
+@keyframes ens-icon-spin { to { transform: rotate(360deg); } }
+.ens-icon--retry::after {
+  right: 5%; top: 5%; width: 25%; height: 25%; border: solid currentColor; border-width: 0 2px 2px 0;
+}
+.ens-icon--clock::after { left: 48%; top: 23%; width: 25%; height: 32%; border: solid; border-width: 0 0 2px 2px; }
+.ens-icon--phone::before { inset: 0 18%; border: 2px solid; border-radius: 3px; }
+.ens-icon--phone::after { inset: auto 39% 14%; border-bottom: 1px solid; }
+.ens-icon--people::before { width: 38%; height: 38%; border-radius: 50%; top: 4%; left: 22%; background: currentColor; box-shadow: .36em .12em 0 -.03em currentColor; }
+.ens-icon--people::after { height: 41%; width: 66%; left: 7%; bottom: 5%; border-radius: 55% 55% 12% 12%; background: currentColor; box-shadow: .24em .02em 0 -.04em currentColor; }
+.ens-icon--close::before,
+.ens-icon--close::after { inset: 45% 8%; background: currentColor; transform: rotate(45deg); }
+.ens-icon--close::after { transform: rotate(-45deg); }
+.ens-icon--edit::before { inset: 44% 5% 36%; background: currentColor; transform: rotate(-45deg); }
+.ens-icon--edit::after { inset: 10% 10%; border: 1px solid; border-top: 0; }
+.ens-icon--delete::before { inset: 28% 22% 6%; border: 1.5px solid; border-radius: 0 0 2px 2px; }
+.ens-icon--delete::after { inset: 16% 13% auto; border-top: 2px solid; }
+.ens-icon--book::before { inset: 14% 6%; border: 1.5px solid; border-radius: 3px; }
+.ens-icon--book::after { inset: 13% 48% 13%; border-left: 1.5px solid; }
+.ens-icon--more::before { width: 16%; height: 16%; left: 42%; top: 42%; background: currentColor; border-radius: 50%; box-shadow: -.3em 0 currentColor, .3em 0 currentColor; }
+.ens-icon--send::before { inset: 5%; background: currentColor; clip-path: polygon(100% 0, 68% 100%, 47% 57%, 0 40%, 100% 0, 47% 57%); }
+.ens-icon--spark::before { inset: 5%; background: currentColor; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
