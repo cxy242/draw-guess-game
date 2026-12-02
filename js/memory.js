@@ -915,7 +915,7 @@ ${lines}`
   }
   // 群像的 assistant 消息同时包含多人的内心、动作和台词。只有明确署名且
   // 当时在场的片段才能进入目标角色的总结，避免把别人的心声写进该角色记忆。
-  async function ensembleEvidence(source, charId, ownerUid, endedAt) {
+  async function ensembleEvidence(source, charId, ownerUid, endedAt, limit = 150) {
     var people = await db.characters.toArray()
     var names = new Map()
     people.filter(function(c) { return c.type !== 'user' && (!c.ownerUid || String(c.ownerUid) === String(ownerUid)) }).forEach(function(c) {
@@ -928,11 +928,12 @@ ${lines}`
     var result = []
     source.forEach(function(row) {
       var present = row.presentCharIds || row.participantIds || []
-      if (String(row.ownerUid) !== String(ownerUid) || !present.some(function(id) { return matches(id,charId) })) return
+      if (row.deleted || row.isDeleted || String(row.ownerUid) !== String(ownerUid) || !present.some(function(id) { return matches(id,charId) })) return
       var at = Number(row.createdAt)
       if (!isValidTimestamp(at) || (isValidTimestamp(Number(endedAt)) && at > Number(endedAt))) return
       if (row.role === 'user') {
-        result.push({role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at,timeMode:row.timeMode})
+        if (Array.isArray(row.storyUserAudience) && !row.storyUserAudience.some(id => matches(id,charId))) return
+        result.push({id:row.id,role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at,timeMode:row.timeMode})
         return
       }
       const turns = window.EnsembleScene?.storedTurns(row)
@@ -940,7 +941,7 @@ ${lines}`
         for (const turn of turns) {
           if (turn.speakerId === null || !present.includes(turn.speakerId)) continue
           for (const line of turn.lines) {
-            if (line.kind === 'thought' && !matches(turn.speakerId, charId)) continue
+            if (!window.EnsembleScene.canHear(line,turn,charId)) continue
             const tag = window.EnsembleScene.labels[line.kind]
             if (tag) result.push({id:row.id, role:'assistant', speakerId:turn.speakerId, speakerName:turn.name, content:('（'+tag+'）'+line.text).slice(0,4000), createdAt:at, timeMode:row.timeMode})
           }
@@ -960,10 +961,10 @@ ${lines}`
         var tag = /^[（(](心|动|言)[）)]/.exec(line)
         if (!speaker || !tag) { if (!heading) speaker = null; return }
         if (tag[1] === '心' && !matches(speaker.id,charId)) return
-        result.push({role:'assistant', speakerName:getCharName(speaker), content:line.slice(0, 4000), createdAt:at,timeMode:row.timeMode})
+        result.push({id:row.id,role:'assistant', speakerId:speaker.id,speakerName:getCharName(speaker), content:line.slice(0, 4000), createdAt:at,timeMode:row.timeMode})
       })
     })
-    return result.slice(0, 150)
+    return result.slice(0, limit)
   }
   function summaryBelongsToActor(memory,actor) {
     if(!memory || !String(memory.content || '').trim())return false
@@ -972,19 +973,44 @@ ${lines}`
     return true
   }
   function offlineSourceSignature(row) {
-    return JSON.stringify([row.id,row.ownerUid,row.chatId,row.charId,row.mode,row.role,row.content,row.createdAt,row.sessionId || '',row.endedAt || null,row.sessionMaskUserId || null,row.timeMode || null])
+    return JSON.stringify([
+      row.id,row.ownerUid,row.chatId,row.charId,row.mode,row.role,row.content,row.createdAt,
+      row.sessionId || '',row.endedAt || null,row.sessionMaskUserId || null,row.timeMode || null,
+      row.presentCharIds,row.participantIds,row.sceneTurns,row.storyUserAudience,row.deleted,row.isDeleted
+    ])
   }
   async function assertOfflineSource(scope, snapshot) {
-    if(!snapshot)return
-    if(!db.offlineChats || !Array.isArray(snapshot) || !snapshot.length)throw Error('缺少可核对的见面原文')
-    if(String(window._wechatUid)!==String(scope.ownerUid))throw Error('生成期间账号已切换')
-    for(var expected of snapshot){
-      var live=await db.offlineChats.get(expected.id)
-      if(!live || String(live.ownerUid)!==String(scope.ownerUid) || String(live.chatId)!==String(scope.chatId) || String(live.charId)!==String(scope.charId) || live.mode==='ensemble' || offlineSourceSignature(live)!==offlineSourceSignature(expected))throw Error('见面原文已变更，原记忆已保留')
-      var session=live.sessionId || (live.endedAt?'ended_'+live.endedAt:'')
-      if(String(session)!==String(scope.sourceSessionId))throw Error('见面场次与总结来源不一致')
+    if (!snapshot) return
+    if (!db.offlineChats || !Array.isArray(snapshot) || !snapshot.length) throw Error('缺少可核对的见面原文')
+    if (String(window._wechatUid) !== String(scope.ownerUid)) throw Error('生成期间账号已切换')
+    const ensemble = scope.sourceType === 'ensemble'
+    for (const expected of snapshot) {
+      const live = await db.offlineChats.get(expected.id)
+      if (!live || live.deleted || live.isDeleted || String(live.ownerUid) !== String(scope.ownerUid) ||
+          offlineSourceSignature(live) !== offlineSourceSignature(expected)) throw Error('见面原文已变更，原记忆已保留')
+      if (ensemble) {
+        const present = live.presentCharIds || live.participantIds || []
+        if (live.mode !== 'ensemble' || !present.includes(scope.charId) ||
+            (live.sessionId || 'legacy') !== scope.originalEnsembleSession) throw Error('群像在场范围或场次与总结来源不一致')
+      } else {
+        const session = live.sessionId || (live.endedAt?'ended_'+live.endedAt:'')
+        if (live.mode === 'ensemble' || String(live.chatId) !== String(scope.chatId) ||
+            String(live.charId) !== String(scope.charId) || String(session) !== String(scope.sourceSessionId)) {
+          throw Error('见面场次与总结来源不一致')
+        }
+      }
     }
-    if(String(window._wechatUid)!==String(scope.ownerUid))throw Error('生成期间账号已切换')
+    if (String(window._wechatUid) !== String(scope.ownerUid)) throw Error('生成期间账号已切换')
+  }
+
+  function meetingPromptForActor(source, charName, userName, charId, isEnsemble) {
+    let prompt = buildMeetingSummaryPrompt(source,charName,userName) +
+      '\n目标角色：' + charName + '（ID ' + charId + '）。以这个角色的视角写。' +
+      '保留原文时间、署名与临时面具名称。只记录其亲身经历、亲耳听到或明确获知的事。' +
+      '区分已证实的事件、别人的转述、本角色自己的心声与推测，不把私下说法当成客观事实。' +
+      '保留尚未履行的个人计划、目标和时间线索。别人承诺的事不能写成本角色的计划。'
+    if (isEnsemble) prompt += '\n在场片段已按本角色筛选。严禁补写其离场后的经历、别人的内心或没有向其转述的悄悄话。'
+    return prompt
   }
   async function summarizeMeetingUnlocked(chatId, charId, ownerUid, sessionId, messages, endedAt, meta) {
     if (!window.callMemoryAI || !db.memories || !db.memoryRuns || !ownerUid || !chatId || !charId || !sessionId) {
@@ -1005,12 +1031,13 @@ ${lines}`
     } catch(e) { throw e }
     var source = Array.isArray(messages) ? messages.filter(function(m) { return String(m.content || '').trim() }) : []
     if (!source.length) throw new Error('没有可总结的见面记录')
-    var sourceUserNames=[...new Set(source.filter(function(m){return m.role==='user' && m.speakerName}).map(function(m){return String(m.speakerName)}))]
-    if(sourceUserNames.length)userName=sourceUserNames.join('、')
-    var promptSource = meta.sourceType === 'ensemble' ? await ensembleEvidence(source, charId, ownerUid, endedAt) : source
+    var promptSource = meta.sourceType === 'ensemble' ? await ensembleEvidence(source, charId, ownerUid, endedAt, Infinity) : source
     if (!promptSource.length) throw new Error('缺少当前角色可核对的在场发言，原文已保留')
+    var sourceUserNames=[...new Set(promptSource.filter(m => m.role==='user' && m.speakerName).map(m => String(m.speakerName)))]
+    if(sourceUserNames.length)userName=sourceUserNames.join('、')
 
-    var sourceScope={ownerUid:ownerUid,charId:charId,chatId:chatId,sourceSessionId:sessionId}
+    var sourceScope={ownerUid,charId,chatId,sourceSessionId:sessionId,sourceType:meta.sourceType||'offlineMeet',
+      originalEnsembleSession:meta.originalEnsembleSession}
     await assertOfflineSource(sourceScope,meta.sourceSnapshot)
     // 存储完整原文
     var originalText = promptSource.map(function(m) {
@@ -1034,9 +1061,7 @@ ${lines}`
     var settings = await getSettings(chatId)
     var fromMsgId = source[0].id || 0
     var toMsgId = source[source.length - 1].id || fromMsgId
-    var prompt = buildMeetingSummaryPrompt(promptSource, charName, userName) + '\n使用每条原文的时间戳和署名。临时面具名称保持原样；缺失的时间标注未知，不得编造；多个身份不要擅自合并。' + '\n目标角色：' + charName + '（ID ' + charId + '）。只记录该角色亲历、听见或明确获知的内容，区分他人与自己的言行。不得将其他角色的心声当成此人已知事实。'
-    if (meta.sourceType === 'ensemble') prompt += '\n这是群像中该角色在场期间的可核对片段。未署名的叙述及别人的内心已排除，不得补造。'
-
+    var prompt = meetingPromptForActor(promptSource,charName,userName,charId,meta.sourceType==='ensemble')
     // 自动重试逻辑：最多尝试2次
     var lastError = null
     var parsed = null
@@ -1064,6 +1089,7 @@ ${lines}`
         fromMsgId: fromMsgId,
         toMsgId: toMsgId,
         sourceSessionId: sessionId,
+      originalEnsembleSession:meta.originalEnsembleSession,
         sourceEndedAt: Number(endedAt) || null,
         sourceType: meta.sourceType || 'offlineMeet',
         sourceUserNames:sourceUserNames,
@@ -1076,10 +1102,10 @@ ${lines}`
         failReason: lastError || '未知错误',
         originalText: originalText,
         pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
-        sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
-        messageCount: source.length
+        sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode,speakerId:m.speakerId}}),
+        messageCount: promptSource.length
       })
-      return { ok: false, skipped: false, reason: lastError || '总结失败', memoryCount: 0, messageCount: source.length, failed: true, originalText: originalText }
+      return { ok: false, skipped: false, reason: lastError || '总结失败', memoryCount: 0, messageCount: promptSource.length, failed: true, originalText: originalText }
     }
 
     var memories = parsed.memories
@@ -1120,6 +1146,7 @@ ${lines}`
       fromMsgId: fromMsgId,
       toMsgId: toMsgId,
       sourceSessionId: sessionId,
+      originalEnsembleSession:meta.originalEnsembleSession,
       sourceEndedAt: Number(endedAt) || null,
       sourceType: meta.sourceType || 'offlineMeet',
       sourceKey:sourceKey, sourceUserNames:sourceUserNames, participants:meta.participants || [],
@@ -1132,14 +1159,14 @@ ${lines}`
       status: 'success',
       originalText: originalText,
         pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:[],
-        sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode}}),
-      messageCount: source.length
+        sourceRecords: promptSource.map(function(m){return {id:m.id,role:m.role,speakerName:m.speakerName,content:String(m.content||''),createdAt:m.createdAt,timeMode:m.timeMode,speakerId:m.speakerId}}),
+      messageCount: promptSource.length
     })
     await db.config.delete('memoryLastError:' + ownerUid)
     await db.config.put({ key: 'memoryLastSummaryAt:' + ownerUid, value: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()) })
     })
     rows.forEach(syncToImprintMemory)
-    return { ok: true, skipped: false, memoryCount: rows.length, messageCount: source.length, embeddingFailed: embeddingFailed }
+    return { ok: true, skipped: false, memoryCount: rows.length, messageCount: promptSource.length, embeddingFailed: embeddingFailed }
   }
 
   function getMemoryInjectionSourceAt(memory) {
@@ -2217,7 +2244,14 @@ ${lines}`
     if (!run || !run.originalText) { window.toast && window.toast('找不到原始记录'); return { ok: false } }
     var originalRun=run
     if(sourceOverride){
-      if(sourceKind(run)!=='offlineMeet')throw Error('只能从同一场见面刷新原文')
+      if (!['offlineMeet','ensemble'].includes(sourceKind(run))) throw Error('只能从同一场见面刷新原文')
+      if (sourceKind(run)==='ensemble' && !run.originalEnsembleSession) {
+        const first = sourceOverride.sourceSnapshot?.[0]
+        if (!first || run.sourceSessionId !== (first.sessionId||'legacy')+':'+first.id+'-'+sourceOverride.sourceSnapshot.at(-1).id) {
+          throw Error('找不到原群像场次')
+        }
+        run = {...run,originalEnsembleSession:first.sessionId||'legacy'}
+      }
       await assertOfflineSource(run,sourceOverride.sourceSnapshot)
       run=Object.assign({},run,{originalText:sourceOverride.originalText,sourceRecords:sourceOverride.sourceRecords,sourceStartTime:sourceOverride.sourceStartTime,sourceEndTime:sourceOverride.sourceEndTime,messageCount:sourceOverride.messageCount,sourceUserNames:sourceOverride.sourceUserNames})
     }
@@ -2231,28 +2265,17 @@ ${lines}`
     window.toast && window.toast('正在重新总结...')
 
     if(!run.sourceRecords?.length && sourceKind(run)!=='ensemble' && window.MemoryChronology)run.sourceRecords=window.MemoryChronology.parseTranscript(run.originalText)
-    var isOffline = sourceKind(run) === 'offlineMeet'
-    var prompt
-    if (isOffline) {
-      prompt = '你是一个线下见面记忆整理器。请根据见面记录，提取1条记忆。\n\n' +
-        '内容必须按6板块结构化：\n' +
-        '【当前状态】时间、地点、氛围、各角色状态\n' +
-        '【认知与变动】新认知、关系变化\n' +
-        '【物品与伏笔】重要物品、暗示的未来事件\n' +
-        '未完成事项统一使用顶层pendingItems，不重复写入各条content。\n' +
-        '【剧情总结】10-20句话，开头必须写明精确时间（年月日几点到几点），然后精确描述每一步发生了什么、谁说了什么、怎么发展的、结果如何。禁止用任务事情活动等模糊词\n' +
-        '【做的事情】用序号列出每件事，每件必须有精确时间（带分钟）\n' +
-        '禁止强烈情绪词汇。只生成1条记忆。\n\n' +
-        '见面记录：\n' + run.originalText + '\n\n' +
-        '返回JSON：{"memories":[{"title":"标题","content":"【当前状态】...\n【认知与变动】...\n【物品与伏笔】...\n\n【剧情总结】...","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
-    } else {
-      prompt = (run.sourceType==='ensemble'?'只按当前角色的亲历视角总结群像记录，不把整段多人的叙述署名给当前角色，不把别人的经历写成当前角色亲历。角色ID：'+run.charId+'。\n\n':'')+
-        '请总结以下对话，提取关键记忆信息。\n\n对话内容：\n' + run.originalText + '\n\n' +
-        '返回JSON格式：\n' +
-        '{"memories":[{"title":"标题","content":"内容","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
-    }
-
-    var retryChar=await db.characters.get(run.charId), retryUser=await db.characters.get(run.ownerUid)
+    var retryChar = await db.characters.get(run.charId)
+    var retryUser = await db.characters.get(run.ownerUid)
+    var actorName = getCharName(retryChar,'角色')
+    var userName = run.sourceUserNames?.length ? run.sourceUserNames.join('、') : getCharName(retryUser,'用户')
+    var isMeeting = ['offlineMeet','ensemble'].includes(sourceKind(run))
+    if (sourceKind(run)==='ensemble' && !run.sourceRecords?.length) throw Error('旧群像记录缺少角色视角原文，请从群像历史重新总结')
+    var prompt = isMeeting
+      ? meetingPromptForActor(run.sourceRecords?.length ? run.sourceRecords : [{content:run.originalText,speakerName:'见面原文'}],
+          actorName,userName,run.charId,sourceKind(run)==='ensemble')
+      : '请总结以下对话，提取关键记忆信息。\n\n对话内容：\n' + run.originalText +
+        '\n\n返回 JSON：{"memories":[{"title":"标题","content":"内容","keywords":["关键词"],"importance":5,"valence":0,"arousal":0.3}]}'
     if(run.sourceRecords?.length)prompt+='\n按源序号填写events:[{sourceIndex:0,quote:"可逐字核对并包含时间线索的原句"}]；发生日期不确定时保持未知。源序号对应以下保存原文：\n'+JSON.stringify(run.sourceRecords.map(function(m,i){return {sourceIndex:i,recordedAt:m.createdAt,recordedDay:m.recordedDay,text:m.content}}));
     prompt+='\n顶层pendingItems数组集中返回未完成事项，字段title,sourceIndex,quote,status,completedSourceIndex,completedQuote；未完成事项不要重复写在各条memories.content中。';
     prompt += '\n目标角色：' + getCharName(retryChar,'角色') + '（ID ' + run.charId + '）；另一方：' + (run.sourceUserNames?.length?run.sourceUserNames.join('、'):getCharName(retryUser,'用户')) + '。保留原文每条发言署名和临时面具名称。只使用本段原文中的事实与时间，不注入其他经历，不编造精确时间。'
@@ -2350,7 +2373,7 @@ ${lines}`
           memoryIds.push(await db.memories.add(postMemory));knownX.add(String(postId));
         }
       }
-      await db.memoryRuns.update(runId, { ...(sourceOverride?{originalText:run.originalText,sourceRecords:run.sourceRecords,sourceStartTime:run.sourceStartTime,sourceEndTime:run.sourceEndTime,messageCount:run.messageCount,sourceUserNames:run.sourceUserNames}:{}), pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:run.pendingItems||[], status: 'success', memoryIds: memoryIds, memoryCount: memoryIds.length, failReason: null, updatedAt: window.WanWanRuntime.now() })
+      await db.memoryRuns.update(runId, { ...(sourceOverride?{originalEnsembleSession:run.originalEnsembleSession,originalText:run.originalText,sourceRecords:run.sourceRecords,sourceStartTime:run.sourceStartTime,sourceEndTime:run.sourceEndTime,messageCount:run.messageCount,sourceUserNames:run.sourceUserNames}:{}), pendingItems:Array.isArray(parsed?.pendingItems)?parsed.pendingItems:run.pendingItems||[], status: 'success', memoryIds: memoryIds, memoryCount: memoryIds.length, failReason: null, updatedAt: window.WanWanRuntime.now() })
       if (run.sourceType === 'wechat' || run.mode === 'auto' || run.mode === 'manual') {
         var settings = await getSettings(run.chatId)
         var patch={lastSummarizedMessageId:Math.max(settings.lastSummarizedMessageId, Number(run.toMsgId)||0)};

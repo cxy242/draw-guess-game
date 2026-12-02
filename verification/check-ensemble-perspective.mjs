@@ -72,3 +72,29 @@ assert.equal(scene.pendingExchange({...open,content:'重写后的原文'},sameNa
 assert.throws(()=>scene.parse(encode(lead,response),sameNameCast,false,{autonomous:true,pending}),/没有接住/);
 assert.equal(scene.parse(encode({...response,replyTo:'previous'}),sameNameCast,false,{autonomous:true,pending}).sceneTurns[0].replyTo,'previous');
 console.log('PASS 群像接力需要可见的双向动作或台词、续写真正待回应原文、离场和编辑失效');
+
+vm.runInContext(fs.readFileSync('js/memory-chronology.js','utf8'),context);
+vm.runInContext(fs.readFileSync('js/actor-story.js','utf8'),context);
+const story=window.ActorStory;
+const timeZone='Asia/Shanghai';
+const evening=Date.parse('2026-12-01T21:00:00+08:00'), morning=Date.parse('2026-12-02T08:00:00+08:00');
+const loggedPlan={id:21,table:'wechat',content:'我觉得小星今天没说实话。明早准备试探一下他。',createdAt:evening,timeMode:'virtual'};
+const [plan]=story.plansFrom(loggedPlan,1,[{id:2,aliases:['小星']}],timeZone);
+assert.equal(plan.targetId,2);
+assert.equal(story.planPhase(plan,{story:evening,real:morning,timeZone}),'waiting');
+assert.equal(story.planPhase(plan,{story:morning,real:evening,timeZone}),'ready');
+assert.equal(story.planPhase(plan,{story:morning+720e5,real:morning,timeZone}),'overdue');
+assert.equal(story.plansFrom(loggedPlan,1,[],timeZone).length,0,'an absent target leaves the source intact and cannot trigger this cast');
+assert.equal(story.plansFrom({...loggedPlan,content:'小星跟我说：“我明早准备试探小星。”'},1,[{id:2,aliases:['小星']}],timeZone).length,0,'retelling does not create a personal plan');
+const answer='昨晚你从哪边进的门？';
+const status={id:plan.id,status:'attempted',evidence:answer};
+assert.equal(story.ownOutcome(status,plan,{speakerId:1,targetId:2,lines:[{kind:'thought',text:answer}]},timeZone,morning),null);
+assert.equal(story.ownOutcome(status,plan,{speakerId:1,targetId:2,lines:[{kind:'speech',text:answer,privateTo:[]}]},timeZone,morning),null);
+assert.equal(story.ownOutcome(status,plan,{speakerId:1,targetId:2,lines:[{kind:'speech',text:answer}]},timeZone,morning).status,'attempted');
+const defer='等到明天上午再找小星。';
+assert.equal(story.ownOutcome({id:plan.id,status:'deferred',evidence:defer},plan,{speakerId:1,lines:[{kind:'thought',text:defer}]},timeZone,morning).reschedule.day,'2026-12-03');
+console.log('PASS 个人计划按原话日期和虚拟时钟到期、对象缺席不触发、真实尝试需要目标可感知、改期保留');
+
+assert.deepEqual(Array.from(scene.userAudience('我悄悄对小星说：这一句只给你。',[{char:people[1]},{char:people[2]}])),[2]);
+assert.throws(()=>scene.userAudience('我悄悄对同名说：保密',sameNameCast),/无法确认/);
+assert.throws(()=>scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'把信藏进柜子。',privateTo:'2'}]}),sameNameCast,false),/知情范围/);

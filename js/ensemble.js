@@ -440,6 +440,111 @@ function renderChat(page) {
 }
 
 // ===== 开场与续写 =====
+async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,interaction,assertScene}) {
+  const S = window.EnsembleScene;
+  const A = window.ActorStory;
+  const clock = {
+    story:window.TimeWorld?.getNow?.() ?? Date.now(), real:Date.now(),
+    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone, session
+  };
+  const userLine = !replaceRow && text ? preceding.findLast(row => row.role === 'user' && row.content === text) : null;
+  const audience = userLine?.storyUserAudience;
+  const pending = interaction.pending?.cue && (!Array.isArray(audience) || audience.includes(interaction.pending.to))
+    ? interaction.pending : null;
+  const records = await A.collect(db,owner,cast,preceding,clock);
+  assertScene();
+  const due = cast.flatMap(({char}) => A.eligible(records.get(char.id))).sort((a,b) =>
+    a.day.localeCompare(b.day) || a.minutes-b.minutes || a.recordedAt-b.recordedAt);
+  const named = text && cast.filter(({char}) => [char.nick,char.name,char.wechatName].some(n => n && text.includes(n)));
+  const prior = preceding.flatMap(row => S.storedTurns(row) || []);
+  const lastSeen = new Map(prior.map((turn,index) => [turn.speakerId,index]));
+  const idle = cast.reduce((a,b) => (lastSeen.get(a.char.id) ?? -1) <= (lastSeen.get(b.char.id) ?? -1) ? a : b);
+  const firstId = audience?.[0] ?? pending?.to ?? (named?.length === 1 ? named[0].char.id : due[0]?.actorId ?? idle.char.id);
+  const output = [];
+  const updates = [];
+  const roster = cast.map(({char}) => ({id:char.id,name:chName(char)}));
+
+  async function play(actorId, cue, mustAddress) {
+    const actor = cast.find(c => c.char.id === actorId);
+    const record = records.get(actorId) || {knowledge:[],plans:[]};
+    const plan = A.eligible(record).find(p => !cue || p.targetId === cue.from);
+    const anchor = cue?.from ?? plan?.targetId;
+    const history = await window.WanWanMemory.getEnsembleEvidence(preceding.slice(-24),actorId,owner,clock.story);
+    const messages = history.slice(-36).map(row => ({
+      role:row.role === 'user' ? 'user' : 'assistant',
+      content:row.speakerName + '：' + row.content, createdAt:row.createdAt
+    }));
+    let system = await buildGroupPrompt([actor],'meet',null,messages,session,cast,record);
+    system += '\n【独立角色回合】只扮演 ' + JSON.stringify({id:actorId,name:chName(actor.char)}) +
+      '。其他角色的经历没有提供时，保持未知。关系网中的主观印象是你自己的判断；传闻不是事实。' +
+      '\n在场名单（仅姓名与ID）：' + JSON.stringify(roster) +
+      '\n只返回JSON {"turns":[{"speakerId":你的原始ID,"targetId":互动对象ID,"lines":[{"kind":"speech","text":"台词"}]}]}。只生成你自己的一个行动段，不能替对方或用户发言或决定结果。' +
+      '动作写action，独白写thought，说话写speech。私下说给指定在场角色时给speech加privateTo：[听到的角色ID]，只有少数人看到的动作也可加这个字段。小声只告诉用户时填[]；公开台词和动作省略privateTo。' +
+      '如果直接对用户说话则省略targetId；群像并不要求每次谈论用户。动作和话语要有具体对象与后果。';
+    if (cue) {
+      system += '\n【你刚听到或看到的动作】' + JSON.stringify(cue) + '。就这个动作作出自己的决定，不提前代写对方的反应。';
+    }
+    if (plan) {
+      system += '\n【到期的个人计划】' + JSON.stringify({id:plan.id,targetId:plan.targetId,quote:plan.quote,day:plan.day,phase:plan.phase}) +
+        '。结合眼下情况实际推进这件事，或者明确说明为何改期或放弃。' +
+        '在顶层写 planOutcome:{id:"原计划ID",status:"attempted、deferred 或 cancelled 三选一",evidence:"你这段可见台词或动作中的逐字证据"}。' +
+        'attempted 表示已经对目标做了具体尝试，不代表成功或得到想要的结果。不要用问好代替实际行动；如果改期，尽量让证据包含新的时间。' +
+        '改期或放弃也可以是自己的心声，但要明确说出这个决定；别人不会因此知情。';
+    }
+    const waiting = (record?.plans || []).filter(plan => plan.phase === 'waiting').slice(0,4);
+    if (waiting.length) system += '\n【尚未到时的安排】这些安排仍在等待条件，不提前兑现：' +
+      JSON.stringify(waiting.map(({quote,day,targetId}) => ({quote,day,targetId})));
+    if (mustAddress && anchor != null) system += '\n本段必须有对角色 ' + JSON.stringify(anchor) + ' 可见的动作或台词，turns[0].targetId 使用它。';
+    else if (mustAddress) system += '\n本段必须明确面向一位在场角色发起可以接续的动作或说话，填写其 targetId。';
+    if (text && (!Array.isArray(audience) || audience.includes(actorId))) system += '\n【用户本轮发言或剧情要求】' + JSON.stringify(text) + '。尊重用户已明确的剧情安排，仍按自身关系和计划作决定。';
+    messages.push({role:'user',content:'根据当前时钟、你知道的证据和现场变化，演出你的这一步。'});
+    assertScene();
+    const parse = raw => {
+      const result = S.parse(raw,cast,false,{autonomous:false});
+      const turn = result.sceneTurns[0];
+      if (result.sceneTurns.length !== 1 || turn.speakerId !== actorId) throw Error('角色回复跨越了自己的行动范围');
+      const publicCue = turn.targetId == null ? '' : turn.lines.filter(line => ['speech','action'].includes(line.kind) &&
+        S.canHear(line,turn,turn.targetId)).map(line => line.text).join('\n');
+      if (mustAddress && (!publicCue || anchor != null && turn.targetId !== anchor)) throw Error('角色没有向应回应的人作出明确动作或回答');
+      const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+      const update = A.ownOutcome(data.planOutcome,plan,turn,clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
+      if (plan && !update) throw Error('角色没有处理已到时的个人安排，请重新生成');
+      return {turn,update,publicCue};
+    };
+    const raw = await window.callAI(messages,{
+      system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,maxTokens:4200,
+      charAntiDrift:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:[actorId],
+      relationshipPeerIds:roster.map(person => person.id).filter(id => id !== actorId),shiliPublicOnly:true,
+      ...(replaceRow ? {noRelationshipUpdates:true,noMemoryJournal:true} : {})
+    });
+    assertScene();
+    return parse(raw);
+  }
+
+  const first = await play(firstId,pending,Boolean(pending || interaction.autonomous));
+  output.push(first.turn);
+  if (first.update) updates.push(first.update);
+  let handoff = null;
+  if (pending && first.turn.targetId === pending.from) first.turn.replyTo = 'previous';
+  // A responder taking an inherited handoff completes the current turn; don't restart a loop.
+  if (!pending && first.publicCue) {
+    try {
+      const second = await play(first.turn.targetId,{from:firstId,to:first.turn.targetId,cue:first.publicCue},true);
+      output.push({...second.turn,replyTo:0});
+      if (second.update) updates.push(second.update);
+    } catch (error) {
+      assertScene();
+      handoff = 0;
+      console.warn('[ensemble] 对方尚未回应，保留已完成的角色段落',error.message);
+      window.toast?.('已保存第一位角色的行动，再点「推进角色互动」让对方接续');
+    }
+  }
+  return {
+    content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:handoff,
+    sceneAutonomous:interaction.autonomous,storyPlanUpdates:updates
+  };
+}
+
 async function requestEnsembleTurn(page, text, replaceRow) {
   const state = _state;
   const owner = state.uid;
@@ -471,6 +576,9 @@ async function requestEnsembleTurn(page, text, replaceRow) {
     autonomous:replaceRow ? replaceRow.sceneAutonomous === true : !text,
     pending:window.EnsembleScene.pendingExchange(lastAssistant, cast)
   } : null;
+  if (interaction && window.ActorStory) {
+    return requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,interaction,assertScene});
+  }
   const query = text || '继续当前场景，推进在场角色彼此的互动。';
   const recent = text && !replaceRow ? history : [...history,{role:'user',content:query}];
   const system = await buildGroupPrompt(cast, state.mode, state.scriptData, recent, session) +
@@ -500,9 +608,11 @@ async function runEnsembleTurn(page, input) {
     await state.historyReady;
     if (state !== _state || !page.isConnected || String(window._wechatUid) !== String(state.uid)) return;
     if (input) {
+      const audience = state.mode !== 'script' && state.current?.length > 1
+        ? window.EnsembleScene.userAudience(text,state.current) : null;
       input.value = '';
       input.style.height = 'auto';
-      await addMsg(page, 'user', text);
+      await addMsg(page, 'user', text,{storyUserAudience:audience});
     }
     const result = await requestEnsembleTurn(page, text);
     await addMsg(page, 'assistant', result.content, result);
@@ -522,7 +632,7 @@ function doSend(page) {
 }
 
 // ===== 构建群聊提示词（参考SillyTavern） =====
-async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session) {
+async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session, fullCast = chars, actorRecord) {
   var p = '';
   var narrative = _state.narrative || 'third';
 
@@ -551,7 +661,7 @@ async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session
 
     // Load memories
     var memCtx = '';
-    memCtx = await loadMemoriesForChars(chars, _state.uid, recentMessages || [], session);
+    memCtx = await loadMemoriesForChars(chars, _state.uid, recentMessages || [], session, fullCast, actorRecord);
     if (memCtx) {
       p += '## 角色记忆（线上+线下历史）\n' + memCtx + '\n\n';
     }
@@ -584,7 +694,7 @@ async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session
   // 已离场角色清单——请离后彻底退场（M/N病根）
   try {
     var removedNames = (_state.chars || []).map(function(c) { return chName(c.char); })
-      .filter(function(n) { return !(chars || []).some(function(c) { return chName(c.char) === n; }); });
+      .filter(function(n) { return !(fullCast || []).some(function(c) { return chName(c.char) === n; }); });
     if (removedNames.length) {
       p += '\n\u8b66\u544a\uff1a' + removedNames.join('\u3001') + ' \u5df2\u7ecf\u79bb\u5f00\u573a\u666f\uff01\u4ed6\u4eec\u7edd\u5bf9\u4e0d\u80fd\u518d\u51fa\u73b0\uff0c\u4e0d\u80fd\u6709\u4efb\u4f55\u63cf\u5199\u3001\u52a8\u4f5c\u6216\u53f0\u8bcd\u3002\n';
     }
@@ -1190,7 +1300,8 @@ async function saveChatMsgInternal(role, text, scene) {
       mode: 'ensemble',
       role: role,
       content: text,
-      ...(scene ? {sceneTurns:scene.sceneTurns, scenePremise:scene.scenePremise, sceneHandoff:scene.sceneHandoff, sceneAutonomous:scene.sceneAutonomous} : {}),
+      ...(role === 'user' ? {storyUserAudience:scene?.storyUserAudience || null} : {}),
+      ...(role !== 'user' && scene ? {sceneTurns:scene.sceneTurns, scenePremise:scene.scenePremise, sceneHandoff:scene.sceneHandoff, sceneAutonomous:scene.sceneAutonomous, storyPlanUpdates:scene.storyPlanUpdates} : {}),
       createdAt: (window.TimeWorld ? window.TimeWorld.getNow() : Date.now()),
       realCreatedAt: Date.now(),
       timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
@@ -1350,7 +1461,11 @@ function bindMsgActions(page) {
           if (!row || String(row.ownerUid) !== String(window._wechatUid)) return;
           const text = prompt('编辑消息', row.content);
           if (!text?.trim() || text === row.content) return;
-          await persistOfflineEdit(row.id, {content:text, sceneTurns:null, scenePremise:null, sceneHandoff:null});
+          await persistOfflineEdit(row.id, {
+            content:text, sceneTurns:null, scenePremise:null, sceneHandoff:null, storyPlanUpdates:null,
+            ...(isUser ? {storyUserAudience:_state.mode !== 'script'
+              ? window.EnsembleScene.userAudience(text,castForRow(row)) : null} : {})
+          });
           const body = article.querySelector('.miss-msg-text, .ens-narr-body');
           if (!body) return;
           if (isUser) body.textContent = text;
@@ -1606,13 +1721,13 @@ function _ensShowHistoryDay(page, dateStr, history) {
       });
       if (!groups.size) throw new Error('当天记录缺少在场角色，无法安全重新总结');
       for (var group of groups.values()) {
-        var ch = await db.characters.get(Number(group.charId) || group.charId);
+        var ch = await db.characters.get(group.charId);
         if (!ch || ch.type === 'user') continue;
         var chat = await db.chats.where('[ownerUid+charId]').equals([uid, ch.id]).first();
         var chatId = chat && chat.id || await db.chats.add({ownerUid:uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
         var records = group.rows.sort(function(a,b){return Number(a.createdAt)-Number(b.createdAt)});
         var sourceId = group.sessionId + ':' + records[0].id + '-' + records[records.length-1].id;
-        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true});
+        var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true,sourceSnapshot:records,originalEnsembleSession:group.sessionId});
         if (!result || !result.ok) throw new Error((ch.name || '角色') + '总结失败，原文已保留');
       }
       btn.innerHTML = '<i class="fa fa-check" style="margin-right:8px"></i>总结完成';
@@ -1629,7 +1744,7 @@ function _ensShowHistoryDay(page, dateStr, history) {
 
 // ===== 见面总结 =====
 async function summarizeAndEnd(page) {
-  if(_state.summaryPending)return;_state.summaryPending=true;
+  if(_state.summaryPending || _state.sending)return;_state.summaryPending=true;
   try{
     await Promise.all(_state.pendingWrites||[]);
     if(_state.saveError)throw _state.saveError;
@@ -1639,14 +1754,14 @@ async function summarizeAndEnd(page) {
     rows.forEach(function(m){(m.presentCharIds||m.participantIds||(_state.chars||[]).map(function(c){return c.char.id})).forEach(function(id){participants.add(id)})});
     var failures=[];
     for(var id of participants){
-      var ch=await db.characters.get(Number(id)||id);if(!ch||ch.type==='user')continue;
-      var source=rows.filter(function(m){return !m.presentCharIds||m.presentCharIds.map(String).includes(String(id))});
+      var ch=await db.characters.get(id);if(!ch||ch.type==='user')continue;
+      var source=rows.filter(function(m){return (m.presentCharIds || m.participantIds || []).includes(id)});
       if(!source.some(function(m){return m.role!=='system'}))continue;
       var chat=await db.chats.where('[ownerUid+charId]').equals([_state.uid,ch.id]).first();
       var chatId=chat&&chat.id||await db.chats.add({ownerUid:_state.uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
       var sourceId=getSessionId()+':'+rows[0].id+'-'+rows[rows.length-1].id;
       try{
-        var result=await WanWanMemory.summarizeMeeting(chatId,ch.id,_state.uid,sourceId,source,WanWanRuntime.now(),{sourceType:'ensemble',participants:Array.from(participants)});
+        var result=await WanWanMemory.summarizeMeeting(chatId,ch.id,_state.uid,sourceId,source,WanWanRuntime.now(),{sourceType:'ensemble',participants:Array.from(participants),sourceSnapshot:source,originalEnsembleSession:source[0].sessionId || 'legacy'});
         if(!result||!result.ok)failures.push(ch.name);
       }catch(e){failures.push(ch.name);console.error('[ensemble] 总结待重试',e)}
     }
@@ -1658,16 +1773,16 @@ async function summarizeAndEnd(page) {
 }
 
 // ===== 记忆读取 =====
-async function loadMemoriesForChars(chars, uid, recentMessages, session) {
+async function loadMemoriesForChars(chars, uid, recentMessages, session, fullCast = chars, actorRecord) {
   const countAliases = new Map();
-  const people = chars.map(({char}) => {
+  const people = fullCast.map(({char}) => {
     const aliases = [...new Set([char.nick, char.name, char.wechatName].map(x => String(x || '').trim()).filter(x => x.length > 1))];
     for (const alias of aliases) countAliases.set(alias, (countAliases.get(alias) || 0) + 1);
     return { id:char.id, aliases };
   });
   const ownerKeys = String(uid) === String(Number(uid)) ? [String(uid),Number(uid)] : [uid];
   if (!(await window.WanWanMemory.getSettings(null)).enabled) return '';
-  const chats = await db.chats.where('ownerUid').anyOf(ownerKeys).toArray();
+  const chats = actorRecord !== undefined ? [] : await db.chats.where('ownerUid').anyOf(ownerKeys).toArray();
   const now = window.TimeWorld?.getNow?.() ?? Date.now();
   const parts = [];
   for (const {char} of chars) {
@@ -1692,7 +1807,8 @@ async function loadMemoriesForChars(chars, uid, recentMessages, session) {
       (row.role === 'user' ? '用户告诉该角色：' : '该角色在私聊中表达：') + row.content.slice(0,900)
     ).join('\n');
     parts.push(chName(char) + '的记忆（角色 ID ' + JSON.stringify(char.id) + '）：\n' + (context || '无可用总结') +
-      (source ? '\n【与在场他人有关的近期私聊原话，仅这个角色知道。用户转述不等于客观事实】\n' + source : ''));
+      (source ? '\n【与在场他人有关的近期私聊原话，仅这个角色知道。用户转述不等于客观事实】\n' + source : '') +
+      (actorRecord?.knowledge.length ? '\n【我曾听到或表达的原话，推测不等于事实】\n' + JSON.stringify(actorRecord.knowledge) : ''));
   }
   if (String(window._wechatUid) !== String(uid)) throw Error('读取群像记忆时账号已切换');
   return '各段记忆只属于段首角色。旁白可用于安排场景，角色不能知道别人的私有经历或私聊。\n' + parts.join('\n\n');

@@ -19,6 +19,22 @@
     return null;
   }
 
+  function userAudience(text, cast) {
+    const match = /^(?:我)?(?:悄悄|小声|私下|只)对(.{1,40}?)(?:说|低声说)[：:]/u.exec(String(text).trim());
+    if (!match) return null;
+    const candidates = cast.filter(({char}) => [char.nick,char.name,char.wechatName].includes(match[1].trim()));
+    if (candidates.length !== 1) throw Error('无法确认悄悄话的对象，请写在场角色的完整名字');
+    return [candidates[0].char.id];
+  }
+
+  function canHear(line, turn, actorId) {
+    if (turn.speakerId === actorId) return true;
+    if (line.kind === 'thought') return false;
+    return !Array.isArray(line.privateTo) || line.privateTo.includes(actorId);
+  }
+
+  function serialize(turns) { return transcript(turns); }
+
   const hasPublicAction = turn => turn.lines.some(line => line.kind === 'speech' || line.kind === 'action');
 
   function outgoingTurn(turns, index) {
@@ -36,7 +52,7 @@
     return {
       from:turn.speakerId,
       to:turn.targetId,
-      cue:turn.lines.filter(line => line.kind === 'speech' || line.kind === 'action')
+      cue:turn.lines.filter(line => (line.kind === 'speech' || line.kind === 'action') && canHear(line,turn,turn.targetId))
         .map(line => line.text).join('\n').slice(-1200)
     };
   }
@@ -114,7 +130,14 @@
         if (!text || (id === null ? line.kind !== 'narration' : !Object.hasOwn(labels, line.kind))) {
           throw Error('群像发言类型有误');
         }
-        return { kind: line.kind, text };
+        const ownLine = { kind:line.kind, text };
+        if (['speech','action'].includes(line.kind) && Object.hasOwn(line,'privateTo')) {
+          if (!Array.isArray(line.privateTo) || line.privateTo.some(recipient => !people.has(recipient))) {
+            throw Error('无法确认私下行动的知情范围');
+          }
+          ownLine.privateTo = [...new Set(line.privateTo)];
+        }
+        return ownLine;
       });
       const item = { speakerId: id, name: char ? nameOf(char) : '场景旁白', lines };
       if (interaction && char && people.has(turn.targetId) && turn.targetId !== id && hasPublicAction(item)) {
@@ -178,5 +201,5 @@
     return [...selected];
   }
 
-  root.EnsembleScene = {castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
+  root.EnsembleScene = {serialize,userAudience,canHear,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
 })(window);
