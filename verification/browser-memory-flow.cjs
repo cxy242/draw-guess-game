@@ -36,9 +36,14 @@ const server=http.createServer((req,res)=>{
         reply={turns:[{speakerId:7,targetId:2,lines:[thought('B_HIDDEN_THOUGHT'),speech(evidence)]}],planOutcome:{id:plan.id,status:'attempted',evidence}};
       } else if (requests.length===1) {
         reply={turns:[{speakerId:2,lines:[speech('A_TO_USER_ONLY：晚上先不打草惊蛇。',[])]}]};
+      } else if (requests.length===4 || requests.length===6) {
+        // The first role answers the user without a target ID.
+        reply={turns:[{speakerId:actorId,lines:[action('把没有开封的信放回桌面。'),speech('先保留这封信，回头再核对。')]}]};
+      } else if (requests.length===5) {
+        // The responding role can omit the ID as long as it gives a perceivable reaction.
+        reply={turns:[{speakerId:actorId,lines:[action('伸手按住刚放回桌面的信。'),speech('别急，先让我核对上面的日期。')]}]};
       } else {
-        const other=actorId===2?7:2;
-        reply={turns:[{speakerId:actorId,targetId:other,lines:[action('把没有开封的信放回桌面。'),speech('先保留这封信，回头再核对。')]}]};
+        reply={turns:[]};
       }
       res.writeHead(200,{'Content-Type':'application/json'});
       res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(reply)}}]}));
@@ -95,6 +100,7 @@ const server=http.createServer((req,res)=>{
         {chatId:bChat,role:'assistant',content:'我准备明早去测试一下阿月。',createdAt:evening-800,timeMode:'virtual'}
       ]);
       await db.offlineChats.bulkAdd([
+        {ownerUid:11,charId:2,mode:'ensemble',sessionId:'11_ens_2-7-9',presentCharIds:[2,7,9],role:'user',content:'地点：教室。',createdAt:evening-7200000,timeMode:'virtual'},
         {ownerUid:'11',charId:2,mode:'ensemble',sessionId:'old',presentCharIds:[2,7],role:'assistant',content:'阿月\n（言）那封信还在桌上。\n小北\n（心）B_OLD_PRIVATE_THOUGHT',createdAt:evening-3600000,timeMode:'virtual',ended:true},
         {ownerUid:'22',charId:2,mode:'offline',role:'assistant',content:'OTHER_ACCOUNT_SECRET',createdAt:evening-12000,timeMode:'virtual'}
       ]);
@@ -157,11 +163,13 @@ const server=http.createServer((req,res)=>{
     await ens.locator('#ens-resume').click();
     await ens.locator('#ens-log').getByText(/A_TO_USER_ONLY/).waitFor();
     record('resume-selected-identity',{chooserFirst:true,previousDialogueRestored:true,otherIdentityCannotResume:true});
-    await page.locator('#ens-ai-gen').click();await page.waitForFunction(()=>!_state.sending);
+    await page.locator('#ens-input').fill('现在是早上');
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
     assert.equal(requests.length,3);
     const [a,b]=requests.slice(1);
     assert.equal(a.actorId,2);assert.equal(a.plan.targetId,7);assert.equal(a.plan.phase,'ready');
     assert.equal(b.actorId,7);assert.equal(b.plan.targetId,2);assert.equal(b.plan.phase,'ready');
+    for (const request of [a,b]) assert.match(request.system,/【同一场见面】\{"location":"教室","timeOfDay":"早上"\}/);
     const bIncoming=JSON.stringify(b.body);
     assert.match(bIncoming,/A_TO_B_ONLY|为什么我在门口看到你/);
     assert.match(b.system,/B_OWN_VIEW/);
@@ -171,11 +179,28 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(await page.locator('#ens-log .is-char').last().locator('.ens-char-name').allTextContents(),['阿月','小北']);
     assert.equal(await page.locator('#ens-log .is-char').last().locator('.ens-char-avatar img').last().getAttribute('src'),'/b.png');
     record('morning-tests',{separateRequests:true,opposingPlansReady:true,onlyPerceivedCueTransferred:true,attemptsSaved:true});
-    await page.locator('#ens-ai-gen').click();await page.waitForFunction(()=>!_state.sending);
+    await page.locator('#ens-input').fill('阿月，你记得上次在礼堂发生的事吗？');
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
     assert.equal(requests.length,5);assert.ok(requests.slice(3).every(r=>r.plan===null));
+    assert.equal(requests[3].actorId,2);
+    assert.notEqual(requests[3].actorId,requests[4].actorId);
+    assert.match(requests[4].system,/你刚听到或看到的动作.*把没有开封的信放回桌面/);
+    assert.match(requests[4].system,/【同一场见面】\{"location":"教室","timeOfDay":"早上"\}/);
+    const recall=await page.evaluate(async()=> (await queryMsgRows()).findLast(row=>row.role==='assistant'));
+    assert.equal(recall.sceneTurns.length,2);
+    assert.equal(recall.sceneTurns[1].replyTo,0);
+    assert.equal(recall.sceneTurns[1].targetId,2);
+    assert.equal(await page.locator('#ens-log .is-char').last().locator('.ens-char-name').count(),2);
+    record('shared-public-turn',{twoSpeakersOneMessage:true,missingTargetRecovered:true,publicCueTransferred:true,recallKeepsOldLocation:true});
+    const count=await page.locator('#ens-log .is-char').count();
+    await page.locator('#ens-input').fill('你们继续说。');
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
+    assert.equal(requests.length,7);
+    assert.equal(await page.locator('#ens-log .is-char').count(),count);
+    record('partial-failure',{incompleteTurnNotSaved:true});
     await page.screenshot({path:OUT+'/ensemble-continued.png'});
     await page.evaluate(async()=>{await summarizeAndEnd(document.getElementById('ens-page'));});
-    assert.equal(requests.length,8);
+    assert.equal(requests.length,10);
     const runs=await page.evaluate(async()=> (await db.memoryRuns.toArray()).filter(row=>row.sourceType==='ensemble'));
     assert.equal(runs.length,3);
     for(const run of runs) {
@@ -194,8 +219,8 @@ const server=http.createServer((req,res)=>{
     }
     const bRun=runs.find(run=>run.charId===7);
     await page.evaluate(id=>WanWanMemory.retrySummary(id),bRun.id);
-    assert.equal(requests.length,9);
-    const retry=requests[8].body.messages.at(-1).content;
+    assert.equal(requests.length,11);
+    const retry=requests[10].body.messages.at(-1).content;
     assert.match(retry,/【认知与变动】/);assert.match(retry,/B_HIDDEN_THOUGHT/);
     assert.doesNotMatch(retry,/A_HIDDEN_THOUGHT|A_TO_USER_ONLY/);
     record('actor-summaries',{viewpointCount:3,privateAudience:true,sameMeetingFormat:true,retryUsesSameSource:true});

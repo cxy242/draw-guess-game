@@ -33,6 +33,34 @@
     return !Array.isArray(line.privateTo) || line.privateTo.includes(actorId);
   }
 
+  function cueFor(turn, recipientId) {
+    return turn.lines.filter(line => ['speech','action'].includes(line.kind) && canHear(line,turn,recipientId))
+      .map(line => line.text).join('\n');
+  }
+
+  // Only public directions set the shared scene. Memories, questions and private dialogue cannot move it.
+  function sceneFrame(rows) {
+    const frame = {location:null,timeOfDay:null};
+    for (const row of rows) {
+      if (row.role !== 'user' || Array.isArray(row.storyUserAudience)) continue;
+      const content = String(row.content || '');
+      if (/^[“「]/.test(content.trim())) continue;
+      let recalling = false;
+      for (const clause of content.split(/[，,。；;！!？?\n]/u)) {
+        const part = clause.trim().replace(/^[(（]|[)）]$/g,'').trim();
+        recalling ||= /回忆|想起|记得|当时|曾经|昨天|那天|上次|梦里/.test(part);
+        if (recalling) continue;
+        const time = /^(?:(?:场景时间|时间)\s*[：:]|(?:现在|此刻)(?:已经|正)?(?:是|到)?)[ \t]*(早上|清晨|上午|中午|午后|下午|傍晚|晚上|夜里|深夜|凌晨)(?:了)?$/u.exec(part);
+        if (time) frame.timeOfDay = time[1];
+        const place = /^(?:(?:地点|场景地点)\s*[：:]|(?:现在|此刻)?(?:我们|三人|两人|大家|所有人)(?:都)?(?:来到了?|走到了?|到了|在|位于)|(?:现在|此刻)(?:都)?在)([^：:“”「」?？]{1,45})$/u.exec(part);
+        if (place && !/(?:吗|么|哪里|哪儿|何处|是不是|是否|的人|还是)/u.test(place[1]) && !/[？?]/u.test(content)) {
+          frame.location = place[1].trim();
+        }
+      }
+    }
+    return frame;
+  }
+
   function serialize(turns) { return transcript(turns); }
 
   const hasPublicAction = turn => turn.lines.some(line => line.kind === 'speech' || line.kind === 'action');
@@ -201,5 +229,5 @@
     return [...selected];
   }
 
-  root.EnsembleScene = {serialize,userAudience,canHear,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
+  root.EnsembleScene = {serialize,userAudience,canHear,cueFor,sceneFrame,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
 })(window);

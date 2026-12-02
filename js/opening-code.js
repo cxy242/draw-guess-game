@@ -4,7 +4,7 @@
   var host=document.getElementById('loading');if(!host)return;
   var enter=document.getElementById('opening-enter'),status=document.getElementById('opening-status');
   var player=null,entering=false,pending=false,started=false,closed=false;
-  var version='6.13.2';
+  var version='6.13.3';
   function message(text){status.textContent=text;}
   function stop(){closed=true;player?.destroy();}
   function enterApp(){
