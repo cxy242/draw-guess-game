@@ -3,8 +3,6 @@
 // 功能：账号选择、角色多选、见面模式、剧本模式、动态人员
 
 window.showEnsemblePage = async function() {
-  if (!window._wechatUid) { window.toast && window.toast('请先登录微信账号'); return; }
-  window.toast && window.toast('群像打开中...');
   try {
     var old = document.getElementById('ens-page');
     if (old) old.remove();
@@ -23,36 +21,9 @@ window.showEnsemblePage = async function() {
     if (backBtn) backBtn.onclick = function() { handleBack(page); };
     window.openPage(page);
 
-    // Load user avatar and name from database
-    try {
-      var uid = window._wechatUid;
-      if (uid) {
-        _state.uid = uid;
-        var user = await window.getCharacter(uid);
-        if (user) {
-          _state.userName = user.name || user.nick || '\u6211';
-          _state.userAvatar = user.avatar || '';
-        }
-      }
-    } catch(e) { console.warn('[ensemble] load user:', e); }
-
-    // Check for active session (temporary exit auto-resume)
-    var activeSession = null;
-    try { activeSession = JSON.parse(localStorage.getItem('ensemble_active_session') || 'null'); } catch(e) {}
-    if (activeSession && uid && String(activeSession.uid) === String(uid) && activeSession.chars && activeSession.chars.length) {
-      // Auto-resume: reload characters and enter chat
-      var reloadedChars = [];
-      try {
-        var fullChars = await Promise.all(activeSession.chars.map(function(c) { return window.getCharacter(c.id); }));
-        reloadedChars = fullChars.filter(function(ch) { return ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid)); }).map(function(ch) { return { char: ch }; });
-      } catch(e) {}
-      if (reloadedChars.length) {
-        _state._historyLoaded = false;
-        enterMeet(page, activeSession.uid, reloadedChars, activeSession.sessionId);
-        return;
-      }
-    }
-
+    _state = {};
+    await waitForDB();
+    if (!page.isConnected || page.classList.contains('is-closing')) return;
     await renderAccounts(page);
   } catch(e) {
     console.error('[ensemble] open error:', e);
@@ -64,7 +35,8 @@ window.showEnsemblePage = async function() {
 var _state = {};
 document.addEventListener('wanwan-wechat-identity-changed', function() {
   var page = document.getElementById('ens-page');
-  if (page) page.remove();
+  if (!page || _state.view === 'accounts' || String(_state.uid) === String(window._wechatUid)) return;
+  page.remove();
   _state = {};
 });
 
@@ -103,11 +75,10 @@ function showExitModal(page) {
       window.toast?.('请等本轮生成和保存完成');
       return;
     }
-    // Temporary exit: save session to localStorage, close page
-    // Re-opening will auto-resume
+    // Save the session under this identity for the picker’s resume option.
     close();
     try {
-      localStorage.setItem('ensemble_active_session', JSON.stringify({
+      localStorage.setItem('ensemble_active_session:'+_state.uid, JSON.stringify({
         uid: _state.uid,
         chars: (_state.chars || []).map(function(c) { return { id: c.char.id, name: chName(c.char) }; }),
         currentIds: (_state.current || []).map(function(c) { return c.char.id; }),
@@ -125,9 +96,10 @@ function showExitModal(page) {
     }
     close();
     try {
+      const state = _state;
       await clearChatHistory();
-      localStorage.removeItem('ensemble_active_session');
-      window.closePage('ens-page');
+      clearSavedEnsembleSession(state.uid);
+      if (_state === state) window.closePage('ens-page');
     } catch (error) {
       window.toast?.(error.message || '群像记录归档失败');
     }
@@ -181,22 +153,28 @@ function userAvatarHtml(user) {
 
 // ===== 账号选择 =====
 async function renderAccounts(page) {
-  setState(page, { view: 'accounts' });
+  _state = {view:'accounts'};
   setTitle(page, '群像');
   var body = page.querySelector('#ens-body');
   if (!body) return;
   body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
 
-  var users = (await db.characters.where('type').equals('user').toArray()).filter(function(u) { return String(u.id) === String(window._wechatUid || ''); });
-  users.sort(function(a,b) { return (b.id||0)-(a.id||0); });
+  const view = _state;
+  const users = (await db.characters.where('type').equals('user').toArray())
+    .filter(user => !user.deleted && !user.isDeleted);
+  if (!page.isConnected || view !== _state) return;
+  users.sort((a,b) => Number(String(b.id)===String(window._wechatUid)) -
+    Number(String(a.id)===String(window._wechatUid)) || (Number(b.id)||0)-(Number(a.id)||0));
 
   if (!users.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
         '<div class="ens-empty-icon"><i class="fa fa-user-plus"></i></div>' +
-        '<div class="ens-empty-title">请先登录微信账号</div>' +
-        '<div class="ens-empty-desc">登录后使用当前身份进入群像</div>' +
+        '<div class="ens-empty-title">还没有用户身份</div>' +
+        '<div class="ens-empty-desc">在角色档案创建一个 USER 身份后，就可以来这里选择。</div>' +
+        '<button class="btn-pill" id="ens-create-profile" type="button">打开角色档案</button>' +
       '</div>';
+    body.querySelector('#ens-create-profile').onclick = openEnsembleProfiles;
     return;
   }
 
@@ -204,16 +182,16 @@ async function renderAccounts(page) {
     '<div class="ens-page-header">' +
       '<div class="ens-page-icon"><i class="fa-solid fa-users-viewfinder"></i></div>' +
       '<div class="ens-page-title">选择身份</div>' +
-      '<div class="ens-page-desc">选择微信账号开始群像</div>' +
+      '<div class="ens-page-desc">选择你要扮演的用户身份</div>' +
     '</div>' +
     '<div class="miss-list">';
-  users.forEach(function(u) {
+  users.forEach(function(u, index) {
     h +=
-      '<button class="miss-row" data-uid="' + u.id + '">' +
+      '<button class="miss-row" type="button" data-user-index="' + index + '">' +
         '<div class="miss-avatar">' + avatarHtml(u.avatar, u.name) + '</div>' +
         '<div class="miss-row-main">' +
           '<div class="miss-row-title">' + esc(u.name) + '</div>' +
-          '<div class="miss-row-sub">' + esc(u.description || '微信账号') + '</div>' +
+          '<div class="miss-row-sub">' + esc(u.description || '用户身份') + '</div>' +
         '</div>' +
         '<i class="fa fa-angle-right"></i>' +
       '</button>';
@@ -221,54 +199,95 @@ async function renderAccounts(page) {
   h += '</div>';
   body.innerHTML = h;
 
-  body.querySelectorAll('.miss-row').forEach(function(r) {
-    r.onclick = function() {
-      var uid = parseInt(r.dataset.uid);
-      var u = users.find(function(x) { return x.id === uid; });
-      _state.userName = u ? (u.name || '我') : '我';
-      _state.userAvatar = u ? (u.avatar || '') : '';
-      renderChars(page, uid);
+  const buttons = [...body.querySelectorAll('[data-user-index]')];
+  for (const button of buttons) {
+    button.onclick = async function() {
+      buttons.forEach(item => { item.disabled = true; });
+      try {
+        const user = await window.selectLocalPhoneIdentity(users[Number(button.dataset.userIndex)].id,
+          () => page.isConnected && !page.classList.contains('is-closing') && _state === view);
+        if (!user) return;
+        await renderChars(page,user.id);
+      } catch (error) {
+        window.toast?.(error.message || '无法选择此身份');
+        if (page.isConnected) buttons.forEach(item => { item.disabled = false; });
+      }
     };
-  });
+  }
+}
+
+function openEnsembleProfiles() {
+  window.closePage('ens-page');
+  window.showCharacterPage?.();
+}
+
+function savedEnsembleSession(uid) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('ensemble_active_session:'+uid) ||
+      localStorage.getItem('ensemble_active_session') || 'null');
+    return saved && String(saved.uid) === String(uid) ? saved : null;
+  } catch { return null; }
+}
+
+function clearSavedEnsembleSession(uid) {
+  const saved = savedEnsembleSession(uid);
+  localStorage.removeItem('ensemble_active_session:'+uid);
+  if (saved) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('ensemble_active_session') || 'null');
+      if (legacy && String(legacy.uid) === String(uid)) localStorage.removeItem('ensemble_active_session');
+    } catch {}
+  }
 }
 
 // ===== 角色选择 =====
 async function renderChars(page, uid) {
-  if (!window._wechatUid || String(uid) !== String(window._wechatUid)) throw new Error('当前微信账号已切换');
-  setState(page, { view: 'chars', uid: uid });
+  if (!window._wechatUid || String(uid) !== String(window._wechatUid)) throw Error('当前身份已切换');
+  setState(page, {view:'chars',uid});
+  const view = _state;
   setTitle(page, '选择角色');
-  var body = page.querySelector('#ens-body');
+  const body = page.querySelector('#ens-body');
   if (!body) return;
   body.innerHTML = '<div class="miss-loading"><i class="fa fa-spinner fa-spin"></i></div>';
 
-  var chats = (await db.chats.toArray()).filter(function(c) { return String(c.ownerUid) === String(uid); });
-  var items = [];
-  for (var i = 0; i < chats.length; i++) {
-    var ch = await window.getCharacter(chats[i].charId);
-    if (ch && ch.type !== 'user' && (!ch.ownerUid || String(ch.ownerUid) === String(uid))) items.push({ chat: chats[i], char: ch });
-  }
-
+  const [user,profiles] = await Promise.all([
+    db.characters.get(uid),db.characters.where('type').anyOf(['char','npc']).toArray()
+  ]);
+  if (!page.isConnected || _state !== view || String(window._wechatUid) !== String(uid)) return;
+  _state.userName = user?.nick || user?.name || '我';
+  _state.userAvatar = user?.avatar || '';
+  const items = profiles
+    .filter(ch => !ch.deleted && !ch.isDeleted && (ch.ownerUid == null || ch.ownerUid === '' || String(ch.ownerUid) === String(uid)))
+    .sort((a,b) => chName(a).localeCompare(chName(b),'zh-CN'))
+    .map(char => ({char}));
+  const saved = savedEnsembleSession(uid);
+  const resumeCast = Array.isArray(saved?.chars) && saved.sessionId
+    ? saved.chars.map(record => items.find(item => item.char.id === record.id)) : [];
+  const canResume = resumeCast.length > 0 && resumeCast.every(Boolean);
   if (!items.length) {
     body.innerHTML =
       '<div class="ens-empty">' +
         '<div class="ens-empty-icon"><i class="fa fa-user-group"></i></div>' +
         '<div class="ens-empty-title">还没有角色</div>' +
-        '<div class="ens-empty-desc">请先在微信里和角色建立私聊</div>' +
+        '<div class="ens-empty-desc">在角色档案创建角色后，即可直接邀请见面。</div>' +
+        '<button class="btn-pill" id="ens-create-character" type="button">打开角色档案</button>' +
       '</div>';
+    body.querySelector('#ens-create-character').onclick = openEnsembleProfiles;
     return;
   }
 
-  var sel = {};
+  const selected = new Set();
   var h =
     '<div class="ens-page-header">' +
       '<div class="ens-page-icon"><i class="fa-solid fa-user-group"></i></div>' +
       '<div class="ens-page-title">选择角色</div>' +
-      '<div class="ens-page-desc">可多选，至少选一个</div>' +
+      '<div class="ens-page-desc">以 ' + esc(_state.userName) + ' 的身份见面，可多选</div>' +
     '</div>' +
+    (canResume ? '<div class="ens-confirm-bar"><button class="btn-ghost" type="button" id="ens-resume">继续上次群像</button></div>' : '') +
     '<div class="miss-list">';
-  items.forEach(function(it) {
+  items.forEach(function(it,index) {
     h +=
-      '<button class="miss-row ens-char-row" data-cid="' + it.char.id + '">' +
+      '<button class="miss-row ens-char-row" type="button" data-char-index="' + index + '" aria-pressed="false">' +
         '<div class="miss-avatar">' + avatarHtml(it.char.avatar, chName(it.char)) + '</div>' +
         '<div class="miss-row-main">' +
           '<div class="miss-row-title">' + esc(chName(it.char)) + '</div>' +
@@ -282,32 +301,27 @@ async function renderChars(page, uid) {
     '<div class="ens-confirm-bar"><button class="btn-pill" id="ens-confirm" disabled>确认选择</button></div>';
   body.innerHTML = h;
 
-  body.querySelectorAll('.ens-char-row').forEach(function(r) {
-    r.onclick = function() {
-      var cid = parseInt(r.dataset.cid);
-      var ci = r.querySelector('.ens-check i');
-      if (sel[cid]) {
-        delete sel[cid];
-        if (ci) ci.style.display = 'none';
-        r.classList.remove('selected');
-      } else {
-        var it = items.find(function(x) { return x.char.id === cid; });
-        sel[cid] = it;
-        if (ci) ci.style.display = 'inline';
-        r.classList.add('selected');
-      }
-      var confirmBtn = body.querySelector('#ens-confirm');
-      if (confirmBtn) confirmBtn.disabled = Object.keys(sel).length === 0;
+  const confirmBtn = body.querySelector('#ens-confirm');
+  body.querySelectorAll('.ens-char-row').forEach(function(row) {
+    row.onclick = function() {
+      const item = items[Number(row.dataset.charIndex)];
+      if (selected.has(item)) selected.delete(item);
+      else selected.add(item);
+      const checked = selected.has(item);
+      row.classList.toggle('selected',checked);
+      row.setAttribute('aria-pressed',String(checked));
+      const tick = row.querySelector('.ens-check i');
+      if (tick) tick.style.display = checked ? 'inline' : 'none';
+      confirmBtn.disabled = selected.size === 0;
     };
   });
-
-  var confirmBtn = body.querySelector('#ens-confirm');
-  if (confirmBtn) {
-    confirmBtn.onclick = function() {
-      var chars = Object.values(sel);
-      if (chars.length) renderModes(page, uid, chars);
-    };
-  }
+  confirmBtn.onclick = () => {
+    if (selected.size && _state === view) renderModes(page,uid,[...selected]);
+  };
+  const resume = body.querySelector('#ens-resume');
+  if (resume) resume.onclick = () => {
+    if (_state === view) enterMeet(page,uid,resumeCast,saved.sessionId,saved);
+  };
 }
 
 // ===== 模式选择 =====
@@ -356,10 +370,12 @@ async function renderModes(page, uid, chars) {
 }
 
 // ===== 见面模式 =====
-function enterMeet(page, uid, chars, sessionId) {
+function enterMeet(page, uid, chars, sessionId, saved) {
   // sessionId按"参与者组合"稳定生成：同一群人=同一会话，历史不丢
   setState(page, { view: 'chat', mode: 'meet', uid: uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
-  try { var saved=JSON.parse(localStorage.getItem('ensemble_active_session')||'null');if(saved&&saved.sessionId===sessionId&&Array.isArray(saved.currentIds))_state.current=chars.filter(function(c){return saved.currentIds.map(String).includes(String(c.char.id))}); } catch(e){}
+  if (saved?.sessionId === sessionId && Array.isArray(saved?.currentIds)) {
+    _state.current = chars.filter(({char}) => saved.currentIds.includes(char.id));
+  }
   setTitle(page, '群像 · ' + chars.length + '人在线');
   renderChat(page);
 }
@@ -992,7 +1008,7 @@ function showCastModal(page) {
       '<div class="ens-person-row">' +
         '<div class="miss-avatar">' + avatarHtml(c.char.avatar, chName(c.char)) + '</div>' +
         '<div class="ens-person-name">' + esc(chName(c.char)) + '</div>' +
-        '<button class="ens-remove-btn" data-cid="' + c.char.id + '">移除</button>' +
+        '<button class="ens-remove-btn" data-index="' + cur.indexOf(c) + '">移除</button>' +
       '</div>';
   });
   h += '<div class="ens-section-label">不在场</div>';
@@ -1003,7 +1019,7 @@ function showCastModal(page) {
       '<div class="ens-person-row">' +
         '<div class="miss-avatar">' + avatarHtml(c.char.avatar, chName(c.char)) + '</div>' +
         '<div class="ens-person-name">' + esc(chName(c.char)) + '</div>' +
-        '<button class="ens-add-btn" data-cid="' + c.char.id + '">加入</button>' +
+        '<button class="ens-add-btn" data-index="' + all.indexOf(c) + '">加入</button>' +
       '</div>';
   });
   h +=
@@ -1026,9 +1042,8 @@ function showCastModal(page) {
 
   modal.querySelectorAll('.ens-remove-btn').forEach(function(b) {
     b.onclick = function() {
-      var cid = parseInt(b.dataset.cid);
-      var ch = cur.find(function(x) { return x.char.id === cid; });
-      _state.current = (_state.current || []).filter(function(x) { return x.char.id !== cid; });
+      const ch = cur[Number(b.dataset.index)];
+      _state.current = (_state.current || []).filter(item => item !== ch);
       if (ch) addSysMsg(page, chName(ch.char) + ' 离开了聊天');
       close();
       refreshHeaderCast();
@@ -1038,9 +1053,8 @@ function showCastModal(page) {
 
   modal.querySelectorAll('.ens-add-btn').forEach(function(b) {
     b.onclick = function() {
-      var cid = parseInt(b.dataset.cid);
-      var ch = all.find(function(x) { return x.char.id === cid; });
-      if (ch && !(_state.current || []).find(function(x) { return x.char.id === cid; })) {
+      const ch = all[Number(b.dataset.index)];
+      if (ch && !(_state.current || []).includes(ch)) {
         _state.current.push(ch);
         addSysMsg(page, chName(ch.char) + ' 加入了聊天');
       }
@@ -1766,7 +1780,7 @@ async function summarizeAndEnd(page) {
       }catch(e){failures.push(ch.name);console.error('[ensemble] 总结待重试',e)}
     }
     if(failures.length)throw new Error(failures.join('、')+'总结失败，原文已保留，可重试');
-    await clearChatHistory();localStorage.removeItem('ensemble_active_session');
+    await clearChatHistory();clearSavedEnsembleSession(_state.uid);
     window.toast&&toast('参与角色的独立记忆已保存，原文已归档');renderChat(page);
   }catch(e){window.toast&&toast(e.message||'总结失败，原文已保留');}
   finally{_state.summaryPending=false;}

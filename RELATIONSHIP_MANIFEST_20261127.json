@@ -1,9 +1,9 @@
 {
   "date": "2026-12-02",
-  "version": "6.13.0",
+  "version": "6.13.1",
   "repository": "cxy242/draw-guess-game",
   "branch": "codex/phone-repair-20261127",
-  "base_commit": "b251176cbf9c84341847a9c607b1fba8e98f34cb",
+  "base_commit": "453129f5b1ec784cb08df5e3aad715815ca8a48b",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
@@ -888,7 +888,7 @@
     {
       "path": "about.js",
       "bytes": 6521,
-      "sha256": "eff8f5b2bfec9f8e6d1cdab2b63a380e8bbf11ce96195ecf53d647438bdee5d8"
+      "sha256": "c3f754f48624e4f80cb1e876f44ca27f877908723bc5f2adc952199308bc62d1"
     },
     {
       "path": "assets/opening/v15/GPL-2.txt",
@@ -918,7 +918,7 @@
     {
       "path": "assets/opening/v15/assets.js",
       "bytes": 67432,
-      "sha256": "c50258081487ad6f3a7fc97321e93f6484effc96966dfe06100bd18573b0b37f"
+      "sha256": "81f337fc4e60d1fba1a43a619793f249cf4570460f859330e2f1814413830936"
     },
     {
       "path": "assets/opening/v15/audio-events.json",
@@ -943,7 +943,7 @@
     {
       "path": "assets/opening/v15/player.js",
       "bytes": 13719,
-      "sha256": "2cb51fb25cdc3b6ed2918363cde3c773b86584d91bc81c32549445eab1817254"
+      "sha256": "0585728fdbf870879f028b8dad39be20583297afc67932266d8e43a75457bfca"
     },
     {
       "path": "assets/opening/v15/scene.js",
@@ -5678,7 +5678,7 @@
     {
       "path": "games/bar/index.html",
       "bytes": 16662,
-      "sha256": "14c701542ef96d947bb1a6dd96f5e457637f99d367da2d4e562977ce67f34653"
+      "sha256": "b7fa4ed7d5f0deb6e20f346f429e73cb2cce7f73a16a5d3c3915477db2902cc9"
     },
     {
       "path": "games/candy/assets/candyjar/candies.json",
@@ -5788,7 +5788,7 @@
     {
       "path": "games/candy/index.html",
       "bytes": 191011,
-      "sha256": "4498e222a403e77be29fbbf00ed29415963fcec02948c061bb15edc8f77f784c"
+      "sha256": "9d58b69b035a5c4e174e68ff921fb9d42feb99da7463576b8e5726fe33061933"
     },
     {
       "path": "games/game-runtime.js",
@@ -6618,7 +6618,7 @@
     {
       "path": "index.html",
       "bytes": 13635,
-      "sha256": "b245ac1b26a4752b4381d34014ca47593461277aff031a0e54b584daeb7032f8"
+      "sha256": "82bf2e8a6bb3b64779509b41ec0ac5ade70cdb9f6a3a136ff7f3396f51d5b8ea"
     },
     {
       "path": "index.html.bak",
@@ -6628,7 +6628,7 @@
     {
       "path": "js/about.js",
       "bytes": 6521,
-      "sha256": "eff8f5b2bfec9f8e6d1cdab2b63a380e8bbf11ce96195ecf53d647438bdee5d8"
+      "sha256": "c3f754f48624e4f80cb1e876f44ca27f877908723bc5f2adc952199308bc62d1"
     },
     {
       "path": "js/actor-story.js",
@@ -6762,8 +6762,8 @@
     },
     {
       "path": "js/ensemble.js",
-      "bytes": 86420,
-      "sha256": "5b42a8ff897bc5cbe5a45ca3e47ccdc237a576abf3ddf09b826c9218724beafd"
+      "bytes": 87345,
+      "sha256": "f7a0cd27195c1e9e13d92a83379055c474ce75c3c383695e36e9c1ff1ba08122"
     },
     {
       "path": "js/ensemble.js.bak",
@@ -6908,7 +6908,7 @@
     {
       "path": "js/opening-code.js",
       "bytes": 3245,
-      "sha256": "4d1d385f12085eaebbd4889fb305e6072dd91db10682fbe3c8330d3ca7c53227"
+      "sha256": "81f1719a757bfb7bf1819b533b4854de846687f78a1640b73d260a54e4eeb06f"
     },
     {
       "path": "js/opening-video.js",
@@ -6918,7 +6918,7 @@
     {
       "path": "js/orig-games.js",
       "bytes": 69201,
-      "sha256": "ecb45295882acc0d4f07b8d3d96ee36937332a422207c739789efee75003fb85"
+      "sha256": "4d81a3c6ca678fe6b5493fe0607057ba34096c10b740c1125c736a2900d6d4b0"
     },
     {
       "path": "js/pet-ball.js",
@@ -6993,7 +6993,7 @@
     {
       "path": "js/relmap-v4-entry.js",
       "bytes": 4010,
-      "sha256": "ebaaed73eb477c2646454d2edd5882e98c6f0bd45a644461d408a1c9b5d5e1b2"
+      "sha256": "af4404471c173f21263ba42a943de3421864ed6ca0cdeeb499345dbdee678948"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -7212,8 +7212,8 @@
     },
     {
       "path": "js/wechat.js",
-      "bytes": 974020,
-      "sha256": "249e30bd46308d29c0786311fe1dc486c0198d36da0dc4d9f14766b1fe48c900"
+      "bytes": 975285,
+      "sha256": "4ec666253219da0b9d9442f1a2253fb6542f2f65e874727393d10bc361c50319"
     },
     {
       "path": "js/wechat.js.bak",
@@ -7278,12 +7278,12 @@
     {
       "path": "package-lock.json",
       "bytes": 185,
-      "sha256": "cbd55ef5e4a4403771b30ca9868b7c5b76ef157b3985cb49ab0f2f51b0e913dc"
+      "sha256": "4d742323545cb1740ba19e1b9d66cebee972a34f205fdd9dbfdd819a8ad5191c"
     },
     {
       "path": "package.json",
       "bytes": 169,
-      "sha256": "2fcf3b5780f7a38b07511a92ee62c6cbc334d366b3c084e3ec8913f5e58cdac5"
+      "sha256": "4eac6d7496f2332effd7c3071776d3aa3dcfb5ccfb4b7dd2771a25552c7ba981"
     },
     {
       "path": "push_github.py",
@@ -7893,7 +7893,7 @@
     {
       "path": "relmap-v4-full/index.html",
       "bytes": 1363,
-      "sha256": "65e4037467e7fc729162ecc95eea7cbc2ce50ee4d258eeb2aae597dcfd860b20"
+      "sha256": "20956d13bfa9d89d157e43069bbb4c9e3ae2c805dfd4401dade63d45590c230f"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -7973,7 +7973,7 @@
     {
       "path": "sw.js",
       "bytes": 3182,
-      "sha256": "9bf8c45550fcb1678947be8c43208f4617860aae292ba11b332c9937e7305340"
+      "sha256": "65aeb276d1ec444f46fc607ffc5c2cf3c2cf4b6d6cd34a6d43678b8136f056fc"
     },
     {
       "path": "tarot-page.js",
@@ -8242,8 +8242,8 @@
     },
     {
       "path": "verification/browser-memory-flow.cjs",
-      "bytes": 11888,
-      "sha256": "7a47aae73f504f0acff8179ad7050940d280f417d5f5509cf70855577163c440"
+      "bytes": 14094,
+      "sha256": "5c3bdbd79f256416b58673b0f535ca5ad1f7710df58f317c3a7501ea784b89fd"
     },
     {
       "path": "verification/browser-resume.cjs",
@@ -8303,7 +8303,7 @@
     {
       "path": "verification/check-minigame-addon.mjs",
       "bytes": 5942,
-      "sha256": "044c1b92feeaff4e18485d896c77a2beb7eb05136dbb7dd324619759860fd9b1"
+      "sha256": "be9bafe0c97e7aba8ca329c887b515400b4c59263a7f6268e818f27e76838bea"
     },
     {
       "path": "verification/check-minigame-inventory.mjs",
@@ -8618,7 +8618,7 @@
     {
       "path": "version.json",
       "bytes": 181,
-      "sha256": "85c2e1bc4a14c94c925bc2c1dd08908c1700836f1f96dc6c8d56cf2d2a7a7fed"
+      "sha256": "9c18efd916ee4026750e71ce84ec900f8f1b237a3ad8e4b3f72787c35046076a"
     },
     {
       "path": "wanwan.apk",
@@ -8769,7 +8769,7 @@
   "webgl_cloud_verification": "unsupported; Android 3D untested",
   "main_workflow_fix_commit": "016942d6f328e04d171f672b8d8619e1662ba43d",
   "addon_input_sha256": "255bb84dc8b50e15ad7ca95d8e65d0f70138a3d9894b103ccab3884ed2484cbc",
-  "previous_checked_version": "6.12.2",
+  "previous_checked_version": "6.13.0",
   "memory_chronology_version": 1,
   "memory_journal_version": 1,
   "x_composition_version": 1

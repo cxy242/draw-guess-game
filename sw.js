@@ -1,6 +1,6 @@
 /* Preserve background requests and heartbeat; cache only this app's public static files. */
 var KEEPALIVE_INTERVAL=2*60*1000;
-var STATIC_CACHE='wanwan-static-6.13.0',IMAGE_CACHE='wanwan-media-6.13.0';
+var STATIC_CACHE='wanwan-static-6.13.1',IMAGE_CACHE='wanwan-media-6.13.1';
 var keepAliveTimer=null;
 self.addEventListener('install',function(){self.skipWaiting();});
 self.addEventListener('activate',function(event){event.waitUntil(caches.keys().then(function(keys){return Promise.all(keys.filter(function(k){return /^(wanwan-static-|wanwan-media-)/.test(k)&&k!==STATIC_CACHE&&k!==IMAGE_CACHE;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));});

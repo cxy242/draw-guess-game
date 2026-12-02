@@ -74,6 +74,7 @@ const server=http.createServer((req,res)=>{
         {id:2,type:'char',ownerUid:'11',name:'阿月',avatar:'/a.png',description:'A_ONLY_BACKGROUND'},
         {id:7,type:'char',ownerUid:'11',name:'小北',avatar:'/b.png',description:'B_ONLY_BACKGROUND'},
         {id:9,type:'char',ownerUid:'11',name:'阿南'},
+        {id:31,type:'user',name:'已删除的身份',deleted:true},{id:32,type:'char',ownerUid:'11',name:'已删除的角色',deleted:true},
         {id:22,type:'user',name:'另一账号'},{id:23,type:'char',ownerUid:'22',name:'OTHER_ACCOUNT'}
       ]);
       const perspective=(id,to,name,portrait)=>({
@@ -85,7 +86,7 @@ const server=http.createServer((req,res)=>{
         perspective(2,7,'小北','A_OWN_VIEW：小北上次避开了问题。'),
         perspective(7,2,'阿月','B_OWN_VIEW：阿月也许隐瞒了信息。')
       ]);
-      window._apiConfigCache=null;window._wechatUid='11';document.dispatchEvent(new Event('wanwan-wechat-identity-changed'));
+      window._apiConfigCache=null;window.clearWechatSession();
       const aChat=await db.chats.add({ownerUid:11,charId:2});
       const bChat=await db.chats.add({ownerUid:'11',charId:7});
       await db.messages.bulkAdd([
@@ -97,13 +98,39 @@ const server=http.createServer((req,res)=>{
         {ownerUid:'11',charId:2,mode:'ensemble',sessionId:'old',presentCharIds:[2,7],role:'assistant',content:'阿月\n（言）那封信还在桌上。\n小北\n（心）B_OLD_PRIVATE_THOUGHT',createdAt:evening-3600000,timeMode:'virtual',ended:true},
         {ownerUid:'22',charId:2,mode:'offline',role:'assistant',content:'OTHER_ACCOUNT_SECRET',createdAt:evening-12000,timeMode:'virtual'}
       ]);
-      window.qaOpenScene=async()=>{
-        document.getElementById('ens-page')?.remove();await showEnsemblePage();
-        const cast=await Promise.all([2,7,9].map(async id=>({char:await db.characters.get(id)})));
-        enterMeet(document.getElementById('ens-page'),'11',cast,'qa-memory-session');await _state.historyReady;
-      };
-      await window.qaOpenScene();
+      await showEnsemblePage();
     },origin);
+
+    const ens=page.locator('#ens-page');
+    const identity=name=>ens.locator('[data-user-index]').filter({hasText:name});
+    const role=name=>ens.locator('.ens-char-row').filter({hasText:name});
+    await identity('本人').waitFor();
+    assert.equal(await page.evaluate(()=>window._wechatUid),null);
+    assert.equal(await identity('已删除的身份').count(),0);
+    await identity('另一账号').click();
+    await role('OTHER_ACCOUNT').waitFor();
+    assert.equal(await role('阿月').count(),0);
+    assert.equal(await page.evaluate(()=>window._wechatUid),22);
+    await ens.locator('#ens-back').click();
+    await identity('本人').click();
+    await role('阿南').waitFor();
+    assert.equal(await role('OTHER_ACCOUNT').count(),0);
+    assert.equal(await role('已删除的角色').count(),0);
+    assert.equal(await page.evaluate(async()=> (await db.chats.where('charId').equals(9).toArray()).length),0);
+    for (const name of ['阿月','小北','阿南']) await role(name).click();
+    await ens.locator('#ens-confirm').click();
+    await ens.locator('[data-mode="meet"]').click();
+    assert.equal(await page.locator('#wechat-page,#wechat-login-page').count(),0);
+    assert.equal(await page.evaluate(()=>window._wechatUid),11);
+    assert.equal(requests.length,0);
+    record('direct-ensemble-entry',{startedLoggedOut:true,multipleLocalIdentities:true,noPrivateChatRequired:true,isolatedCatalogues:true});
+    await ens.locator('#ens-phone').click();
+    await page.locator('#wechat-page').waitFor();
+    assert.equal(await page.locator('#wechat-login-page').count(),0);
+    assert.equal(await ens.locator('#ens-log').count(),1);
+    await page.evaluate(()=>window.closePage('wechat-page'));
+    await page.locator('#wechat-page').waitFor({state:'detached'});
+    record('open-phone-from-ensemble',{usesSelectedIdentity:true,keepsSceneOpen:true});
     await page.locator('#ens-input').fill('我悄悄对阿月说：USER_ONLY_NEW_MESSAGE，等明早再说。');
     await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
     assert.equal(requests.length,1);
@@ -115,7 +142,17 @@ const server=http.createServer((req,res)=>{
     assert.match(evening.system,/A_OWN_VIEW/);
     assert.doesNotMatch(evening.system,/B_ONLY_BACKGROUND|B_OWN_VIEW|B_OLD_PRIVATE_THOUGHT|OTHER_ACCOUNT_SECRET/);
     record('prior-evening',{onlyAddressedActor:true,waitingPlan:true,ownRelationshipPerspective:true});
-    await page.evaluate(async()=>{window.qaStoryClock=Date.parse('2026-12-02T08:00:00+08:00');await window.qaOpenScene();});
+    await ens.locator('#ens-back').click();
+    await page.locator('#exit-temp').click();
+    await ens.waitFor({state:'detached'});
+    await page.evaluate(async()=>{window.qaStoryClock=Date.parse('2026-12-02T08:00:00+08:00');await showEnsemblePage();});
+    await identity('另一账号').click();await role('OTHER_ACCOUNT').waitFor();
+    assert.equal(await ens.locator('#ens-resume').count(),0);
+    await ens.locator('#ens-back').click();
+    await identity('本人').click();
+    await ens.locator('#ens-resume').click();
+    await ens.locator('#ens-log').getByText(/A_TO_USER_ONLY/).waitFor();
+    record('resume-selected-identity',{chooserFirst:true,previousDialogueRestored:true,otherIdentityCannotResume:true});
     await page.locator('#ens-ai-gen').click();await page.waitForFunction(()=>!_state.sending);
     assert.equal(requests.length,3);
     const [a,b]=requests.slice(1);
