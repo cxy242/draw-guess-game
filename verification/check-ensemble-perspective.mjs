@@ -98,3 +98,87 @@ console.log('PASS 个人计划按原话日期和虚拟时钟到期、对象缺�
 assert.deepEqual(Array.from(scene.userAudience('我悄悄对小星说：这一句只给你。',[{char:people[1]},{char:people[2]}])),[2]);
 assert.throws(()=>scene.userAudience('我悄悄对同名说：保密',sameNameCast),/无法确认/);
 assert.throws(()=>scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'把信藏进柜子。',privateTo:'2'}]}),sameNameCast,false),/知情范围/);
+
+const sameScene=scene.sceneFrame([
+ {role:'user',content:'地点：教室。'},
+ {role:'user',content:'现在是早上。'},
+ {role:'user',content:'我记得上次我们在礼堂。'},
+ {role:'user',content:'地点：图书馆。',storyUserAudience:[1]}
+]);
+assert.equal(sameScene.location,'教室');
+assert.equal(sameScene.timeOfDay,'早上');
+assert.equal(scene.sceneFrame([{role:'user',content:'我们到了图书馆。'}]).location,'图书馆');
+assert.equal(scene.sceneFrame([{role:'user',content:'我们在礼堂吗？'}]).location,null);
+const privateCue={speakerId:1,lines:[{kind:'thought',text:'此处是心声'},{kind:'speech',text:'悄悄话',privateTo:[2]},{kind:'action',text:'推开门'}]};
+assert.equal(scene.cueFor(privateCue,3),'推开门');
+assert.equal(scene.cueFor(privateCue,2),'悄悄话\n推开门');
+console.log('PASS 群像共享地点与时段，回忆和悄悄话不换场，接话只携带角色能感知的内容');
+
+const meetingCast=['阿月','小北','阿南'].map((name,i)=>({char:{id:i+1,name}}));
+for (const [utterance,ids] of [
+  ['那我们一起去吧。',[1,2,3]],
+  ['小北、阿月，那我们一起去吧。',[2,1]],
+  ['阿月，你记得上次在礼堂发生的事吗？',[1]],
+  ['小北你愿意和我一起去吗？',[2]],
+  ['接下来我们去哪儿？',[1,2,3]],
+  ['能不能一起去呀？',[1,2,3]],
+  ['大家觉得怎么样',[1,2,3]],
+  ['现在是早上。',[]],
+  ['你们继续说。',[]],
+  ['我记得他说过“那我们一起去吧”。',[]]
+]) assert.deepEqual(Array.from(scene.userReplyTargets(utterance,meetingCast)),ids,utterance);
+assert.deepEqual([...scene.userReplyTargets('阿月，我有点担心小北。',meetingCast)],[1]);
+const floor = (text,rows=[],mode) => scene.floorFor(rows,text==null ? null :
+  {role:'user',content:text,sceneFloor:mode}, meetingCast);
+for (const text of ['我有点难过','怎么了？','等一下','那我呢','好啊','小北，我想和阿月谈谈']) assert.equal(floor(text),'speak');
+for (const text of ['现在是早上。','阿南走到窗边。','时间：中午。地点：礼堂。','（大家坐下）']) assert.equal(floor(text),'stage');
+for (const text of ['我先听一下','你们继续说','不用管我']) assert.equal(floor(text),'listen');
+assert.equal(floor('我有点难过',[],'stage'),'stage');
+const pairTurns=[{speakerId:1,name:'阿月',targetId:2,lines:[{kind:'speech',text:'稍等。'}]},
+  {speakerId:2,name:'小北',targetId:1,lines:[{kind:'speech',text:'你想等谁？'}]}];
+const hand=scene.openQuestion(pairTurns);
+const paired={role:'assistant',sceneHandoff:hand,sceneTurns:pairTurns,content:scene.serialize(pairTurns),
+  createdAt:1,sceneBriefs:[{actorId:2,stance:'着急',next:'等人',people:[{targetId:1,feeling:'戒备'},
+    {targetId:null,feeling:'想依靠'},{targetId:'1',feeling:'无效ID'},{targetId:2,feeling:'自己'}]}]};
+assert.equal(hand,1);
+assert.equal(scene.pendingExchange(paired,meetingCast).to,1);
+assert.equal(scene.openQuestion([{...pairTurns[1],lines:[{kind:'speech',text:'你呢？',toUser:true}]}]),null);
+assert.equal(floor(null,[paired]),'include');
+assert.equal(floor(null,[{role:'user',content:'我先听'},paired,{role:'user',storyUserAudience:[1],content:'帮我'}]),'listen');
+const roster=meetingCast.map(c=>c.char);
+const carry=scene.carryFor([paired],2,roster,String);
+assert.equal(carry.people.length,2);
+assert.equal(carry.people[0].feeling,'戒备');
+assert.equal(carry.people[1].feeling,'想依靠');
+assert.equal(scene.carryFor([paired],1,roster,String),null);
+assert.equal(scene.carryFor([{...paired,content:'已修改'}],2,roster,String),null);
+const edge=(id,owner,affinity)=>({from:{kind:'character',id},to:{kind:'user',id:owner},affinity});
+assert.equal(scene.familiarVoice(meetingCast,[edge(2,7,98),edge(3,8,90),edge(1,8,72)],8,new Map()),3);
+console.log('PASS 群像点名与话题区分、旁听与重新参与、对人态度隔离和跨轮接问');
+for (const [min,max] of [[0,100],[70,60],[50.5,100],[50,6001],['',100],[NaN,100]]) {
+  assert.throws(()=>scene.wordLimits(min,max),/字数/);
+}
+const exact=scene.wordLimits(50,50);
+const sample=[{lines:[{text:'中 文。\nA B😀'}]}];
+assert.equal(scene.wordCount(sample),6);
+assert.equal(scene.wordCount([{name:'不计姓名',lines:[{text:'文',kind:'thought'}]}]),1);
+assert.throws(()=>scene.checkWords(sample,exact),e=>e.ensembleLength===true);
+const check=(min,max,sizes)=>{
+  let used=0;
+  sizes.forEach((size,i)=>{
+    const budget=scene.wordBudget({min,max},used,sizes.length-i);
+    assert.ok(budget.min<=budget.max);
+    assert.ok(size>=budget.min && size<=budget.max);
+    used+=size;
+  });
+  assert.ok(used>=min && used<=max);
+};
+check(200,600,[180,60]);check(50,50,[25,25]);check(200,600,[100,50,50]);
+assert.equal(scene.checkWords([{lines:[{text:'文'.repeat(50)}]}],exact),50);
+assert.throws(()=>scene.checkWords([{lines:[{text:'文'.repeat(51)}]}],exact),/51/);
+console.log('PASS 群像正文计数、上下限验证、分人额度与总长度检查');
+const answerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'朝用户点头。',toUser:true}]}),meetingCast,false);
+assert.equal(answerTurn.sceneTurns[0].lines[0].toUser,true);
+const innerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'thought',text:'心里同意。',toUser:true}]}),meetingCast,false);
+assert.equal(innerTurn.sceneTurns[0].lines[0].toUser,undefined);
+console.log('PASS 群像辨别集体邀请、点名提问、场景说明与转述，心声不能当作对用户的回答');

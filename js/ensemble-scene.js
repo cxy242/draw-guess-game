@@ -13,6 +13,37 @@
     ].join('\n')).join('\n');
   }
 
+  function wordLimits(min = 200, max = 600) {
+    min=Number(min); max=Number(max);
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min<50 || max>6000 || max<min) {
+      throw Error('字数请填写 50–6000 之间的整数，最多不能小于最少');
+    }
+    return {min,max};
+  }
+
+  function wordCount(turns) {
+    return turns.reduce((sum,turn)=>sum+turn.lines.reduce((n,line)=>
+      n+Array.from(line.text).filter(c=>!/\s/u.test(c)).length,0),0);
+  }
+
+  function wordBudget(limits,used,slots,reserve=0) {
+    const min=Math.max(0,limits.min-used);
+    const max=limits.max-used;
+    if (max<slots) throw Error('本轮在场角色较多，剩余字数不足，请提高上限后重试');
+    const held=Math.min(Math.max(0,max-min),reserve);
+    return {min:Math.ceil(min/slots),max:slots>1 ? Math.min(max-slots+1,Math.floor((max-held)*0.6)) : max-held};
+  }
+
+  function checkWords(turns,limits) {
+    const count=wordCount(turns);
+    if (count<limits.min || count>limits.max) {
+      const error=new Error('回复正文为 '+count+' 字，需要 '+limits.min+'–'+limits.max+' 字，请在保留情节和回应的前提下调整长度');
+      error.ensembleLength=true;
+      throw error;
+    }
+    return count;
+  }
+
   function storedTurns(row) {
     if (Array.isArray(row?.sceneTurns) && row.sceneTurns.every(t => t && Array.isArray(t.lines)) &&
         transcript(row.sceneTurns) === row.content) return row.sceneTurns;
@@ -27,10 +58,145 @@
     return [candidates[0].char.id];
   }
 
+  function userReplyTargets(text, cast) {
+    const names = new Map();
+    for (const {char} of cast) {
+      for (const name of [char.nick,char.name,char.wechatName].filter(Boolean)) {
+        if (names.has(name) && names.get(name) !== char.id) names.set(name,null);
+        else names.set(name,char.id);
+      }
+    }
+    const targets = new Set();
+    const uniqueNames = [...names.keys()].filter(name => names.get(name) != null).sort((a,b) => b.length-a.length);
+    let addressed = [];
+    const dialogue = String(text || '').trim().replace(/^(?:“([^”]+)”|「([^」]+)」)$/u,'$1$2')
+      .replace(/“[^”]*”|「[^」]*」|（[^）]*）|\([^)]*\)/gu,'');
+    for (const part of dialogue.match(/[^，,。；;！!？?\n]+[！？!?]?/gu) || []) {
+      let line = part.trim();
+      const namesOnly = line.split(/、|或者|以及|和|跟|与/u).map(name => names.get(name.trim()));
+      if (namesOnly.every(id => id != null)) {
+        addressed.push(...namesOnly);
+        continue;
+      }
+      const directName = uniqueNames.find(name => line.startsWith(name+'你'));
+      if (directName) {
+        addressed.push(names.get(directName));
+        line = line.slice(directName.length);
+      }
+      line = line.replace(/^(?:那不如|那就|那|要不然|要不|不如|接下来|所以|现在)\s*/u,'');
+      const question = /[？?]$|(?:吗|么|如何|怎么样|好不好|行不行|对不对)[呀啊呢]?[！!]?$/u.test(line) ||
+        /^(?:你(?:们|俩)?)?(?:还)?(?:愿不愿意|能不能|可不可以|要不要|想不想|去不去)/u.test(line);
+      const invitation = /(?:^|[就也])(?:我们|咱们|大家|你们|你俩|你们俩|两位).+[吧呀呗][！!]?$/u.test(line) ||
+        /^(?:愿不愿意|能不能|可不可以|要不要|想不想)?(?:(?:跟|和)我)?(?:一起|一块)(?:去|来|走|回|坐|吃|看|聊|等|玩|出发|过去|留下).*(?:吧|呀|呗|吗|么|？|\?)[！!]?$/u.test(line);
+      const direct = /^(?:请|麻烦)?(?:你们俩|你们|你俩|你二位|两位|大家|咱们|我们)/u.test(line);
+      const request = /^(?:请|麻烦)(?:你们俩|你们|你俩|你|两位|大家)?(?:回答|告诉|帮|过来|等一下|等我|跟我|和我)/u.test(line);
+      if (addressed.length || question || invitation || request) {
+        if (addressed.length) addressed.forEach(id => targets.add(id));
+        else if (invitation || direct) cast.forEach(({char}) => targets.add(char.id));
+      }
+      addressed = [];
+    }
+    return [...targets];
+  }
+
+  // Read the public transcript, so retry, temporary exit and regeneration use the same floor.
+  function floorMode(row, cast) {
+    if (!row || Array.isArray(row.storyUserAudience)) return 'stage';
+    if (['speak','listen','stage'].includes(row.sceneFloor)) return row.sceneFloor;
+    const text = String(row.content || '').trim();
+    if (userReplyTargets(text,cast).length) return 'speak';
+    if (/^(?:那|嗯|好|没事|，|,|\s)*(?:你们(?:俩)?(?:先|接着|继续)(?:说|聊|谈)|我(?:就|先|只想|想先|在旁边)(?:听|旁听|看看)|不用管我|先别问我|我不插话)/u.test(text)
+        && !/[?？]/u.test(text)) return 'listen';
+    if (!text || /^(?:（[^）]*）|\([^)]*\))$/u.test(text)) return 'stage';
+    if (/[?？]|[吗呢么][。！!]?$/u.test(text)) return 'speak';
+    const clauses = text.split(/[，,。；;！!\n]+/u).map(c=>c.trim()).filter(Boolean);
+    if (clauses.length && clauses.every(content=>Object.values(sceneFrame([{role:'user',content}])).some(Boolean))) return 'stage';
+    const first = clauses[0] || '';
+    if (cast.some(({char}) => [char.nick,char.name,char.wechatName].some(name =>
+      name && first.startsWith(name) && first !== name && !/^(?:你|请|别|快|帮|听|等)/u.test(first.slice(name.length)))) &&
+      !clauses.slice(1).some(c=>/^(?:我|你|咱)/u.test(c))) return 'stage';
+    return 'speak';
+  }
+
+  function floorFor(rows, current, cast) {
+    const mode = current ? floorMode(current,cast) : 'continue';
+    if (mode === 'speak' || mode === 'listen') return mode;
+    let lastPublic;
+    for (let i=rows.length-1;i>=0;i--) {
+      const row=rows[i];
+      if (row.role === 'user') {
+        const previous=floorMode(row,cast);
+        if (previous === 'listen') return 'listen';
+        if (previous === 'speak') break;
+      } else if (!lastPublic) {
+        const lines=(storedTurns(row)||[]).flatMap(t=>t.lines).filter(l=>
+          ['speech','action'].includes(l.kind) && !Array.isArray(l.privateTo));
+        if (lines.length) lastPublic=lines;
+      }
+    }
+    return mode === 'continue' && lastPublic && !lastPublic.some(l=>l.toUser) ? 'include' : 'stage';
+  }
+
+  function attitudes(values, actorId, roster) {
+    const byTarget = new Map();
+    for (const v of Array.isArray(values) ? values : []) {
+      if (!v || v.targetId === actorId) continue;
+      const person=roster.find(r=>r.id === v.targetId);
+      const feeling=clean(v.feeling,120);
+      if (feeling && (v.targetId === null || person)) {
+        byTarget.set(v.targetId,{targetId:v.targetId,name:person?.name || '用户',feeling});
+      }
+    }
+    return [...byTarget.values()];
+  }
+
+  function carryFor(rows, actorId, roster, date) {
+    let last;
+    const people=new Map();
+    for (const row of rows.slice(-48)) {
+      if (!storedTurns(row)?.some(t=>t.speakerId === actorId) ||
+          (row.presentCharIds && !row.presentCharIds.includes(actorId))) continue;
+      const brief=row.sceneBriefs?.find(b=>b.actorId === actorId);
+      if (!brief) continue;
+      const recordedAt=date(row.createdAt);
+      last={recordedAt,stance:clean(brief.stance,180),intent:clean(brief.next,240)};
+      for (const v of attitudes(brief.people,actorId,roster)) people.set(v.targetId,{...v,recordedAt});
+    }
+    return last ? {last,people:[...people.values()]} : null;
+  }
+
   function canHear(line, turn, actorId) {
     if (turn.speakerId === actorId) return true;
     if (line.kind === 'thought') return false;
     return !Array.isArray(line.privateTo) || line.privateTo.includes(actorId);
+  }
+
+  function cueFor(turn, recipientId) {
+    return turn.lines.filter(line => ['speech','action'].includes(line.kind) && canHear(line,turn,recipientId))
+      .map(line => line.text).join('\n');
+  }
+
+  // Only public directions set the shared scene. Memories, questions and private dialogue cannot move it.
+  function sceneFrame(rows) {
+    const frame = {location:null,timeOfDay:null};
+    for (const row of rows) {
+      if (row.role !== 'user' || Array.isArray(row.storyUserAudience)) continue;
+      const content = String(row.content || '');
+      if (/^[“「]/.test(content.trim())) continue;
+      let recalling = false;
+      for (const clause of content.split(/[，,。；;！!？?\n]/u)) {
+        const part = clause.trim().replace(/^[(（]|[)）]$/g,'').trim();
+        recalling ||= /回忆|想起|记得|当时|曾经|昨天|那天|上次|梦里/.test(part);
+        if (recalling) continue;
+        const time = /^(?:(?:场景时间|时间)\s*[：:]|(?:现在|此刻)(?:已经|正)?(?:是|到)?)[ \t]*(早上|清晨|上午|中午|午后|下午|傍晚|晚上|夜里|深夜|凌晨)(?:了)?$/u.exec(part);
+        if (time) frame.timeOfDay = time[1];
+        const place = /^(?:(?:地点|场景地点)\s*[：:]|(?:现在|此刻)?(?:我们|三人|两人|大家|所有人)(?:都)?(?:来到了?|走到了?|到了|在|位于)|(?:现在|此刻)(?:都)?在)([^：:“”「」?？]{1,45})$/u.exec(part);
+        if (place && !/(?:吗|么|哪里|哪儿|何处|是不是|是否|的人|还是)/u.test(place[1]) && !/[？?]/u.test(content)) {
+          frame.location = place[1].trim();
+        }
+      }
+    }
+    return frame;
   }
 
   function serialize(turns) { return transcript(turns); }
@@ -42,6 +208,25 @@
     if (!Number.isInteger(index) || !turn || turn.speakerId === null || turn.targetId == null || !hasPublicAction(turn)) return null;
     if (turns.slice(index + 1).some(later => later.speakerId === turn.targetId && hasPublicAction(later))) return null;
     return turn;
+  }
+
+  function openQuestion(turns) {
+    for (let i=turns.length-1;i>=0;i--) {
+      const turn=outgoingTurn(turns,i);
+      if (turn && turn.lines.some(l=>l.kind === 'speech' && !l.toUser &&
+          canHear(l,turn,turn.targetId) && /[?？]|(?:吗|呢)[。！!]?$/.test(l.text))) return i;
+    }
+    return null;
+  }
+
+  // Only an actor's own current tie to this identity can give them priority.
+  function familiarVoice(cast,edges,owner,lastSeen) {
+    const closest=edges.filter(e=>e.from?.kind === 'character' &&
+      cast.some(({char})=>char.id === e.from.id) && e.to?.kind === 'user' && String(e.to.id) === String(owner) &&
+      Number(e.affinity)>=70 && e.status !== 'past' && e.visibility !== 'private' &&
+      (!e.facets?.length || e.facets.some(f=>f.status !== 'past' && f.visibility !== 'private')));
+    closest.sort((a,b)=>b.affinity-a.affinity || (lastSeen.get(a.from.id)??-1)-(lastSeen.get(b.from.id)??-1));
+    return closest[0]?.from.id;
   }
 
   function pendingExchange(row, cast) {
@@ -131,6 +316,7 @@
           throw Error('群像发言类型有误');
         }
         const ownLine = { kind:line.kind, text };
+        if (line.toUser === true && ['speech','action'].includes(line.kind)) ownLine.toUser = true;
         if (['speech','action'].includes(line.kind) && Object.hasOwn(line,'privateTo')) {
           if (!Array.isArray(line.privateTo) || line.privateTo.some(recipient => !people.has(recipient))) {
             throw Error('无法确认私下行动的知情范围');
@@ -201,5 +387,38 @@
     return [...selected];
   }
 
-  root.EnsembleScene = {serialize,userAudience,canHear,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
+  const intimateCue = /暧昧|示爱|表白|调情|亲吻|接吻|吻了|吻上|吻住|亲了|搂住|搂着|牵起|牵住|牵手|十指相扣|(?:握住|拉起|挽住).{0,8}的(?:手|胳膊)|靠在.{0,8}肩上|贴得.{0,4}近|超出朋友|超过朋友|越界|靠在.{0,8}怀里/u;
+
+  function relationshipWatcher(cast, edges, used, pair, visibleCue, owner) {
+    if (pair.length !== 2 || new Set(pair).size !== 2) return null;
+    const core = root.RelationshipCore;
+    const scores = new Map();
+    for (const {char} of cast) {
+      if (used.has(char.id) || pair.includes(char.id) || !visibleCue(char.id)) continue;
+      const labels = [
+        ...edges.filter(e => e.from.kind === 'character' && e.from.id === char.id && e.visibility !== 'private' &&
+          (e.to.kind === 'character' && pair.includes(e.to.id) ||
+            pair.includes(null) && e.to.kind === 'user' && owner != null && String(e.to.id) === String(owner)))
+          .flatMap(e => core.facetsOf(e).filter(f => f.status !== 'past' && f.visibility !== 'private').map(f => f.label)),
+        ...(Array.isArray(char.relations) ? char.relations : []).filter(r => r.charId != null && pair.includes(r.charId)).flatMap(r => [r.type,r.label])
+      ];
+      const score = labels.some(label => core?.identityMatches(label,'情侣')) ? 2 :
+        Number(labels.some(label => ['暗恋','喜欢','情敌','暧昧'].some(kind => core?.identityMatches(label,kind))));
+      if (score) scores.set(char.id,score);
+    }
+    return [...scores].sort((a,b) => b[1]-a[1])[0]?.[0] ?? null;
+  }
+
+  function readBrief(raw, sources) {
+    const focus = clean(raw?.focus,240);
+    const next = clean(raw?.next,240);
+    const stance = clean(raw?.stance,180);
+    const byId = new Map(sources.map(source => [source.id,source]));
+    const evidence = [...new Set(Array.isArray(raw?.evidence) ? raw.evidence : [])].filter(id => byId.has(id)).slice(0,3).map(id => byId.get(id));
+    if (!focus || !next || !stance) throw Error('角色未给出本轮重点、态度和下一步');
+    if (Array.isArray(raw.evidence) && raw.evidence.length && !evidence.length) throw Error('角色引用的本轮依据无法核对');
+    return {focus,stance,next,evidence};
+  }
+
+  root.EnsembleScene = {wordLimits,wordCount,wordBudget,checkWords,serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,floorFor,openQuestion,familiarVoice,attitudes,carryFor,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
 })(window);
