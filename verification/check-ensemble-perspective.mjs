@@ -127,6 +127,34 @@ for (const [utterance,ids] of [
   ['你们继续说。',[]],
   ['我记得他说过“那我们一起去吧”。',[]]
 ]) assert.deepEqual(Array.from(scene.userReplyTargets(utterance,meetingCast)),ids,utterance);
+assert.deepEqual([...scene.userReplyTargets('阿月，我有点担心小北。',meetingCast)],[1]);
+const floor = (text,rows=[],mode) => scene.floorFor(rows,text==null ? null :
+  {role:'user',content:text,sceneFloor:mode}, meetingCast);
+for (const text of ['我有点难过','怎么了？','等一下','那我呢','好啊','小北，我想和阿月谈谈']) assert.equal(floor(text),'speak');
+for (const text of ['现在是早上。','阿南走到窗边。','时间：中午。地点：礼堂。','（大家坐下）']) assert.equal(floor(text),'stage');
+for (const text of ['我先听一下','你们继续说','不用管我']) assert.equal(floor(text),'listen');
+assert.equal(floor('我有点难过',[],'stage'),'stage');
+const pairTurns=[{speakerId:1,name:'阿月',targetId:2,lines:[{kind:'speech',text:'稍等。'}]},
+  {speakerId:2,name:'小北',targetId:1,lines:[{kind:'speech',text:'你想等谁？'}]}];
+const hand=scene.openQuestion(pairTurns);
+const paired={role:'assistant',sceneHandoff:hand,sceneTurns:pairTurns,content:scene.serialize(pairTurns),
+  createdAt:1,sceneBriefs:[{actorId:2,stance:'着急',next:'等人',people:[{targetId:1,feeling:'戒备'},
+    {targetId:null,feeling:'想依靠'},{targetId:'1',feeling:'无效ID'},{targetId:2,feeling:'自己'}]}]};
+assert.equal(hand,1);
+assert.equal(scene.pendingExchange(paired,meetingCast).to,1);
+assert.equal(scene.openQuestion([{...pairTurns[1],lines:[{kind:'speech',text:'你呢？',toUser:true}]}]),null);
+assert.equal(floor(null,[paired]),'include');
+assert.equal(floor(null,[{role:'user',content:'我先听'},paired,{role:'user',storyUserAudience:[1],content:'帮我'}]),'listen');
+const roster=meetingCast.map(c=>c.char);
+const carry=scene.carryFor([paired],2,roster,String);
+assert.equal(carry.people.length,2);
+assert.equal(carry.people[0].feeling,'戒备');
+assert.equal(carry.people[1].feeling,'想依靠');
+assert.equal(scene.carryFor([paired],1,roster,String),null);
+assert.equal(scene.carryFor([{...paired,content:'已修改'}],2,roster,String),null);
+const edge=(id,owner,affinity)=>({from:{kind:'character',id},to:{kind:'user',id:owner},affinity});
+assert.equal(scene.familiarVoice(meetingCast,[edge(2,7,98),edge(3,8,90),edge(1,8,72)],8,new Map()),3);
+console.log('PASS 群像点名与话题区分、旁听与重新参与、对人态度隔离和跨轮接问');
 const answerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'朝用户点头。',toUser:true}]}),meetingCast,false);
 assert.equal(answerTurn.sceneTurns[0].lines[0].toUser,true);
 const innerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'thought',text:'心里同意。',toUser:true}]}),meetingCast,false);

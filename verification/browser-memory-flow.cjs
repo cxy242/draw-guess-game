@@ -35,6 +35,22 @@ const server=http.createServer((req,res)=>{
         reply={memories:[{charId,title:'见面',
           content:'2026年12月2日上午8点到上午8点10分\n【当前状态】当面交谈。\n【认知与变动】双方交流。\n【物品与伏笔】一封信。\n【剧情总结】两人核对线索。\n【做的事情】到场交谈。',
           keywords:['信'],importance:5}],pendingItems:[]};
+      } else if (requests.length>=22 && actorId) {
+        const includesUser=system.includes('【把用户带回现场】');
+        const mustAnswer=system.includes('【先回应用户】');
+        const joining=userText.startsWith(JSON.stringify('我有点难过。')) && !mustAnswer;
+        const lines=[];
+        if (mustAnswer || includesUser || joining) lines.push({
+          ...speech(actorId===7 ? '先不走。要我陪你待会儿吗？' : '喏，坐这儿，我把位置给你留着。'),toUser:true});
+        if (!joining) lines.push(action('把桌上的信收好。'),thought('MIND_OF_'+actorId));
+        const handoff=userText.startsWith(JSON.stringify('阿月，等等我。'));
+        const playerBeat=userText.startsWith(JSON.stringify('我牵住阿南的手。'));
+        if (handoff && actorId!==2) lines.push(speech('阿月，信要放在哪里？'));
+        if (playerBeat && actorId===7) lines.splice(0,lines.length,{...speech('你们什么时候开始这么亲近了？'),toUser:true});
+        const targetId=playerBeat && actorId===9 ? 2 : undefined;
+        reply={turns:[{speakerId:actorId,targetId,lines}],brief:{focus:'留在现场',stance:'放缓语速',
+          next:'收好信',evidence:[],people:[{targetId:null,feeling:'TRUST_OF_'+actorId},
+            {targetId:actorId===2?7:2,feeling:'DOUBT_OF_'+actorId}]}};
       } else if (plan && actorId===2) {
         const evidence='昨晚你说一直在礼堂，为什么我在门口看到你？';
         reply={turns:[{speakerId:2,targetId:7,lines:[thought('A_HIDDEN_THOUGHT'),speech('A_TO_B_ONLY：给你看这张纸。',[7]),speech(evidence)]}],planOutcome:{id:plan.id,status:'attempted',evidence}};
@@ -42,7 +58,7 @@ const server=http.createServer((req,res)=>{
         const evidence='那封信的封口谁碰过？先对一对。';
         reply={turns:[{speakerId:7,targetId:2,lines:[thought('B_HIDDEN_THOUGHT'),speech(evidence)]}],planOutcome:{id:plan.id,status:'attempted',evidence}};
       } else if (requests.length===1) {
-        reply={turns:[{speakerId:2,lines:[speech('A_TO_USER_ONLY：晚上先不打草惊蛇。',[])]}]};
+        reply={turns:[{speakerId:2,lines:[speech('A_TO_USER_ONLY：晚上先不打草惊蛇。')]}]};
       } else if (requests.length===4 || requests.length===6) {
         // The first role answers the user without a target ID.
         const lines=[action('把没有开封的信放回桌面。'),speech('先保留这封信，回头再核对。')];
@@ -110,8 +126,8 @@ const server=http.createServer((req,res)=>{
       window.qaStoryClock=evening;TimeWorld.getNow=()=>window.qaStoryClock;TimeWorld.isEnabled=()=>true;
       await db.characters.bulkPut([
         {id:11,type:'user',name:'本人'},
-        {id:2,type:'char',ownerUid:'11',name:'阿月',avatar:'/a.png',description:'A_ONLY_BACKGROUND'},
-        {id:7,type:'char',ownerUid:'11',name:'小北',avatar:'/b.png',description:'B_ONLY_BACKGROUND'},
+        {id:2,type:'char',ownerUid:'11',name:'阿月',speakingStyle:'A_OWN_VOICE',avatar:'/a.png',description:'A_ONLY_BACKGROUND'},
+        {id:7,type:'char',ownerUid:'11',name:'小北',speakingStyle:'B_OWN_VOICE',avatar:'/b.png',description:'B_ONLY_BACKGROUND'},
         {id:9,type:'char',ownerUid:'11',name:'阿南'},
         {id:31,type:'user',name:'已删除的身份',deleted:true},{id:32,type:'char',ownerUid:'11',name:'已删除的角色',deleted:true},
         {id:22,type:'user',name:'另一账号'},{id:23,type:'char',ownerUid:'22',name:'OTHER_ACCOUNT'}
@@ -184,6 +200,9 @@ const server=http.createServer((req,res)=>{
     assert.match(evening.system,/尚未到时的安排/);
     assert.match(evening.system,/A_PRIVATE_REPORT|USER_ONLY_NEW_MESSAGE/);
     assert.match(evening.system,/A_OWN_VIEW/);
+    assert.doesNotMatch(evening.system,/APOLLO PROTOCOL/);
+    const singleChatBook=await page.evaluate(()=>String(window._BUILTIN_ANTI_DRIFT_LORE || ''));
+    if(singleChatBook) assert.ok(!evening.system.includes(singleChatBook));
     assert.match(evening.system,/群像内置活人感世界书/);
     assert.match(evening.system,/关系是双向而不对称的/);
     assert.match(evening.system,/用户也是现场的人/);
@@ -312,12 +331,91 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(requests.slice(19).map(r=>r.actorId),[9,2]);
     assert.doesNotMatch(requests.slice(19).map(r=>r.system).join('\n'),/FOCUS_B_ONLY/);
     record('unseen-affection',{partnerNotScheduled:true,focusExpires:true});
+    const advance=async(text,n=2)=>{
+      await page.evaluate(()=>_state.historyReady);
+      const start=requests.length;
+      const old=await page.locator('#ens-log .is-char').count();
+      if(text) await page.locator('#ens-input').fill(text);
+      await page.locator(text?'#ens-send':'#ens-ai-gen').click();
+      await page.waitForFunction(()=>!_state.sending);
+      assert.equal(requests.length,start+n);
+      assert.equal(await page.locator('#ens-log .is-char').count(),old+1);
+      return requests.slice(start);
+    };
+    const sharing=await advance('我有点难过。');
+    assert.match(sharing[0].system,/【先回应用户】/);
+    assert.match(sharing[1].system,/继续同一件事/);
+    const lastRow=()=>page.evaluate(async()=> (await queryMsgRows()).at(-1));
+    const personal=await lastRow();
+    assert.ok(personal.sceneTurns.every(turn=>turn.lines[0].toUser));
+    assert.equal(personal.sceneTurns[1].targetId,undefined);
+    assert.equal(personal.sceneTurns[1].replyTo,undefined);
+    assert.equal(personal.sceneBriefs[0].people.length,2);
+    await page.locator('#ens-log .is-char').last().getByText('本轮角色思路').click();
+    await page.locator('#ens-log .is-char').last().getByText('对你',{exact:true}).first().waitFor();
+    await page.locator('#ens-focus summary').click();
+    await page.locator('#ens-floor').selectOption('listen');
+    await advance('嗯。');
+    await page.evaluate(()=>renderChat(document.querySelector('#ens-page')));
+    for(let i=0;i<2;i++) {
+      const turns=await advance();
+      assert.ok(turns.every(r=>r.system.includes('【用户暂时旁听】') && !r.system.includes('【把用户带回现场】')));
+    }
+    const group=await advance('大家怎么想？',3);
+    assert.ok(group.every(r=>r.system.includes('【先回应用户】')));
+    assert.match(group[2].system,/【这一轮你能够感知的现场动作和对白】/);
+    assert.equal((await lastRow()).sceneTurns.filter(t=>t.lines[0].toUser).length,3);
+    const open=await advance();
+    assert.ok(open.every(r=>!r.system.includes('【把用户带回现场】')));
+    const back=await advance();
+    assert.match(back[0].system,/【把用户带回现场】/);
+    assert.ok((await lastRow()).sceneTurns.some(t=>t.lines.some(l=>l.toUser)));
+    for(const r of group.concat(open,back)) {
+      const body=JSON.stringify(r.body);
+      assert.match(body,new RegExp('TRUST_OF_'+r.actorId));
+      assert.match(body,new RegExp('DOUBT_OF_'+r.actorId));
+      for(const id of [2,7,9].filter(id=>id!==r.actorId)) {
+        assert.doesNotMatch(body,new RegExp('(TRUST_OF_|DOUBT_OF_|MIND_OF_)'+id));
+      }
+      if(r.actorId===7) {assert.match(body,/B_OWN_VOICE/);assert.doesNotMatch(body,/A_OWN_VOICE/);}
+      if(r.actorId===2) {assert.match(body,/A_OWN_VOICE/);assert.doesNotMatch(body,/B_OWN_VOICE/);}
+    }
+    record('multi-round-presence',{rounds:7,personalSharing:true,secondMayAnswerUser:true,listenRestored:true,
+      automaticReentry:true,privateAttitudesByPerson:true,ownVoiceOnly:true,threeReplies:true});
     await page.screenshot({path:OUT+'/ensemble-continued.png'});
+    await page.evaluate(async()=>{
+      const repo=new RelationshipCore.Repository(RelationshipGardenHost.createStorage(RelationshipCore));
+      await repo.open('11');
+      await repo.upsertEdge({from:{kind:'character',id:7},to:{kind:'user',id:11},label:'暗恋',affinity:90});
+    });
+    const addressed=await advance('小北，我担心阿月。');
+    assert.equal(addressed[0].actorId,7);
+    assert.match(addressed[0].system,/"label":"暗恋"/);
+    const interested=await page.evaluate(async()=>{
+      const graph=await RelationshipGardenHost.createStorage(RelationshipCore).get('11');
+      return EnsembleScene.relationshipWatcher(_state.current,graph.edges,new Set([9,2]),[9,null],()=>true,11);
+    });
+    assert.equal(interested,7);
+    record('named-addressee',{topicDoesNotOverrideRecipient:true,alsoLoadsTieToUser:true,playerTriangle:true});
+    const asked=await advance('阿月，等等我。');
+    assert.equal((await lastRow()).sceneHandoff,1);
+    const answered=await advance();
+    assert.equal(answered[0].actorId,2);
+    assert.match(answered[0].system,/你刚听到或看到的动作.*信要放在哪里/);
+    assert.equal((await lastRow()).sceneTurns[0].replyTo,'previous');
+    assert.equal((await lastRow()).sceneTurns[0].targetId,asked[1].actorId);
+    const playerBeat=await advance('我牵住阿南的手。',3);
+    assert.deepEqual(playerBeat.map(r=>r.actorId),[9,2,7]);
+    assert.match(playerBeat[2].system,/你是现场目击者/);
+    assert.ok((await lastRow()).sceneTurns[2].lines[0].toUser);
+    record('peer-followup-and-player-affection',{sameQuestionNextRound:true,witnessMayAddressUser:true});
+    const beforeSummary=requests.length;
     await page.evaluate(async()=>{await summarizeAndEnd(document.getElementById('ens-page'));});
-    assert.equal(requests.length,24);
+    assert.equal(requests.length,beforeSummary+3);
     const runs=await page.evaluate(async()=> (await db.memoryRuns.toArray()).filter(row=>row.sourceType==='ensemble'));
     assert.equal(runs.length,3);
     for(const run of runs) {
+      assert.doesNotMatch(run.originalText,/TRUST_OF_|DOUBT_OF_/);
       const prompt=requests.find(r=>r.summary && r.body.messages.at(-1).content.includes('（ID '+run.charId+'）')).body.messages.at(-1).content;
       for(const tag of ['【当前状态】','【认知与变动】','【物品与伏笔】','【剧情总结】','【做的事情】']) assert.ok(prompt.includes(tag));
       if (run.charId===2) {
@@ -333,8 +431,8 @@ const server=http.createServer((req,res)=>{
     }
     const bRun=runs.find(run=>run.charId===7);
     await page.evaluate(id=>WanWanMemory.retrySummary(id),bRun.id);
-    assert.equal(requests.length,25);
-    const retry=requests[24].body.messages.at(-1).content;
+    assert.equal(requests.length,beforeSummary+4);
+    const retry=requests.at(-1).body.messages.at(-1).content;
     assert.match(retry,/【认知与变动】/);assert.match(retry,/B_HIDDEN_THOUGHT/);
     assert.doesNotMatch(retry,/A_HIDDEN_THOUGHT|A_TO_USER_ONLY/);
     record('actor-summaries',{viewpointCount:3,privateAudience:true,sameMeetingFormat:true,retryUsesSameSource:true});
