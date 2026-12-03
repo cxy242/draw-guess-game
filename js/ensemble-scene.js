@@ -13,6 +13,37 @@
     ].join('\n')).join('\n');
   }
 
+  function wordLimits(min = 200, max = 600) {
+    min=Number(min); max=Number(max);
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min<50 || max>6000 || max<min) {
+      throw Error('字数请填写 50–6000 之间的整数，最多不能小于最少');
+    }
+    return {min,max};
+  }
+
+  function wordCount(turns) {
+    return turns.reduce((sum,turn)=>sum+turn.lines.reduce((n,line)=>
+      n+Array.from(line.text).filter(c=>!/\s/u.test(c)).length,0),0);
+  }
+
+  function wordBudget(limits,used,slots,reserve=0) {
+    const min=Math.max(0,limits.min-used);
+    const max=limits.max-used;
+    if (max<slots) throw Error('本轮在场角色较多，剩余字数不足，请提高上限后重试');
+    const held=Math.min(Math.max(0,max-min),reserve);
+    return {min:Math.ceil(min/slots),max:slots>1 ? Math.min(max-slots+1,Math.floor((max-held)*0.6)) : max-held};
+  }
+
+  function checkWords(turns,limits) {
+    const count=wordCount(turns);
+    if (count<limits.min || count>limits.max) {
+      const error=new Error('回复正文为 '+count+' 字，需要 '+limits.min+'–'+limits.max+' 字，请在保留情节和回应的前提下调整长度');
+      error.ensembleLength=true;
+      throw error;
+    }
+    return count;
+  }
+
   function storedTurns(row) {
     if (Array.isArray(row?.sceneTurns) && row.sceneTurns.every(t => t && Array.isArray(t.lines)) &&
         transcript(row.sceneTurns) === row.content) return row.sceneTurns;
@@ -389,5 +420,5 @@
     return {focus,stance,next,evidence};
   }
 
-  root.EnsembleScene = {serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,floorFor,openQuestion,familiarVoice,attitudes,carryFor,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
+  root.EnsembleScene = {wordLimits,wordCount,wordBudget,checkWords,serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,floorFor,openQuestion,familiarVoice,attitudes,carryFor,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
 })(window);

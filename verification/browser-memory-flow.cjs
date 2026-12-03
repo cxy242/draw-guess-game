@@ -4,6 +4,7 @@ const ROOT=path.resolve(__dirname,'..');
 const OUT=process.env.WANWAN_QA_OUTPUT||path.join(ROOT,'.planning','memory-flow');
 fs.mkdirSync(OUT,{recursive:true});
 const requests=[],errors=[],results=[];
+let lengthFixture=0;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'};
 const record=(phase,data={})=>{results.push({phase,...data});console.log(JSON.stringify(results.at(-1)));};
 const speech=(text,privateTo)=>({kind:'speech',text,...(privateTo ? {privateTo} : {})});
@@ -94,6 +95,20 @@ const server=http.createServer((req,res)=>{
       }
       if(actorId && reply?.turns?.length && !reply.brief) {
         reply.brief={focus:'眼前的谈话',stance:'谨慎核对现场',next:'对现场做出回应',evidence:sources.slice(0,1).map(s=>s.id)};
+      }
+      const lengthPrompt=system.split('【本角色正文长度】')[1]?.split('\n')[0];
+      const budget=lengthPrompt ? JSON.parse(lengthPrompt.split('。只统计')[0]) : null;
+      if (budget && reply?.turns?.length) {
+        const count=()=>reply.turns.reduce((s,t)=>s+t.lines.reduce((n,l)=>n+Array.from(l.text).filter(c=>!/\s/u.test(c)).length,0),0);
+        while (count()<budget.min) reply.turns[0].lines.at(-1).text+='补充现场描写。'.slice(0,Math.min(7,budget.min-count()));
+        if (userText.startsWith(JSON.stringify('持续低于下限。'))) {
+          reply.turns[0].lines=reply.turns[0].lines.slice(0,1);
+          reply.turns[0].lines[0].text='等等。';
+        }
+        if (userText.startsWith(JSON.stringify('长度边界测试。'))) {
+          lengthFixture++;
+          if (lengthFixture===1) reply.turns[0].lines.push(action('长'.repeat(budget.max+1)));
+        }
       }
       res.writeHead(200,{'Content-Type':'application/json'});
       res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(reply)}}]}));
@@ -409,6 +424,39 @@ const server=http.createServer((req,res)=>{
     assert.match(playerBeat[2].system,/你是现场目击者/);
     assert.ok((await lastRow()).sceneTurns[2].lines[0].toUser);
     record('peer-followup-and-player-affection',{sameQuestionNextRound:true,witnessMayAddressUser:true});
+    await page.locator('#ens-settings-btn').click();
+    await page.locator('#ens-min-words').fill('150');
+    await page.locator('#ens-max-words').fill('100');
+    await page.locator('#ens-settings-save').click();
+    assert.equal(await page.locator('#ens-min-words').count(),1);
+    assert.equal(await page.evaluate(()=>_state.minWords),200);
+    await page.locator('#ens-min-words').fill('300');
+    await page.locator('#ens-max-words').fill('400');
+    await page.locator('#ens-settings-save').click();
+    await page.evaluate(()=>_state.historyReady);
+    const lenRun=await advance('长度边界测试。',3);
+    assert.match(lenRun[1].system,/【字数校正】/);
+    const bounded=await lastRow();
+    const measured=await page.evaluate(turns=>EnsembleScene.wordCount(turns),bounded.sceneTurns);
+    assert.ok(measured>=300 && measured<=400,measured);
+    await page.evaluate(()=>renderChars(document.getElementById('ens-page'),11));
+    await role('阿月').waitFor();
+    assert.equal(await page.evaluate(()=>_state.minWords),300);
+    await page.evaluate(()=>renderChat(document.getElementById('ens-page')));
+    await page.evaluate(()=>_state.historyReady);
+    const next=await advance();
+    const nextBudget=JSON.parse(next[0].system.split('【本角色正文长度】')[1].split('。')[0]);
+    assert.ok(nextBudget.max<=400);
+    const beforeFailure=requests.length;
+    const savedBefore=await page.locator('#ens-log .is-char').count();
+    await page.locator('#ens-input').fill('持续低于下限。');
+    await page.locator('#ens-send').click();
+    await page.waitForFunction(()=>!_state.sending);
+    assert.equal(requests.length,beforeFailure+2);
+    assert.equal(await page.locator('#ens-log .is-char').count(),savedBefore);
+    assert.match(requests.at(-1).system,/【字数校正】/);
+    record('word-limits',{savedPerIdentity:true,reentryRestores:true,reversedRangeRejected:true,
+      measured,automaticRetry:true,underLengthNotSaved:true,retryBounded:true,totalRange:[300,400]});
     const beforeSummary=requests.length;
     await page.evaluate(async()=>{await summarizeAndEnd(document.getElementById('ens-page'));});
     assert.equal(requests.length,beforeSummary+3);

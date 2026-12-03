@@ -155,6 +155,28 @@ assert.equal(scene.carryFor([{...paired,content:'已修改'}],2,roster,String),n
 const edge=(id,owner,affinity)=>({from:{kind:'character',id},to:{kind:'user',id:owner},affinity});
 assert.equal(scene.familiarVoice(meetingCast,[edge(2,7,98),edge(3,8,90),edge(1,8,72)],8,new Map()),3);
 console.log('PASS 群像点名与话题区分、旁听与重新参与、对人态度隔离和跨轮接问');
+for (const [min,max] of [[0,100],[70,60],[50.5,100],[50,6001],['',100],[NaN,100]]) {
+  assert.throws(()=>scene.wordLimits(min,max),/字数/);
+}
+const exact=scene.wordLimits(50,50);
+const sample=[{lines:[{text:'中 文。\nA B😀'}]}];
+assert.equal(scene.wordCount(sample),6);
+assert.equal(scene.wordCount([{name:'不计姓名',lines:[{text:'文',kind:'thought'}]}]),1);
+assert.throws(()=>scene.checkWords(sample,exact),e=>e.ensembleLength===true);
+const check=(min,max,sizes)=>{
+  let used=0;
+  sizes.forEach((size,i)=>{
+    const budget=scene.wordBudget({min,max},used,sizes.length-i);
+    assert.ok(budget.min<=budget.max);
+    assert.ok(size>=budget.min && size<=budget.max);
+    used+=size;
+  });
+  assert.ok(used>=min && used<=max);
+};
+check(200,600,[180,60]);check(50,50,[25,25]);check(200,600,[100,50,50]);
+assert.equal(scene.checkWords([{lines:[{text:'文'.repeat(50)}]}],exact),50);
+assert.throws(()=>scene.checkWords([{lines:[{text:'文'.repeat(51)}]}],exact),/51/);
+console.log('PASS 群像正文计数、上下限验证、分人额度与总长度检查');
 const answerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'action',text:'朝用户点头。',toUser:true}]}),meetingCast,false);
 assert.equal(answerTurn.sceneTurns[0].lines[0].toUser,true);
 const innerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'thought',text:'心里同意。',toUser:true}]}),meetingCast,false);

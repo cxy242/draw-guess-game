@@ -250,6 +250,14 @@ async function renderChars(page, uid) {
     db.characters.get(uid),db.characters.where('type').anyOf(['char','npc']).toArray()
   ]);
   if (!page.isConnected || _state !== view || String(window._wechatUid) !== String(uid)) return;
+  Object.assign(_state,{minWords:200,maxWords:600,narrative:'third'});
+  try {
+    const saved=JSON.parse(localStorage.getItem('ensemble_settings:'+uid) || 'null');
+    if (saved) {
+      const limits=window.EnsembleScene.wordLimits(saved.minWords,saved.maxWords);
+      Object.assign(_state,{minWords:limits.min,maxWords:limits.max,narrative:saved.narrative || 'third'});
+    }
+  } catch (error) { console.warn('[群像设置]',error.message); }
   _state.userName = user?.nick || user?.name || '我';
   _state.userAvatar = user?.avatar || '';
   const items = profiles
@@ -513,11 +521,18 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
     (named.length === 1 ? named[0].id : due[0]?.actorId ?? recentPartner?.speakerId ?? familiar ?? idle.char.id);
   const firstId = audience?.[0] ?? (requiredReplies.length && !requiredReplies.includes(preferred) ? requiredReplies[0] : preferred);
   if (floor === 'speak' && !requiredReplies.length) requiredReplies.push(firstId);
+  const limits=S.wordLimits(_state.minWords,_state.maxWords);
+  const planned=shared && group ? Math.max(2,new Set([firstId,...requiredReplies,
+    ...(focus && focusedWitness == null ? [focus.actorId] : [])]).size) : 1;
+  const reserve=shared && cast.length>planned ? Math.min(limits.max-limits.min,Math.floor(limits.max*0.15)) : 0;
+  let completed=0, usedWords=0;
   const updates = [];
   const briefs = [];
   const roster = cast.map(({char}) => ({id:char.id,name:chName(char)}));
 
   async function play(actorId, cue, witness = false, visibleExchange = []) {
+    const slots=Math.max(1,planned-completed);
+    const budget=S.wordBudget(limits,usedWords,slots,witness ? 0 : reserve);
     const actor = cast.find(c => c.char.id === actorId);
     const record = records.get(actorId) || {knowledge:[],plans:[]};
     const eligiblePlans = A.eligible(record);
@@ -555,6 +570,8 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
       '这是供玩家看的简短演出提要。引用实际采用的1到3条依据编号，无相关存档时可用眼前内容或填空数组。台词及动作应落实next或明确说明为何改打算。';
     if (focus?.actorId === actorId) system += '\n【用户给你的角色提示】' + JSON.stringify(focus.note) +
       '。优先考虑这个情节方向。结合你的性格和已知事实处理；把它当作演出提示，别当成用户说出口的话或已经发生的事件。';
+    system += '\n【本角色正文长度】' + JSON.stringify(budget) +
+      '。只统计你这段 lines 的 text，台词、动作和心声合计，含标点，不含空白。姓名、类型标记、JSON字段及brief不计。必须在这个范围内，用具体情节达到下限，不复述或添加无关描写。';
     system += groupContext;
     const voice = history.filter(row=>row.speakerId === actorId && row.content.startsWith('（言）'))
       .slice(-3).map(row=>row.content.slice(3,160));
@@ -647,6 +664,7 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
       if (group && !cue && !roster.some(person => person.id !== actorId && S.cueFor(turn,person.id))) {
         throw Error('第一段没有其他在场角色能接续的动作或台词');
       }
+      S.checkWords([turn],budget);
       const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
       const update = A.ownOutcome(data.planOutcome,plan,{...followup,targetId:turn.targetId},clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
       if (plan && !update) throw Error('角色没有处理已到时的个人安排，请重新生成');
@@ -654,14 +672,30 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
       const cueQuote = typeof data.relationshipBeat === 'string' ? data.relationshipBeat.trim().slice(0,180) : '';
       return {turn,update,brief,relationshipBeat:cueQuote.length >= 3 ? cueQuote : ''};
     };
-    const raw = await window.callAI(messages,{
-      system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,maxTokens:4200,
+    const options={
+      system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
+      maxTokens:Math.min(24000,Math.ceil(budget.max*2.5)+1800),
       noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:[actorId],
       relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person => person.id).filter(id => id !== actorId)],shiliPublicOnly:true,
       ...(replaceRow ? {noRelationshipUpdates:true,noMemoryJournal:true} : {})
-    });
-    assertScene();
-    return parse(raw);
+    };
+    let result;
+    for (let attempt=0;attempt<2;attempt++) {
+      try {
+        const raw=await window.callAI(messages,{...options});
+        assertScene();
+        result=parse(raw);
+        break;
+      } catch (error) {
+        assertScene();
+        if (!error.ensembleLength || attempt) throw error;
+        // A rejected response never reaches journal capture in fetchAI.
+        options.system=system+'\n【字数校正】'+error.message+'。重新演出你自己的这一段，其他输出要求不变。';
+      }
+    }
+    usedWords+=S.wordCount([result.turn]);
+    completed++;
+    return result;
   }
 
   const first = await play(firstId,pending);
@@ -733,6 +767,7 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
       return {...turn,replyTo};
     })];
   }
+  S.checkWords(output,limits);
   return {
     content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:S.openQuestion(output),
     sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates,sceneBriefs:briefs
@@ -771,15 +806,28 @@ async function requestEnsembleTurn(page, text, replaceRow) {
     '\n\n' + window.EnsembleScene.prompt(cast, false);
   assertScene();
   if (!text || replaceRow) history.push({role:'user',content:query});
-  const parseTurn = raw => window.EnsembleScene.parse(raw, cast, false);
-  const raw = await window.callAI(history, {
-    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:6000,
+  const limits=window.EnsembleScene.wordLimits(state.minWords,state.maxWords);
+  const parseTurn = raw => {
+    const result=window.EnsembleScene.parse(raw,cast,false);
+    window.EnsembleScene.checkWords(result.sceneTurns,limits);
+    return result;
+  };
+  const options = {
+    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
     shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1
-  });
-  assertScene();
-  const result = parseTurn(raw);
-  return result;
+  };
+  for (let attempt=0;attempt<2;attempt++) {
+    try {
+      const raw=await window.callAI(history,{...options});
+      assertScene();
+      return parseTurn(raw);
+    } catch(error) {
+      assertScene();
+      if (!error.ensembleLength || attempt) throw error;
+      options.system=system+'\n【字数校正】'+error.message;
+    }
+  }
 }
 
 async function runEnsembleTurn(page, input) {
@@ -889,7 +937,7 @@ async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session
   });
 
   p += '在场用户是' + JSON.stringify(_state.userName) + '。按你与此人的关系相处，禁止代替用户发言或行动。\n';
-  p += '全场这一轮合计约 ' + (_state.minWords || 200) + '–' + (_state.maxWords || 600) + ' 字。有人主讲，有人只接一句话或一个动作，不平分字数。\n';
+  p += '全场这一轮正文合计必须为 ' + (_state.minWords || 200) + '–' + (_state.maxWords || 600) + ' 字。含标点，不含空白、角色名、类型标记和brief。有人主讲，有人只接一句话或一个动作，不平分字数。\n';
   p += '\n## 群像内置活人感世界书\n' + window.ENSEMBLE_LIFE_LORE + '\n';
 
   // 已离场角色清单——请离后彻底退场（M/N病根）
@@ -1768,10 +1816,11 @@ async function openEnsembleSettings(page, uid, chars) {
 
     // 回复字数
     '<div class="ens-settings-section">' +
-      '<div class="ens-settings-label">回复字数</div>' +
+      '<div class="ens-settings-label">每轮全部角色的正文总字数</div>' +
+      '<p>50–6000 字。含标点，不含空白、角色名和角色思路。未达范围时最多自动重试一次，可能增加 API 用量。</p>' +
       '<div class="ens-word-grid">' +
-        '<label class="ens-field-label"><span>最少</span><input class="input-field" id="ens-min-words" type="number" min="50" value="' + (_state.minWords || 200) + '"></label>' +
-        '<label class="ens-field-label"><span>最多</span><input class="input-field" id="ens-max-words" type="number" min="100" value="' + (_state.maxWords || 600) + '"></label>' +
+        '<label class="ens-field-label"><span>最少</span><input class="input-field" id="ens-min-words" type="number" min="50" max="6000" step="1" value="' + (_state.minWords || 200) + '"></label>' +
+        '<label class="ens-field-label"><span>最多</span><input class="input-field" id="ens-max-words" type="number" min="50" max="6000" step="1" value="' + (_state.maxWords || 600) + '"></label>' +
       '</div>' +
     '</div>' +
 
@@ -1824,9 +1873,15 @@ async function openEnsembleSettings(page, uid, chars) {
       var minEl = body.querySelector('#ens-min-words');
       var maxEl = body.querySelector('#ens-max-words');
       var narrEl = body.querySelector('#ens-narrative');
-      _state.minWords = minEl ? (parseInt(minEl.value) || 200) : 200;
-      _state.maxWords = maxEl ? (parseInt(maxEl.value) || 600) : 600;
-      _state.narrative = narrEl ? (narrEl.value || 'third') : 'third';
+      try {
+        const limits=window.EnsembleScene.wordLimits(minEl?.value,maxEl?.value);
+        const value={minWords:limits.min,maxWords:limits.max,narrative:narrEl?.value || 'third'};
+        localStorage.setItem('ensemble_settings:'+_state.uid,JSON.stringify(value));
+        Object.assign(_state,value);
+      } catch (error) {
+        window.toast?.(error.message);
+        return;
+      }
       window.toast && window.toast('设置已保存');
       renderChat(page);
     };
