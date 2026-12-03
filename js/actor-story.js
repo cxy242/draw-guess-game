@@ -138,8 +138,11 @@
         dialogue.push(...rows.filter(row => knownTime(row) && (row.role === 'user' || isReply(row))));
         sources.push(...rows.filter(row => knownTime(row) && isReply(row)).map(row => ({...row,table:'wechat'})));
       }
-      const knowledge = dialogue.filter(row => peers.some(peer => root.EnsembleScene.mentionsPeer(String(row.content || ''),peer)))
-        .sort((a,b) => a.createdAt-b.createdAt || a.id-b.id).slice(-8).map(row => ({
+      dialogue.sort((a,b) => a.createdAt-b.createdAt || a.id-b.id);
+      const peerDialogue = dialogue.filter(row => peers.some(peer => root.EnsembleScene.mentionsPeer(String(row.content || ''),peer)));
+      const commitments = dialogue.filter(row => /说好的|之前约|答应|约好|还没|没说完|下次/u.test(String(row.content || '')));
+      const knowledge = [...new Set([...peerDialogue.slice(-6),...commitments.slice(-4),...dialogue.slice(-2)])]
+        .sort((a,b) => a.createdAt-b.createdAt || a.id-b.id).map(row => ({
           kind:row.role === 'user' ? '用户转述或当面告诉我' : '我曾表达的判断，不保证属实',
           recordedAt:root.MemoryChronology.date(row.createdAt,clock.timeZone),quote:String(row.content).slice(0,900)
         }));

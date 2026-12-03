@@ -51,10 +51,13 @@
   for(const row of rows){
    if(row.mode==='ensemble'){
     const evidence=await root.WanWanMemory?.getEnsembleEvidence?.([row],charId,ownerUid,row.timeMode==='real'?Date.now():now)||[];
-    for(const e of evidence)parts.push('['+date(e.createdAt,options.timeZone)+'] '+e.speakerName+'：'+e.content);
-   }else if(row.role==='user'||row.role==='assistant')parts.push('['+date(row.createdAt,options.timeZone)+'] '+(row.speakerName||row.role)+'：'+String(row.content||'').slice(-2400));
+    for(const e of evidence)parts.push({label:'过往群像 · '+e.speakerName,text:e.content,recordedAt:e.createdAt});
+   }else if(row.role==='user'||row.role==='assistant')parts.push({label:'线下见面 · '+(row.speakerName||row.role),text:String(row.content||'').slice(-2400),recordedAt:row.createdAt});
   }
-  valid();return parts.length?'【该角色亲历的最近线下原文，按记录时间排列；只作续接依据，不能把旧场景当成当前场景。与当前会话无关时不要强行续写】\n'+parts.slice(options.ensemblePeers?.length?-100:-48).join('\n'):'';
+  valid();
+  const selected=parts.slice(options.ensemblePeers?.length?-100:-48);
+  for(const source of selected.slice(-8)) options.onEnsembleEvidence?.(source);
+  return selected.length?'【该角色亲历的最近线下原文，按记录时间排列；只作续接依据，不能把旧场景当成当前场景。与当前会话无关时不要强行续写】\n'+selected.map(e=>'['+date(e.recordedAt,options.timeZone)+'] '+e.label+'：'+e.text).join('\n'):'';
  }
  function prepare(messages,opts={}){
   if(opts.noTimeDiary||opts.noChronologyContext)return {messages,opts};

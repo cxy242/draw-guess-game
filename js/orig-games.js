@@ -73,7 +73,7 @@ window.OrigGames = {
   },
 
   gameUrl: function (kind) {
-    return '/games/' + (kind === 'bar' ? 'bar' : 'candy') + '/index.html?v=6.13.5';
+    return '/games/' + (kind === 'bar' ? 'bar' : 'candy') + '/index.html?v=6.13.6';
   },
 
   apiBase: function (kind) {

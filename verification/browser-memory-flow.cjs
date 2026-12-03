@@ -10,6 +10,10 @@ const speech=(text,privateTo)=>({kind:'speech',text,...(privateTo ? {privateTo} 
 const action=text=>({kind:'action',text});
 const thought=text=>({kind:'thought',text});
 const invitation='小北、阿月，那我们一起去吧。';
+const publicApproach='阿南当着大家的面握住阿月的手，向阿月表白。';
+const publicActionLead='阿南停在窗前。';
+const privateApproach='阿南走到窗边。';
+const direction='FOCUS_B_ONLY：让小北先想起两人先前关于那封信的约定。';
 
 const server=http.createServer((req,res)=>{
   if (req.method==='POST' && req.url.includes('/chat/completions')) {
@@ -21,6 +25,8 @@ const server=http.createServer((req,res)=>{
       const summary=body.messages.some(m=>m.content.includes('你是一个线下见面记忆整理器'));
       const quotedPlan=system.split('【到期的个人计划】')[1]?.split('。结合')[0];
       const plan=quotedPlan?JSON.parse(quotedPlan):null;
+      const userText=system.split('【用户本轮发言或剧情要求】').at(-1);
+      const sources=actorId ? JSON.parse(system.split('【本轮可核对的依据】')[1].split('\n')[0]) : [];
       requests.push({body,system,actorId,summary,plan});
       let reply;
       if (summary) {
@@ -45,7 +51,7 @@ const server=http.createServer((req,res)=>{
       } else if (requests.length===5) {
         // The responding role can omit the ID as long as it gives a perceivable reaction.
         reply={turns:[{speakerId:actorId,lines:[action('伸手按住刚放回桌面的信。'),speech('别急，先让我核对上面的日期。')]}]};
-      } else if (system.includes(invitation) && !summary) {
+      } else if (userText.startsWith(JSON.stringify(invitation))) {
         const peer=actorId===2?7:2;
         const lines=actorId===2
           ? [{...speech('可以，我愿意一起去。'),toUser:true},speech('小北，信要一起带过去吗？')]
@@ -53,8 +59,25 @@ const server=http.createServer((req,res)=>{
         // A usable peer interaction alone cannot replace the second response to the user.
         if (requests.length===9) lines.shift();
         reply={turns:[{speakerId:actorId,targetId:peer,lines}]};
+      } else if ([publicApproach,publicActionLead,privateApproach].some(value=>userText.startsWith(JSON.stringify(value)))) {
+        const isPublic=!userText.startsWith(JSON.stringify(privateApproach));
+        if(actorId===9) {
+          const quote='我想和你在一起。';
+          reply={relationshipBeat:quote,turns:[{speakerId:9,targetId:2,lines:[
+            speech(quote,isPublic?undefined:[2]),thought('C_PRIVATE_MOTIVE'),action('把杯子放到窗台上。')
+          ]}]};
+        } else if(actorId===2) {
+          reply={turns:[{speakerId:2,targetId:9,lines:[speech('我听见了。'),action('把手上的信放回桌子上。')]}]};
+        } else if(actorId===7) {
+          reply={brief:{focus:'阿南当众向伴侣表白',stance:'在意但想先听伴侣的选择',next:'先问阿月希望他留在这里还是出去谈',evidence:[
+            sources.find(s=>s.text.includes('那封信还在桌上'))?.id,sources.find(s=>s.text.includes('FOCUS_B_ONLY'))?.id
+          ].filter(Boolean)},turns:[{speakerId:7,targetId:2,lines:[speech('阿月，你想让我留在这儿，还是我们出去谈？')]}]};
+        }
       } else {
         reply={turns:[]};
+      }
+      if(actorId && reply?.turns?.length && !reply.brief) {
+        reply.brief={focus:'眼前的谈话',stance:'谨慎核对现场',next:'对现场做出回应',evidence:sources.slice(0,1).map(s=>s.id)};
       }
       res.writeHead(200,{'Content-Type':'application/json'});
       res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(reply)}}]}));
@@ -248,9 +271,50 @@ const server=http.createServer((req,res)=>{
     assert.equal(regenerated.sceneAutonomous,false);
     assert.equal(await page.locator('#ens-log .is-char').count(),count+1);
     record('collective-invitation',{bothAnswerUserBeforePeerExchange:true,onlyNamedRolesRespond:true,sharedScene:true,noPartialSave:true,retryKeepsInvitation:true,regenerationKeepsInvitation:true});
+    await page.evaluate(async()=>{
+      const repo=new RelationshipCore.Repository(RelationshipGardenHost.createStorage(RelationshipCore));
+      await repo.open('11');
+      await repo.upsertEdge({from:{kind:'character',id:7},to:{kind:'character',id:2},label:'情侣',affinity:80});
+    });
+    await page.locator('#ens-input').fill(publicActionLead);
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
+    assert.deepEqual(requests.slice(13).map(r=>r.actorId),[9,2,7]);
+    assert.match(requests[15].system,/"label":"情侣"/);
+    assert.match(requests[15].system,/你是现场目击者/);
+    await page.locator('#ens-focus summary').click();
+    await page.locator('#ens-focus-role').selectOption({label:'小北'});
+    await page.locator('#ens-focus-text').fill(direction);
+    await page.locator('#ens-input').fill(publicApproach);
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
+    assert.equal(requests.length,19);
+    const triangle=requests.slice(16,19);
+    assert.deepEqual(triangle.map(r=>r.actorId),[9,2,7]);
+    assert.ok(triangle[2].system.includes(direction));
+    assert.doesNotMatch(triangle.slice(0,2).map(r=>r.system).join('\n'),/FOCUS_B_ONLY/);
+    assert.match(triangle[2].system,/"label":"情侣"/);
+    assert.match(triangle[2].system,/我想和你在一起/);
+    assert.match(triangle[2].system,/那封信还在桌上/);
+    assert.doesNotMatch(triangle[2].system,/C_PRIVATE_MOTIVE|A_PRIVATE_REPORT/);
+    const triangleMessage=page.locator('#ens-log .is-char').last();
+    assert.deepEqual(await triangleMessage.locator('.ens-char-name').allTextContents(),['阿南','阿月','小北']);
+    await triangleMessage.getByText('本轮角色思路').click();
+    await triangleMessage.getByText('在意但想先听伴侣的选择').waitFor();
+    await triangleMessage.getByText('给这位角色的提示').waitFor();
+    const triangleSaved=await page.evaluate(async()=> (await queryMsgRows()).slice(-2));
+    assert.equal(triangleSaved[0].sceneFocus.actorId,7);
+    assert.equal(triangleSaved[1].sceneBriefs[2].evidence.length,2);
+    await page.evaluate(()=>renderChat(document.querySelector('#ens-page')));
+    await page.locator('#ens-log .is-char').last().getByText('本轮角色思路').click();
+    await page.locator('#ens-log .is-char').last().getByText('在意但想先听伴侣的选择').waitFor();
+    record('relationship-witness',{turnOrder:[9,2,7],partnerRelationLoaded:true,olderMemoryCited:true,briefRestored:true,focusOnlyForRecipient:true});
+    await page.locator('#ens-input').fill(privateApproach);
+    await page.locator('#ens-send').click();await page.waitForFunction(()=>!_state.sending);
+    assert.deepEqual(requests.slice(19).map(r=>r.actorId),[9,2]);
+    assert.doesNotMatch(requests.slice(19).map(r=>r.system).join('\n'),/FOCUS_B_ONLY/);
+    record('unseen-affection',{partnerNotScheduled:true,focusExpires:true});
     await page.screenshot({path:OUT+'/ensemble-continued.png'});
     await page.evaluate(async()=>{await summarizeAndEnd(document.getElementById('ens-page'));});
-    assert.equal(requests.length,16);
+    assert.equal(requests.length,24);
     const runs=await page.evaluate(async()=> (await db.memoryRuns.toArray()).filter(row=>row.sourceType==='ensemble'));
     assert.equal(runs.length,3);
     for(const run of runs) {
@@ -269,8 +333,8 @@ const server=http.createServer((req,res)=>{
     }
     const bRun=runs.find(run=>run.charId===7);
     await page.evaluate(id=>WanWanMemory.retrySummary(id),bRun.id);
-    assert.equal(requests.length,17);
-    const retry=requests[16].body.messages.at(-1).content;
+    assert.equal(requests.length,25);
+    const retry=requests[24].body.messages.at(-1).content;
     assert.match(retry,/【认知与变动】/);assert.match(retry,/B_HIDDEN_THOUGHT/);
     assert.doesNotMatch(retry,/A_HIDDEN_THOUGHT|A_TO_USER_ONLY/);
     record('actor-summaries',{viewpointCount:3,privateAudience:true,sameMeetingFormat:true,retryUsesSameSource:true});

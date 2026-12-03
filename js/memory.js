@@ -1258,6 +1258,11 @@ ${lines}`
       var m = x.memory
       var sourceLabel = SOURCE_TYPE_LABEL[m.sourceType] || '微信'
       var memoryTime = getMemoryInjectionSourceAt(m)
+      options.onEnsembleEvidence?.({
+        label:sourceLabel + '记忆 · ' + (m.title || '未命名'),
+        text:String(window.MemoryJournal ? window.MemoryJournal.withoutPending(m.content) : m.content || '').slice(0,420),
+        recordedAt:memoryTime, score:x.score
+      })
       // 使用起止时间段
       var startTime = m.sourceStartTime || null
       var endTime = m.sourceEndTime || m.sourceAt || memoryTime
@@ -1276,7 +1281,9 @@ ${lines}`
     }).join('\n')
 
     // 追加回忆指引
-    if (result) result += '\n\n【回忆指引】当你在聊天中发现用户提到的内容与上面某条记忆相关时，在回复开头自然地提及，根据已核实的发生日期说清哪天发生了什么；未知日期不要猜。不要把记录区间、最近回忆或总结更新的日期当成事件发生日。'
+    if (result) result += options.onEnsembleEvidence
+      ? '\n\n【群像回忆指引】优先挑出会改变本轮选择的旧事；让记忆影响行动、称呼或态度。需要对方知道旧事时，再自然提及。'
+      : '\n\n【回忆指引】当你在聊天中发现用户提到的内容与上面某条记忆相关时，在回复开头自然地提及，根据已核实的发生日期说清哪天发生了什么；未知日期不要猜。不要把记录区间、最近回忆或总结更新的日期当成事件发生日。'
 
     // 追加未总结的近期动态（X帖子+朋友圈）
     var recentActivity = []

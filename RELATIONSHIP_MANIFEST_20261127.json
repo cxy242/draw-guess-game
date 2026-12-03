@@ -1,14 +1,14 @@
 {
   "date": "2026-12-03",
-  "version": "6.13.5",
+  "version": "6.13.6",
   "repository": "cxy242/draw-guess-game",
-  "branch": "gpt/交付-20261203-6.13.5",
+  "branch": "gpt/交付-20261203-6.13.6",
   "base_commit": "bd84b55433fafef48c7c1cc58999ec70d5348657",
   "r3_input_sha256": "0d70266cc7eca58d67f1c2b8b9459e4e4cfdb22cb7d9b010988bb83b15139d7d",
   "database_version": 23,
   "entry": "index.html",
   "apk_rebuilt": false,
-  "file_count_including_manifest": 1434,
+  "file_count_including_manifest": 1435,
   "files": [
     {
       "path": ".github/workflows/lint.yml",
@@ -44,6 +44,11 @@
       "path": "CHANGELOG-6.13.5.md",
       "bytes": 1019,
       "sha256": "70156a027c1adc324a7205d3e3ed7d4131d9184d4b62a762d04b9ad0928acc84"
+    },
+    {
+      "path": "CHANGELOG-6.13.6.md",
+      "bytes": 1375,
+      "sha256": "31e6e83ee6807fb127e7a1b35f057a82a402e4f42bcc82ca74c182804c765a98"
     },
     {
       "path": "CLAUDE.md",
@@ -903,7 +908,7 @@
     {
       "path": "about.js",
       "bytes": 6521,
-      "sha256": "fae680830264709bb88a08a7052e4ba5521c1c8bca40f2f1c47e3acecbb4a6c5"
+      "sha256": "0c6f8778cb7bfa787a45a094d91435065ce2dce54ee29501c4f00b7521ea8e76"
     },
     {
       "path": "assets/opening/v15/GPL-2.txt",
@@ -933,7 +938,7 @@
     {
       "path": "assets/opening/v15/assets.js",
       "bytes": 67432,
-      "sha256": "7903422374033492eb3806a3923ac3b9ef6df6f2f6d05708cf3ac932185feb40"
+      "sha256": "c90f5643e708ddb997f4f1f08dcb04ec838771962eaddb48c85f02ec93e10059"
     },
     {
       "path": "assets/opening/v15/audio-events.json",
@@ -958,7 +963,7 @@
     {
       "path": "assets/opening/v15/player.js",
       "bytes": 13719,
-      "sha256": "bac052ad18985c3f4b22a90651c707075a6ed53a5e673204ec800f915efd5179"
+      "sha256": "b7ac9171781bd568680a368d1a869d922f3caa48c039da9651523fccfaba0db8"
     },
     {
       "path": "assets/opening/v15/scene.js",
@@ -3377,8 +3382,8 @@
     },
     {
       "path": "css/ensemble.css",
-      "bytes": 25293,
-      "sha256": "1630c65b9e5a8d54338d01e4b9cf6ef95a2f72e050ee0fe4fa3c3acbad5392e3"
+      "bytes": 26229,
+      "sha256": "4b5dea048e5f0fe94043e054a05f3cba21c517ec5d7b998976a4aa6d93bd1528"
     },
     {
       "path": "css/game-hall-addon.css",
@@ -4388,7 +4393,7 @@
     {
       "path": "games/bar/index.html",
       "bytes": 16662,
-      "sha256": "a4a0003166dd6aca0d818aa5a19d1a39669238769abb1ca9eb2c4d6757acc5e9"
+      "sha256": "6391beca708a63d4be9f811a2122e97a36e5a8067dee48fe8c7d66cb6e586ff6"
     },
     {
       "path": "games/candy/assets/candyjar/candies.json",
@@ -4498,7 +4503,7 @@
     {
       "path": "games/candy/index.html",
       "bytes": 191011,
-      "sha256": "b9e212908f3c6dbb4e77a7ef55a7c3c15f909bfe8ccd02e057413dbd776bdc2e"
+      "sha256": "9593c8e682cee37df5b5416faaef6e538793b3c8bff606754c6b0f5bbd9863bd"
     },
     {
       "path": "games/game-runtime.js",
@@ -5328,17 +5333,17 @@
     {
       "path": "index.html",
       "bytes": 13701,
-      "sha256": "2ea4a246c0bc912e38504a2de375f8b8881d26d0352a80c88774c30c642d6244"
+      "sha256": "2024ad36811322e71de1908af692d1164cb0cee58200aaf3dc5c80705ba9b85b"
     },
     {
       "path": "js/about.js",
       "bytes": 6521,
-      "sha256": "fae680830264709bb88a08a7052e4ba5521c1c8bca40f2f1c47e3acecbb4a6c5"
+      "sha256": "0c6f8778cb7bfa787a45a094d91435065ce2dce54ee29501c4f00b7521ea8e76"
     },
     {
       "path": "js/actor-story.js",
-      "bytes": 11378,
-      "sha256": "232e2ee6d37098ea79fc541f59600908cb87ca64d0cce36a42a65381e68d9386"
+      "bytes": 11697,
+      "sha256": "443fbc2b0ae3a050411dde02bd801aa6ffddf6bde4204fac0b339d5f831cf0b5"
     },
     {
       "path": "js/anime.min.js",
@@ -5452,13 +5457,13 @@
     },
     {
       "path": "js/ensemble-life-lore.js",
-      "bytes": 4501,
-      "sha256": "a954b3792d1af155e470d313c953d68d625804ee53291b2714c93c2c0d563b5b"
+      "bytes": 5245,
+      "sha256": "b43edf6cdd87ef1bbccb03bf7d02078bda1acee6b5ae0211740ddae169b106fd"
     },
     {
       "path": "js/ensemble-scene.js",
-      "bytes": 17175,
-      "sha256": "3ae2dd917fdeeb958f5c436c1261397dc7af524bf87b378dbfcedbf3448727df"
+      "bytes": 19209,
+      "sha256": "e7f039291fdce0cd13af57d5f0958074ec11680c92bafe401d688757fd879b12"
     },
     {
       "path": "js/ensemble-script.js",
@@ -5467,8 +5472,8 @@
     },
     {
       "path": "js/ensemble.js",
-      "bytes": 90965,
-      "sha256": "c99bcdb31b2bf4d6758031e7da343d9bb13d9972444cc51903804769db4ad245"
+      "bytes": 100849,
+      "sha256": "2ac9b81649c95a8776a334a2524a3f195d36e5687bea5e3eb2b38c799c6413fb"
     },
     {
       "path": "js/export-stream.js",
@@ -5537,8 +5542,8 @@
     },
     {
       "path": "js/memory-chronology.js",
-      "bytes": 8577,
-      "sha256": "ffd824ae39847b387a31c92a5cb5f32537644caf19b67bc33ce30ad085bdbaa4"
+      "bytes": 8774,
+      "sha256": "7e269d4b3e442b22834a4325085d62c21c0737d0894f413ad15eaba4c7139fe5"
     },
     {
       "path": "js/memory-journal.js",
@@ -5557,8 +5562,8 @@
     },
     {
       "path": "js/memory.js",
-      "bytes": 143037,
-      "sha256": "0bfa7f411d6be402cd40c27a4c52bc6067508a52d281b390d0d732d26521f7ff"
+      "bytes": 143529,
+      "sha256": "5faf1030854609607380d81c2b02e33a483667348b15df401de80e7e07792baa"
     },
     {
       "path": "js/memory.js.bak.f58",
@@ -5593,7 +5598,7 @@
     {
       "path": "js/opening-code.js",
       "bytes": 3245,
-      "sha256": "2c14368b0802b23cf71c9693e2a6610456049073144fde8d934301636650b427"
+      "sha256": "9064ab6018e5fd1e398393cb5fd0947f6ebe2429ebd89f6b1e5c0ef0e795fe1f"
     },
     {
       "path": "js/opening-video.js",
@@ -5603,7 +5608,7 @@
     {
       "path": "js/orig-games.js",
       "bytes": 69201,
-      "sha256": "330c8c80f89eb745df6631382b2f57c62fc6bfd7f3691f34d2081a0be6e52fa9"
+      "sha256": "eda3e05dd40041f51a9c3b1934e9851188ba138cdfb60c056fc56b096eb4043c"
     },
     {
       "path": "js/pet-ball.js",
@@ -5678,7 +5683,7 @@
     {
       "path": "js/relmap-v4-entry.js",
       "bytes": 4010,
-      "sha256": "912a4d136fe82c05b75040eb6e2c07898650f0bbd1573b8bf6696c10be63f69a"
+      "sha256": "221c973af08e6093ef027df17abe1fa175344ff1cdb5efdf5f2b0cdf988d181a"
     },
     {
       "path": "js/relmap-v4-full-adapter.js",
@@ -5948,12 +5953,12 @@
     {
       "path": "package-lock.json",
       "bytes": 185,
-      "sha256": "9e575dfc615e19eef236b9288e2b31bfe7f668cd0d66897d1af24899c5351112"
+      "sha256": "5878b9b02b8fd022f7fc09cf2a6d4bd9699c7eb30d5bbded76ddb75e0a2e2920"
     },
     {
       "path": "package.json",
       "bytes": 169,
-      "sha256": "e83ae9a944a8872d363e1368d933037219a19f007711b8ebd63189e7ee5d052c"
+      "sha256": "166691e51723af19ed79495ac17a2b63dae883d7af190390bd4e58309f535f48"
     },
     {
       "path": "push_github.py",
@@ -6563,7 +6568,7 @@
     {
       "path": "relmap-v4-full/index.html",
       "bytes": 1363,
-      "sha256": "d695ed1a8923ba2c12c06922e833fb2af2a93e88bf3b179d761c3708ee247ef2"
+      "sha256": "245ab9042fd657613fbea3ed75b7e4660cadbee2bf04aa1336bf32bf10b742d3"
     },
     {
       "path": "relmap-v4-full/js/relmap-v4-bridge.js",
@@ -6643,7 +6648,7 @@
     {
       "path": "sw.js",
       "bytes": 3182,
-      "sha256": "bf323cc8ebf75bced8856471b05c06557b0abb135e52f4a988e9bede7ec8dd27"
+      "sha256": "e2da24c0325953a7dd378709f2a671012b5c330d05983a31d5f9a776aa30dcbd"
     },
     {
       "path": "tarot-page.js",
@@ -6907,8 +6912,8 @@
     },
     {
       "path": "verification/browser-memory-flow.cjs",
-      "bytes": 20491,
-      "sha256": "6d7b1c327f554e8e307227547c207fd5afc51739623e281e263de24e2a97aa63"
+      "bytes": 25281,
+      "sha256": "ac6291d37bd2e9734802b5c02eb6f21dfed34f6be5aa9c316ca45bff64316c22"
     },
     {
       "path": "verification/browser-resume.cjs",
@@ -6968,7 +6973,7 @@
     {
       "path": "verification/check-minigame-addon.mjs",
       "bytes": 5942,
-      "sha256": "73515736ad64f61281f1bd3ae8cdb990e8500bcf1868eb7db55d20c26bd9af55"
+      "sha256": "fb1d26a9a2d75472f05de7b46dd2b3273ae493ce1a6c104c06395c884842417e"
     },
     {
       "path": "verification/check-minigame-inventory.mjs",
@@ -7142,8 +7147,8 @@
     },
     {
       "path": "version.json",
-      "bytes": 208,
-      "sha256": "4f3aa7b53d8d438b06a3d2c88e00efff40b46ffa467d9ff69f5397d3a81a6698"
+      "bytes": 190,
+      "sha256": "ee0d4107b4fa3dae0f2dba3ed985c6fb4efcc6d96b840b007a131cd4eb41e879"
     },
     {
       "path": "wechat.js",

@@ -143,6 +143,34 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.ens-focus, .ens-round-details {
+  color: var(--ens-gray-333);
+  font-size: 13px;
+}
+.ens-focus {
+  margin: 0 12px;
+  padding: 0 10px;
+  background: var(--ens-white);
+  border: 1px solid var(--ens-border);
+  border-radius: var(--ens-radius);
+}
+.ens-focus summary, .ens-round-details summary {
+  padding: 9px 0;
+  cursor: pointer;
+}
+.ens-focus label, .ens-focus small {
+  display: block;
+  margin: 4px 0;
+}
+.ens-focus .ens-input-field, .ens-focus .ens-textarea-field { margin-bottom: 6px; }
+.ens-focus[open] { padding-bottom: 8px; }
+.ens-round-details { padding: 0 12px; border-top: 1px solid var(--ens-border); }
+.ens-round-details section { padding: 6px 0; }
+.ens-round-details dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 9px; margin: 6px 0; }
+.ens-round-details dd { margin: 0; overflow-wrap: anywhere; }
+.ens-round-details p { margin: 4px 0; overflow-wrap: anywhere; }
+.ens-round-details ul { padding-left: 18px; }
+
 /* ===== 用户消息气泡 ===== */
 .ens-user-msg {
   margin: 0 0 14px 0;

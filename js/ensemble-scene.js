@@ -271,5 +271,37 @@
     return [...selected];
   }
 
-  root.EnsembleScene = {serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,castKey, prompt, parse, storedTurns, pendingExchange, mentionsPeer, selectMemories, labels};
+  const intimateCue = /暧昧|示爱|表白|调情|亲吻|接吻|吻了|吻上|吻住|搂住|搂着|牵起|牵住|牵手|拉起.{0,8}的手|贴得.{0,4}近|超出朋友|超过朋友|越界|靠在.{0,8}怀里/u;
+
+  function relationshipWatcher(cast, edges, used, pair, visibleCue) {
+    if (pair.length !== 2 || new Set(pair).size !== 2) return null;
+    const core = root.RelationshipCore;
+    const scores = new Map();
+    for (const {char} of cast) {
+      if (used.has(char.id) || pair.includes(char.id) || !visibleCue(char.id)) continue;
+      const labels = [
+        ...edges.filter(e => e.from.kind === 'character' && e.from.id === char.id && e.to.kind === 'character' &&
+          pair.includes(e.to.id) && e.visibility !== 'private')
+          .flatMap(e => core.facetsOf(e).filter(f => f.status !== 'past' && f.visibility !== 'private').map(f => f.label)),
+        ...(Array.isArray(char.relations) ? char.relations : []).filter(r => pair.includes(r.charId)).flatMap(r => [r.type,r.label])
+      ];
+      const score = labels.some(label => core?.identityMatches(label,'情侣')) ? 2 :
+        Number(labels.some(label => ['暗恋','喜欢','情敌','暧昧'].some(kind => core?.identityMatches(label,kind))));
+      if (score) scores.set(char.id,score);
+    }
+    return [...scores].sort((a,b) => b[1]-a[1])[0]?.[0] ?? null;
+  }
+
+  function readBrief(raw, sources) {
+    const focus = clean(raw?.focus,240);
+    const next = clean(raw?.next,240);
+    const stance = clean(raw?.stance,180);
+    const byId = new Map(sources.map(source => [source.id,source]));
+    const evidence = [...new Set(Array.isArray(raw?.evidence) ? raw.evidence : [])].filter(id => byId.has(id)).slice(0,3).map(id => byId.get(id));
+    if (!focus || !next || !stance) throw Error('角色未给出本轮重点、态度和下一步');
+    if (Array.isArray(raw.evidence) && raw.evidence.length && !evidence.length) throw Error('角色引用的本轮依据无法核对');
+    return {focus,stance,next,evidence};
+  }
+
+  root.EnsembleScene = {serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
 })(window);
