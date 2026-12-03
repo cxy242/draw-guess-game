@@ -123,11 +123,12 @@
       const sources = offline.filter(row => row.charId === char.id && row.mode !== 'ensemble' && row.mode !== 'script' && isReply(row) && knownTime(row))
         .map(row => ({...row,table:'offline'}));
       for (const row of sceneRows) {
+        let lineIndex = 0;
         for (const turn of root.EnsembleScene.storedTurns(row) || []) {
           if (turn.speakerId !== char.id || !row.presentCharIds?.includes(char.id)) continue;
-          turn.lines.forEach((line,index) => {
-            sources.push({...row,id:row.id+':'+index,content:line.text,table:'ensemble'});
-          });
+          for (const line of turn.lines) {
+            sources.push({...row,id:row.id+':'+lineIndex++,content:line.text,table:'ensemble'});
+          }
         }
       }
       const dialogue = [];
