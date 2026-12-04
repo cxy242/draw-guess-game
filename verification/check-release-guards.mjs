@@ -2,7 +2,7 @@ import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:asser
 const v=JSON.parse(fs.readFileSync('version.json')).version;assert.match(v,/^\d+\.\d+\.\d+$/);
 for(const file of ['js/about.js','about.js'])assert.equal(fs.readFileSync(file,'utf8').match(/APP_VERSION = '([^']+)'/)[1],v,file);
 assert.equal(JSON.parse(fs.readFileSync('package.json')).version,v);
-for(const file of ['index.html','relmap-v4-full/index.html','games/bar/index.html','games/candy/index.html','js/relmap-v4-entry.js','js/orig-games.js','games/game-runtime.js','js/opening-code.js','assets/opening/v15/assets.js','assets/opening/v15/player.js']){
+for(const file of ['index.html','relmap-v4-full/index.html','games/bar/index.html','games/candy/index.html','js/relmap-v4-entry.js','js/orig-games.js','games/game-runtime.js','js/opening-code.js']){
  const source=fs.readFileSync(file,'utf8');for(const match of source.matchAll(/[?&]v=([\w.\-]+)/g))assert.equal(match[1],v,file);
 }
 const sms=fs.readFileSync('js/imessage.js','utf8');let enabled=null,identities=0,api=0;

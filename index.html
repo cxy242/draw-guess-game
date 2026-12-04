@@ -29,7 +29,7 @@
 
   <!-- CSS 引用顺序 -->
   <link rel="stylesheet" href="css/base.css?v=6.13.9">
-  <link rel="stylesheet" href="css/opening-code.css?v=6.13.9">
+  <link rel="stylesheet" href="css/opening-code.css?v=6.13.9&amp;atlas=3">
   <link rel="stylesheet" href="css/home.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-base.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-components.css?v=6.13.9">
@@ -97,12 +97,13 @@
   <link rel="stylesheet" href="css/terminal.css?v=6.13.9">
 </head>
 <body>
-  <!-- V15 源码开屏；动画与声音独立载入，不等待数据库。 -->
+  <!-- 月相罗盘开屏。轻触画面即可进入。 -->
   <div id="loading" aria-label="月月小手机开屏">
-    <img class="opening-poster" src="assets/opening/yueyue-opening-poster.jpg?v=6.13.9" alt="" aria-hidden="true">
-    <div class="opening-recovery"><button id="opening-enter" type="button">跳过并进入</button><p id="opening-status" role="status">正在准备开屏…</p></div>
+    <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
+    <button id="opening-enter" type="button" aria-label="轻触进入小手机"></button>
+    <p id="opening-status" role="status"></p>
   </div>
-  <script src="js/opening-code.js?v=6.13.9"></script>
+  <script src="js/opening-code.js?v=6.13.9&amp;atlas=3"></script>
 
   <!-- 主容器 -->
   <div id="app"></div>

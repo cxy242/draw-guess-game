@@ -472,7 +472,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   loadWanWanAppIcon().catch(function(e) { console.warn('[月月] 图标恢复失败', e) })
   registerWanWanServiceWorker()
 
-  // V15代码动画负责播放与点击；本入口只负责初始化数据。
+  // 开屏负责播放与轻触进入；本入口只负责初始化数据。
 
   try {
     await waitForDB()
