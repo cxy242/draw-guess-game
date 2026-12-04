@@ -10,7 +10,7 @@
   var enableSound = document.getElementById('opening-sound');
   var status = document.getElementById('opening-status');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var revision = '?v=6.13.9&atlas=8';
+  var revision = '?v=6.13.9&atlas=9';
   var mode = 'waiting';
   var scene, duration, animation, sound, startedAt, lastDraw, width, height;
   var mediaTimer, waitTimer, retryTimer;

@@ -6,18 +6,17 @@
   const HEIGHT = 860;
   const DURATION = 23.2;
   const BALL_END = 4.60;
+  const LOCK_TIME = 17.68;
   const FINALE_START = 18.40;
   const EDIT = [
     [BALL_END, .83], [5.78, 1.67], [6.68, 2.34], [7.28, 2.78],
     [7.70, 3.02], [8.96, 3.65], [10.75, 4.40], [11.50, 4.72],
-    [12.55, 4.96], [13.35, 5.37], [14.72, 5.87], [16.08, 6.65],
-    [17.05, 7.24], [FINALE_START, 8.00]
+    [12.55, 4.96], [13.35, 5.37], [14.72, 5.87]
   ];
   const PAPER_CUT = 3.41;
   const PAPER_IN = 3.02;
   const PAPER_OUT = 3.65;
   const IRIS_IN = 4.72;
-  const NIGHT_CUT = 5.16;
   const IRIS_OUT = 5.54;
   const TURN = Math.PI * 2;
   const PAPER = '#eae4d4';
@@ -306,243 +305,200 @@
       }
     }
 
-    phases(night, t) {
+    paperPhases() {
       const g = this.g;
-      const nodes = night
-        ? [[84, 400, 7, -.75], [82, 349, 9, -.35], [103, 301, 11, 0], [143, 260, 13, .35], [192, 240, 15, .88]]
-        : [[62, 492, 6, -.76], [95, 524, 9, -.34], [137, 549, 15, 0], [189, 555, 10, .4], [236, 539, 7, .86]];
+      const nodes = [[62, 492, 6, -.76], [95, 524, 9, -.34], [137, 549, 15, 0], [189, 555, 10, .4], [236, 539, 7, .86]];
       g.save();
-      g.globalAlpha = night ? ease(t, 5.87, 6.94) : 1;
-      g.strokeStyle = night ? '#8999f4' : '#4e5596';
+      g.strokeStyle = '#4e5596';
       g.lineWidth = .75;
       g.beginPath();
-      const first = nodes[0], last = nodes[nodes.length - 1];
-      g.moveTo(first[0], first[1]);
-      if (night) g.quadraticCurveTo(65, 272, last[0], last[1]);
-      else g.quadraticCurveTo(149, 581, last[0], last[1]);
+      g.moveTo(nodes[0][0], nodes[0][1]);
+      g.quadraticCurveTo(149, 581, nodes[4][0], nodes[4][1]);
       g.stroke();
-      for (const [x, y, r, phase] of nodes) moon(g, x, y, r, phase, night);
-      label(g, night ? '☾' : '01—05', night ? 59 : 45, night ? 431 : 475, night ? '#b6bff0' : '#4e5596');
+      for (const [x, y, r, phase] of nodes) moon(g, x, y, r, phase, false);
+      label(g, '01—05', 45, 475, '#4e5596');
       g.restore();
     }
 
-    ribbon(x, y, t) {
+    ribbon(t) {
       const g = this.g;
-      const reveal = ease(t, 4.91, 5.74);
-      const settle = ease(t, 5.87, 7.02);
-      const blast = Math.sin(Math.PI * ease(t, NIGHT_CUT - .10, 6.06));
-      const endAngle = mix(2.48, 2.93, settle);
-      const twist = mix(-1.58, 0, reveal) - .22 * (1 - settle);
-      const turns = 2.45 * TURN;
+      const count = 58;
+      const outline = ease(t, 11.76, 13.42);
+      if (!outline) return;
+      const charge = unit((t - 13.08) / (LOCK_TIME - 13.08)) ** 1.75;
+      const trace = 2.45 * TURN;
+      const twist = -1.48 * (1 - ease(t, 11.65, 13.33))
+        - .12 * (1 - ease(t, 16.94, LOCK_TIME));
       const position = (u, edge) => {
-        const radius = 25 + (159 + blast * 91) * u ** 1.87;
-        const width = (7 + (29 + blast * 96) * u ** 2.15) * edge;
-        return point(radius + width, endAngle + (u - 1) * turns + twist);
+        const radius = 25 + 159 * u ** 1.87;
+        return point(radius + (7 + 29 * u ** 2.15) * edge, 2.93 + (u - 1) * trace + twist);
       };
+
       g.save();
-      g.translate(x, y);
-      g.lineWidth = .78;
-      const plates = 58;
-      for (let i = plates - 1; i >= 0; i--) {
-        const a = i / plates, b = (i + .79) / plates;
-        const progress = ease(reveal, a * .7, .27 + a * .73);
-        if (progress <= 0) continue;
-        const innerStart = position(a, -.56), outerStart = position(a, .61 + blast * .14);
-        const innerEnd = position(b, -.56), outerEnd = position(b, .61 + blast * .14);
-        const solid = (i > 44 && i % 6 < 3) || (i < 45 && i % 12 < 7);
-        g.globalAlpha = progress * (solid ? 1 : .59);
+      g.translate(CENTER_X, CENTER_Y);
+      g.lineWidth = .75;
+      for (let i = count - 1; i >= 0; i--) {
+        const a = i / count, b = (i + .79) / count;
+        const wire = ease(outline, a * .67, .29 + a * .70);
+        if (!wire) continue;
+        const terminal = i === count - 1;
+        const fill = terminal ? Number(t >= LOCK_TIME) : unit(charge * count - i);
+        const front = terminal || (i > 44 ? i % 6 < 3 : i % 12 < 7);
+        const corners = [position(a, -.56), position(a, .61), position(b, .61), position(b, -.56)];
         g.beginPath();
-        g.moveTo(...innerStart);
-        g.lineTo(...outerStart);
-        g.lineTo(...outerEnd);
-        g.lineTo(...innerEnd);
+        g.moveTo(...corners[0]);
+        for (let j = 1; j < corners.length; j++) g.lineTo(...corners[j]);
         g.closePath();
-        g.fillStyle = solid ? (i % 7 === 0 ? '#9da7e3' : PAPER) : '#222634';
+        g.globalAlpha = fill * wire;
+        g.fillStyle = front ? (i % 7 === 0 || terminal ? '#b0b9f1' : PAPER) : '#252c46';
         g.fill();
-        g.strokeStyle = solid ? '#d6d6d8' : '#6b749c';
+        g.globalAlpha = wire * (.26 + .65 * fill);
+        g.strokeStyle = front && fill > .4 ? '#b9c4e6' : '#676f9c';
         g.stroke();
-        if (i > 41) {
-          g.strokeStyle = solid ? '#625f68' : '#8e98bb';
-          g.globalAlpha *= .42;
-          for (const ratio of [.27, .46, .65]) {
-            line(g, ...innerStart.map((v, d) => mix(v, outerStart[d], ratio)),
-              ...innerEnd.map((v, d) => mix(v, outerEnd[d], ratio)));
-          }
-        }
       }
 
-      for (const [edge, color, width] of [[-.71, '#e6dece', 1.05], [.81, NEON, 2.1], [1.13, '#7c87d9', .5]]) {
-        g.globalAlpha = reveal * (edge === 1.13 ? .65 : .96);
+      for (const [edge, color, width] of [[-.71, '#ddd9cf', .8], [.81, NEON, 1.9], [1.13, '#7c87d9', .5]]) {
         g.strokeStyle = color;
         g.lineWidth = width;
+        g.globalAlpha = .34 * outline;
         g.beginPath();
         g.moveTo(...position(0, edge));
-        for (let i = 1; i <= 200 * reveal; i++) g.lineTo(...position(i / 200, edge));
+        for (let i = 1; i <= 200 * outline; i++) g.lineTo(...position(i / 200, edge));
+        g.stroke();
+
+        const steps = Math.ceil(charge * 200);
+        if (steps === 0) continue;
+        g.globalAlpha = .9;
+        g.beginPath();
+        g.moveTo(...position(0, edge));
+        for (let i = 1; i <= steps; i++) g.lineTo(...position(Math.min(i / 200, charge), edge));
         g.stroke();
       }
-      for (const u of [.51, .68, .84, .967]) {
-        const [bx, by] = position(u, .81);
-        g.globalAlpha = ease(reveal, u - .17, u);
-        disc(g, bx, by, 3 + u * 2.3, PAPER);
-        disc(g, bx, by, 2.3 + u * 1.8, BLUE);
+      if (charge > 0 && charge < 1) {
+        const [x, y] = position(charge, .81);
+        g.globalAlpha = .88;
+        disc(g, x, y, 3.2, '#c0d0ff');
       }
       g.restore();
     }
 
-    compass(x, y, t) {
+    rings(t, phase) {
       const g = this.g;
-      const open = ease(t, 4.98, 5.61);
-      const settle = ease(t, 6.22, 7.01);
+      const draw = ease(t, 11.53, 13.27);
+      const align = ease(t, 16.96, LOCK_TIME);
+      const drift = 1 - ease(t, 11.64, 13.36);
+      if (!draw) return;
+
       g.save();
-      g.translate(x, y);
-      g.globalAlpha = open;
-      g.strokeStyle = '#7985cb';
-      g.lineWidth = .72;
-      line(g, 0, -189, 0, 208);
-      line(g, -195, 0, 157, 0);
-      for (const r of [48, 75, 112, 146]) {
-        arc(g, 0, 0, r);
+      g.translate(CENTER_X, CENTER_Y);
+      g.globalAlpha = draw * .72;
+      g.lineWidth = .69;
+      g.strokeStyle = '#8594d8';
+      const reach = draw * 183;
+      line(g, 0, -reach, 0, reach + 25 * draw);
+      line(g, -reach, 0, reach * .83, 0);
+
+      for (const [r, speed, direction] of [[48,.92,1], [75,1.24,-1], [112,1.46,1], [148,1.68,-1]]) {
+        const heading = -Math.PI / 2 + (drift * speed + (1 - align) * .29) * direction;
+        arc(g, 0, 0, r, heading, heading + draw * TURN);
         g.stroke();
       }
 
-      g.rotate(mix(-1.21, 0, settle));
-      g.beginPath();
-      for (let i = 0; i < 96; i++) {
-        const a = i * TURN / 96;
-        g.moveTo(...point(136 - (i % 8 === 0 ? 7 : 0), a));
-        g.lineTo(...point(140, a));
-      }
-      g.strokeStyle = '#c1c8ef';
-      g.stroke();
-
-      g.lineWidth = .8;
-      for (let i = 0; i < 4; i++) {
-        g.rotate(Math.PI / 2);
-        const length = i % 2 === 0 ? 57 : 69;
+      const interval = TURN / 75;
+      for (const [count, radius, yaw, length] of [
+        [75, 151, 1.61 * drift + .35 * (1 - align) + phase * interval, 3.7],
+        [96, 134, -1.35 * drift - .42 * (1 - align), 5.1]
+      ]) {
         g.beginPath();
-        g.moveTo(-7.5, 0);
-        g.lineTo(0, -length);
-        g.lineTo(7.5, 0);
-        g.closePath();
-        g.strokeStyle = PAPER;
+        for (let i = 0; i < Math.ceil(count * draw); i++) {
+          const a = i * TURN / count + yaw;
+          const long = count === 96 && i % 8 === 0 ? 3 : 0;
+          g.moveTo(...point(radius - length - long, a));
+          g.lineTo(...point(radius, a));
+        }
+        g.strokeStyle = count === 75 ? '#8b99ce' : '#c6ceef';
         g.stroke();
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(0, -length);
-        g.lineTo(7.5, 0);
-        g.fillStyle = i === 3 ? PAPER : BLUE;
-        g.fill();
       }
-      disc(g, 0, 0, 10, NEON);
-      disc(g, 0, 0, 7, NIGHT);
-      disc(g, 0, 0, 2.7, PAPER);
+
+      g.globalAlpha = draw * (.55 + .34 * align);
+      g.strokeStyle = PAPER;
+      for (const a of [0, Math.PI / 2, Math.PI]) {
+        const [x, y] = point(52, a);
+        line(g, x * .18, y * .18, x, y);
+      }
+      disc(g, 0, 0, 9, NEON);
+      disc(g, 0, 0, 6, NIGHT);
+      disc(g, 0, 0, 2.3, PAPER);
       g.restore();
 
       g.save();
-      g.globalAlpha = settle;
-      label(g, 'N', x, y - 151, '#d4d8ff', 'center');
-      label(g, 'E', x + 155, y + 3, '#d4d8ff', 'center');
-      label(g, 'S', x, y + 166, '#d4d8ff', 'center');
-      label(g, 'W', x - 166, y + 3, '#d4d8ff', 'center');
-      diamond(g, x, y + 208, 4, NEON);
+      g.globalAlpha = ease(t, 13.12, 14.25) * (.60 + .40 * align);
+      label(g, 'N', CENTER_X, CENTER_Y - 166, '#d4d8ff', 'center');
+      label(g, 'E', CENTER_X + 160, CENTER_Y + 3, '#d4d8ff', 'center');
+      label(g, 'S', CENTER_X, CENTER_Y + 168, '#d4d8ff', 'center');
+      label(g, 'W', CENTER_X - 167, CENTER_Y + 3, '#d4d8ff', 'center');
+      diamond(g, CENTER_X, CENTER_Y + 208, 4, NEON);
       g.restore();
     }
 
-    release(t, night) {
+    needle(t) {
       const g = this.g;
-      const pivot = ease(t, NIGHT_CUT, 5.6);
-      if (!pivot || t > 7.58) return;
-      const wings = ease(t, 5.73, 6.20);
-      const flight = ease(t, 5.94, 7.39);
-      const angle = mix(-Math.PI / 2, .28, ease(t, NIGHT_CUT, 5.83)) - wings * .9;
-      const x = CENTER_X + flight * 301;
-      const y = CENTER_Y - 222 * flight + 46 * Math.sin(flight * Math.PI);
-      const size = mix(.38, 1, pivot) + .44 * Math.sin(flight * Math.PI);
+      const visible = ease(t, 16.46, 16.68);
+      if (!visible) return;
+      const flight = ease(t, 16.46, LOCK_TIME);
+      const form = ease(t, 16.98, LOCK_TIME);
       g.save();
-      g.translate(x, y);
-      g.rotate(angle);
-      g.scale(size, size);
-      g.globalAlpha = pivot;
+      g.globalAlpha = visible;
+      g.translate(mix(161, CENTER_X, flight), mix(504, CENTER_Y, flight));
+      g.rotate(mix(-.68, -Math.PI / 2, form));
+      g.scale(mix(.76, 1, form), mix(.76, 1, form));
+      g.fillStyle = PAPER;
       g.beginPath();
       for (let i = 0; i < NEEDLE.length; i++) {
         const [nx, ny] = NEEDLE[i];
         const [wx, wy] = WING[i];
-        const px = mix(nx, wx, wings);
-        const py = mix(ny, wy, wings) + wings * wy * .12 * Math.sin(t * 13);
-        if (i === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
+        const x = mix(wx, nx, form);
+        const y = mix(wy * (1 + .12 * Math.sin(t * 16)), ny, form);
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
       }
       g.closePath();
-      g.fillStyle = night ? PAPER : BLUE;
       g.fill();
-      g.lineWidth = .7;
-      g.strokeStyle = night ? NEON : '#f0eddc';
-      line(g, -28, 0, mix(54, 21, wings), 0);
+      g.lineWidth = .85;
+      g.strokeStyle = NEON;
+      line(g, -24, 0, mix(23, 54, form), 0);
       g.restore();
     }
 
-    wake(t, night) {
+    lockFlock(t) {
       const g = this.g;
-      const reveal = ease(t, 5.72, 6.16);
-      if (!reveal) return;
-      const quiet = ease(t, 6.96, 7.84);
-      const random = noise(863);
       g.save();
-      g.lineWidth = .63;
-      g.strokeStyle = night ? NEON : BLUE;
       for (let i = 0; i < 4; i++) {
-        g.globalAlpha = reveal * (1 - quiet * .7) * (1 - i * .16);
-        g.beginPath();
-        g.moveTo(28 - 23 * i, 560 + i * 17);
-        g.bezierCurveTo(106, 470 + i * 23, 207, 454, 220 + reveal * (200 + i * 17), 179 - i * 24);
-        g.stroke();
-      }
-
-      for (let i = 0; i < 205; i++) {
-        const u = random();
-        const scatter = (random() - .5) * (27 + 93 * Math.sin(u * Math.PI));
-        const x = mix(36, 411, u) + scatter * .34;
-        const y = mix(586, 189, u) + 70 * Math.sin(u * Math.PI) + scatter;
-        const fade = ease(reveal, u * .55, .38 + u * .57);
-        g.globalAlpha = fade * (1 - quiet * .66) * (.19 + random() * .55);
-        disc(g, x, y, .26 + random() ** 4 * 2.9, i % 4 ? BLUE : (night ? PAPER : INK));
-      }
-
-      for (let i = 0; i < 8; i++) {
-        const u = (t - 6.09 - i * .091) / 1.13;
-        if (u <= 0 || u >= 1) continue;
-        const x = mix(-25, 430, u);
-        const y = mix(562, 205, u) + Math.sin(u * Math.PI) * 61 - (i % 3) * 27;
-        g.globalAlpha = ease(u, 0, .17) * (1 - ease(u, .82, 1));
-        swallow(g, x, y, .82 - i * .058, -.64, .64 + .33 * Math.sin(t * 11 - i * 1.2), night ? PAPER : (i % 3 ? BLUE : INK));
-      }
-      g.restore();
-    }
-
-    distantBirds(t) {
-      const g = this.g;
-      const flight = ease(t, 6.71, 7.93);
-      if (!flight) return;
-      g.save();
-      for (const [x, y, size, angle, offset] of [[81, 209, .48, -.44, -24], [115, 186, .34, -.34, -17], [278, 195, .50, -.1, 23], [325, 214, .36, .25, 35]]) {
-        g.globalAlpha = flight * .87;
-        swallow(g, x + (1 - flight) * offset, y + 37 * (1 - flight), size, angle, .66, PAPER);
+        const flight = (t - LOCK_TIME + .25 - i * .075) / .70;
+        if (flight <= 0 || flight >= 1) continue;
+        const x = mix(72, 390, flight);
+        const y = mix(552, 533, flight) - 24 * Math.sin(flight * Math.PI) + i * 7;
+        g.globalAlpha = ease(flight, 0, .16) * (1 - ease(flight, .68, 1));
+        swallow(g, x, y, .76 - i * .10, -.31, .65 + .2 * Math.sin(t * 11 - i), PAPER);
       }
       g.restore();
     }
 
     title(t) {
+      if (t < LOCK_TIME) return;
       const g = this.g;
-      const reveal = ease(t, 7.24, 7.87);
+      const snap = ease(t, LOCK_TIME, LOCK_TIME + .22);
       g.save();
-      g.globalAlpha = reveal;
-      g.translate(200, mix(647, 634, reveal));
+      g.translate(200, 634);
       g.textAlign = 'center';
       g.fillStyle = PAPER;
+      g.shadowColor = '#819aff';
+      g.shadowBlur = 13 * (1 - snap);
       g.font = '400 38px "Songti SC", "Noto Serif CJK SC", "Noto Serif CJK", serif';
-      g.letterSpacing = '6px';
+      g.letterSpacing = mix(7.0, 5.0, snap) + 'px';
       g.fillText('月月小手机', 3, 0);
       g.letterSpacing = '0px';
+      g.shadowBlur = 0;
       g.fillStyle = '#b3bdf6';
       g.font = 'italic 23px Georgia, serif';
       g.fillText('Atlas Lunae', 0, 36);
@@ -605,48 +561,6 @@
       g.font = 'italic 54px Georgia, serif';
       g.fillText('Luna', 34, 168);
       label(g, 'PHASES OF THE MOON', 39, 193, '#343a65');
-    }
-
-    prism(t) {
-      const g = this.g;
-      const light = ease(t, 5.38, 5.76) * (1 - ease(t, 6.32, 6.94));
-      if (!light) return;
-      const shift = ease(t, 5.55, 6.3);
-      const x = 93 - 29 * shift, y = 522 + 56 * shift;
-      g.save();
-      g.translate(x, y);
-      g.rotate(-.39 + shift * .22);
-      g.globalAlpha = light;
-      const glass = g.createLinearGradient(-40, -11, 26, 33);
-      glass.addColorStop(0, '#101a58');
-      glass.addColorStop(.5, '#4664ee');
-      glass.addColorStop(1, '#bed0fa');
-      g.fillStyle = glass;
-      g.strokeStyle = '#9cadff';
-      g.lineWidth = 1.05;
-      g.beginPath();
-      g.moveTo(-50, 26);
-      g.lineTo(4, -54);
-      g.lineTo(36, 28);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = '#ced5fc';
-      line(g, 4, -54, -7, 7);
-      line(g, -50, 26, -7, 7);
-      line(g, -7, 7, 36, 28);
-      g.restore();
-
-      g.save();
-      const rays = ease(t, 5.5, 5.94);
-      g.lineWidth = 1;
-      for (let i = 0; i < 5; i++) {
-        g.globalAlpha = light * (i === 2 ? .94 : .30);
-        g.strokeStyle = i === 2 ? '#b4c4ff' : NEON;
-        line(g, x - 89 * rays, y + 55 * rays, x + 3, y - 5);
-        line(g, x + 3, y - 5, x + (230 + i * 17) * rays, y - (201 - i * 14) * rays);
-      }
-      g.restore();
     }
 
     openingBall(t, bounds) {
@@ -827,7 +741,7 @@
       disc(g, x, y, pupil, NIGHT);
       if (settle < 1 || open > 0) disc(g, x, y, mix(5, 2.5, settle), '#91a4e7');
       this.paperOrbit(x, y, r, t - PAPER_CUT + .94, true);
-      this.phases(false, t);
+      this.paperPhases();
       this.nearBird(t, 3.65, 4.20, false);
     }
 
@@ -843,111 +757,99 @@
       g.restore();
     }
 
-    shutter(t) {
-      const g = this.g;
-      const lift = ease(t, 4.98, 5.26);
-      const travel = ease(t, 5.16, 5.58);
-      if (!lift || travel === 1) return;
-      // The blades pick up speed as the dark iris opens.
-      g.save();
-      g.translate(CENTER_X, CENTER_Y);
-      g.globalAlpha = lift * (1 - travel) ** 1.35 * .87;
-      for (const [angle, span, edge, color] of [
-        [-2.36, .39, 213, PAPER], [-.47, .21, 229, NEON], [1.4, .43, 237, PAPER]
-      ]) {
-        const inner = 65 + 155 * travel;
-        const outer = edge + 197 * travel;
-        g.fillStyle = color;
-        g.beginPath();
-        g.moveTo(...point(inner, angle));
-        g.lineTo(...point(outer, angle - .18));
-        g.lineTo(...point(outer + 11, angle + span));
-        g.lineTo(...point(inner + 25, angle + span * .51));
-        g.closePath();
-        g.fill();
-      }
-      g.restore();
-    }
-
-    nightShot(t, bounds, finale) {
+    nightShot(t, bounds) {
       const g = this.g;
       g.fillStyle = NIGHT;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-      const wash = ease(t, IRIS_IN, 5.34);
+      const wash = ease(t, 11.50, 13.24);
       g.save();
       g.globalAlpha = wash;
-      this.chart(true, t);
+      // Keep the camera and chart registered to the axis through the whole build.
+      this.chart(true, 7.82);
       g.restore();
-      if (t > 6.4) {
-        g.save();
-        g.globalAlpha = ease(t, 6.4, 7.2);
-        this.masthead(true);
-        g.restore();
-      }
-
-      const surge = .28 * ease(t, NIGHT_CUT + .01, NIGHT_CUT + .32)
-        * (1 - ease(t, 5.77, 6.43));
       g.save();
-      g.translate(CENTER_X, CENTER_Y);
-      g.scale(1 + surge, 1 + surge);
-      g.translate(-CENTER_X, -CENTER_Y);
-
-      const shock = ease(t, 4.96, 5.70);
-      if (shock > 0 && shock < 1) {
-        g.globalAlpha = Math.sin(Math.PI * shock) * .78;
-        g.strokeStyle = '#8298ff';
-        g.lineWidth = 2.5 - shock * 1.6;
-        arc(g, CENTER_X, CENTER_Y, 68 + shock * 190, -.17, 5.64);
-        g.stroke();
-        g.globalAlpha = 1;
-      }
-      g.save();
-      if (finale !== undefined) {
-        g.translate(CENTER_X, CENTER_Y);
-        g.rotate(-.17 * Math.sin(finale * TURN) ** 2);
-        g.translate(-CENTER_X, -CENTER_Y);
-      }
-      this.ribbon(CENTER_X, CENTER_Y, t);
-      g.restore();
-      this.compass(CENTER_X, CENTER_Y, t);
-      this.shutter(t);
-      this.prism(t);
-      this.release(t, true);
-      this.wake(t, true);
-      this.phases(true, t);
+      g.globalAlpha = ease(t, 14.66, 16.8);
+      this.masthead(true);
       g.restore();
 
-      this.nearBird(t, 5.37, 5.83, true);
-      this.distantBirds(t);
-      if (finale !== undefined) {
-        this.finaleLight(finale);
-      } else if (t > 7.66) {
-        this.finaleLight(0, ease(t, 7.66, 8));
-      }
+      const cycle = DURATION - FINALE_START;
+      const phase = Math.max(0, t - FINALE_START) % cycle / cycle;
+      this.rings(t, phase);
+      this.ribbon(t);
+      this.nightPhases(t, phase);
+      this.needle(t);
+      this.lockFlock(t);
+      this.lockFlash(t);
+      this.ambientBirds(t, phase);
       this.title(t);
     }
 
-    finaleLight(phase, strength = 1) {
+    nightPhases(t, phase) {
       const g = this.g;
-      const angle = -Math.PI * .57 + phase * TURN;
-      const radius = 147;
-      const [x, y] = point(radius, angle);
+      const rail = ease(t, 13.22, 16.92);
+      if (!rail) return;
+
       g.save();
-      g.globalAlpha = strength;
-      const glow = g.createRadialGradient(CENTER_X + x, CENTER_Y + y, 1,
-        CENTER_X + x, CENTER_Y + y, 23);
-      glow.addColorStop(0, '#6a96fa84');
-      glow.addColorStop(1, '#577de600');
-      disc(g, CENTER_X + x, CENTER_Y + y, 23, glow);
-      g.strokeStyle = '#8ea6ff';
-      g.lineWidth = 1.9;
-      g.lineCap = 'round';
-      arc(g, CENTER_X, CENTER_Y, radius, angle - .32, angle + .04);
+      g.strokeStyle = '#778bd9';
+      g.globalAlpha = rail * .72;
+      g.lineWidth = .65;
+      arc(g, CENTER_X, CENTER_Y, 160, 2.91, mix(2.91, 4.49, rail));
       g.stroke();
-      disc(g, CENTER_X + x, CENTER_Y + y, 2.7, '#e7e9f2');
-      for (const [starX, starY, shift] of [[88,160,.14],[312,176,.63],[50,284,.32],[340,574,.83]]) {
-        g.globalAlpha = strength * (.20 + .48 * (.5 - .5 * Math.cos((phase + shift) * TURN)));
-        disc(g, starX, starY, 1.1, '#b4c8ef');
+
+      const positions = [2.93, 3.22, 3.56, 3.94, 4.47];
+      for (let i = 0; i < positions.length; i++) {
+        const start = 13.68 + i * .70;
+        const seat = ease(t, start, start + .60);
+        if (!seat) continue;
+        const angle = positions[i] - .28 * (1 - seat);
+        const [x, y] = point(160 + (1 - seat) * 22, angle);
+        const r = 7 + i * 1.7;
+        g.globalAlpha = seat;
+        moon(g, CENTER_X + x, CENTER_Y + y, r, -.75 + i * .39, true);
+
+        const breath = .5 + .5 * Math.cos((phase + i * .16) * TURN);
+        g.globalAlpha = ease(t, LOCK_TIME, FINALE_START) * (.10 + breath * .19);
+        g.strokeStyle = '#a4b7ff';
+        g.lineWidth = 1;
+        arc(g, CENTER_X + x, CENTER_Y + y, r + 2.55, -1.22, .93);
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    lockFlash(t) {
+      const g = this.g;
+      const age = t - LOCK_TIME;
+      if (age < 0 || age >= .29) return;
+      const strength = 1 - ease(age, 0, .29);
+      g.save();
+      g.globalAlpha = strength * .75;
+      g.strokeStyle = '#adbeff';
+      g.lineWidth = 1.8 * strength + .5;
+      arc(g, CENTER_X, CENTER_Y, 147 + 8 * (1 - strength), -.7, 4.72);
+      g.stroke();
+      g.globalAlpha = strength * .20;
+      const light = g.createRadialGradient(CENTER_X, CENTER_Y, 0, CENTER_X, CENTER_Y, 148);
+      light.addColorStop(0, '#a4b9ff');
+      light.addColorStop(.33, '#4567e878');
+      light.addColorStop(1, '#4567e800');
+      disc(g, CENTER_X, CENTER_Y, 152, light);
+      g.restore();
+    }
+
+    ambientBirds(t, phase) {
+      const g = this.g;
+      const arrive = ease(t, LOCK_TIME + .15, FINALE_START);
+      if (!arrive) return;
+      g.save();
+      for (const [x, y, size, tilt, drift] of [[79, 202, .43, -.33, 31], [138, 166, .34, -.25, 26]]) {
+        const swing = 1 - Math.cos(phase * TURN);
+        g.globalAlpha = arrive * .67;
+        swallow(g, x + drift * swing, y - 7 * Math.sin(phase * TURN), size, tilt, .65, PAPER);
+      }
+      for (const [x, y, offset] of [[61,182,.2],[106,233,.34],[301,164,.7],[337,249,.45],[61,542,.1],[329,584,.82]]) {
+        g.globalAlpha = arrive * (.16 + .34 * (.5 - .5 * Math.cos((phase + offset) * TURN)));
+        disc(g, x, y, 1.25, '#b4c8ef');
       }
       g.restore();
     }
@@ -997,15 +899,7 @@
         return;
       }
 
-      if (elapsed >= FINALE_START) {
-        const phase = (elapsed - FINALE_START) / (DURATION - FINALE_START);
-        this.nightShot(8.0, bounds, phase);
-        g.fillStyle = this.grain;
-        g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-        return;
-      }
-
-      const t = shotTime(elapsed);
+      const t = elapsed < EDIT.at(-1)[0] ? shotTime(elapsed) : IRIS_OUT;
       if (t < PAPER_IN) {
         this.intro(t, bounds);
       } else if (t < PAPER_OUT) {
@@ -1026,7 +920,7 @@
         const reachX = Math.max(CENTER_X - bounds.x, bounds.x + bounds.w - CENTER_X);
         const reachY = Math.max(CENTER_Y - bounds.y, bounds.y + bounds.h - CENTER_Y);
         const radius = travel * (Math.hypot(reachX, reachY) + 23);
-        this.revealLayer(bounds, () => this.nightShot(t, bounds), ink => {
+        this.revealLayer(bounds, () => this.nightShot(elapsed, bounds), ink => {
           const edge = ink.createRadialGradient(CENTER_X, CENTER_Y, Math.max(0, radius - 13),
             CENTER_X, CENTER_Y, radius + 13);
           edge.addColorStop(0, 'rgba(0,0,0,' + ease(t, IRIS_IN, IRIS_IN + .16) + ')');
@@ -1039,7 +933,7 @@
         arc(g, CENTER_X, CENTER_Y, radius + 2.5, -2.42, 3.01);
         g.stroke();
       } else {
-        this.nightShot(t, bounds);
+        this.nightShot(elapsed, bounds);
       }
 
       g.globalAlpha = ease(t, PAPER_IN, PAPER_OUT);

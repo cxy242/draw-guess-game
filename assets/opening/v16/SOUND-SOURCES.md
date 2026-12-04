@@ -1,6 +1,6 @@
 # Atlas Lunae 开屏声音
 
-背景音乐是 Kevin MacLeod 的 [Dream Culture](https://audio.incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300046)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本片使用原曲 7.2–30.4 秒的片段，做了剪辑、音量变化和淡出。
+背景音乐是 Kevin MacLeod 的 [Dream Culture](https://audio.incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300046)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本片使用原曲 7.2–30.4 秒的片段，做了剪辑、音量变化、落版重音叠加和淡出。
 
 成片也使用以下 CC0 录音。各录音经过剪辑、滤波、调速和声像调整，与原创气流声混合。
 
