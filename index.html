@@ -12,13 +12,13 @@
   <link rel="manifest" id="app-manifest" href="manifest.json">
   <title>月月机</title>
 
-  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=6.13.9&amp;atlas=7">
+  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=6.13.9&amp;atlas=8">
   <style>
     html{background:#000}
     #loading{position:fixed;inset:0;z-index:9999;overflow:hidden;isolation:isolate;background:#000;transition:opacity .55s ease}
     #loading.hidden{opacity:0;pointer-events:none}
     #loading::before{content:"";position:absolute;inset:0;background:#0c0d14;animation:opening-dark .55s ease-in-out both}
-    #opening-seed{position:absolute;left:50%;top:53.95%;width:min(7.5vw,3.49vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 24%,#e0e8ff,#617cea 39%,#273994 68%,#131d63);box-shadow:0 0 24px 2px #536bd455;animation:opening-seed 2.54s linear both;pointer-events:none}
+    #opening-seed{position:absolute;left:50%;top:53.95%;width:min(7.5vw,3.49vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 24%,#e0e8ff,#617cea 39%,#273994 68%,#131d63);box-shadow:0 0 24px 2px #536bd455;animation:opening-seed 3.70s linear both;pointer-events:none}
     #opening-canvas,#opening-movie{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .14s linear}
     #opening-movie{object-fit:contain}
     #loading.opening-live #opening-canvas,#loading.opening-video #opening-movie{opacity:1}
@@ -33,11 +33,11 @@
     #loading.opening-waiting #opening-sound{bottom:calc(78px + env(safe-area-inset-bottom))}
     #loading.opening-waiting #opening-status{pointer-events:none}
     @keyframes opening-seed{
-      0%,8%{transform:translate(-50%,calc(-50% - 21.5vh));opacity:0;animation-timing-function:cubic-bezier(.42,0,1,1)}
+      0%,9%{transform:translate(-50%,calc(-50% - 21.5vh));opacity:0;animation-timing-function:cubic-bezier(.42,0,1,1)}
       22%{opacity:1}
-      41%{transform:translate(-50%,-50%) scale(1.37,.75);animation-timing-function:cubic-bezier(0,.65,.22,1)}
-      59%{transform:translate(-50%,calc(-50% - 14.4vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
-      78%{transform:translate(-50%,-50%) scale(1.20,.85);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      40%{transform:translate(-50%,-50%) scale(1.37,.75);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      58%{transform:translate(-50%,calc(-50% - 14.4vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
+      77.3%{transform:translate(-50%,-50%) scale(1.20,.85);animation-timing-function:cubic-bezier(0,.65,.22,1)}
       89%{transform:translate(-50%,calc(-50% - 5.7vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
       100%{transform:translate(-50%,-50%);opacity:1}
     }
@@ -52,13 +52,13 @@
   <!-- 月相罗盘开屏。轻触画面即可进入。 -->
   <div id="loading" aria-label="月月小手机开屏">
     <div id="opening-seed" aria-hidden="true"></div>
-    <video id="opening-movie" playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+    <video id="opening-movie" playsinline data-finale-start="18.4" preload="none" aria-hidden="true" disablepictureinpicture></video>
     <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
     <button id="opening-enter" type="button" aria-label="轻触进入小手机" onclick="if(!window._enterApp)this.dataset.pending='true'"></button>
     <button id="opening-sound" type="button" hidden>开启声音</button>
     <p id="opening-status" role="status"></p>
   </div>
-  <script async fetchpriority="high" src="js/opening-code.js?v=6.13.9&amp;atlas=7"></script>
+  <script async fetchpriority="high" src="js/opening-code.js?v=6.13.9&amp;atlas=8"></script>
 
   <!-- 应用样式位于开屏之后，首帧可独立绘制。 -->
   <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">

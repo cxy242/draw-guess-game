@@ -45,7 +45,7 @@ function fixture({ blocked = false, ready = true, fail = false, reduced = false,
   const canvas = { hidden: true, getContext: () => ({}) };
   const seed = { getAnimations: () => [{ currentTime: seedTime }] };
   const video = {
-    muted: false, currentTime: 0, paused: true,
+    muted: false, currentTime: 0, paused: true, duration: 23.2, dataset: {finaleStart:'18.4'},
     addEventListener(name, handler) { videoEvents[name] = handler; },
     removeAttribute() { delete this.src; },
     load() {},
@@ -72,7 +72,7 @@ function fixture({ blocked = false, ready = true, fail = false, reduced = false,
     cancelAnimationFrame(frame) { frames.delete(frame); },
     location: { reload() { reloads++; } },
     async startWanWanApp() { starts++; if (fail) throw Error('fixture startup failure'); },
-    YueyueAtlas: { duration: 13.6, createScene: () => ({ draw: time => drawn.push(time) }) }
+    YueyueAtlas: { duration: 23.2, finaleStart:18.4, createScene: () => ({ draw: time => drawn.push(time) }) }
   };
   const document = {
     getElementById: name => nodes[name],
@@ -133,11 +133,29 @@ assert.equal(f.stats().starts, 0);
 f = fixture({ stalled: true, seedTime: 30000 });
 f.fire(1550);
 assert.match(f.script.src, /assets\/opening\/v16\/scene\.js/);
-assert.equal(f.drawn.at(-1), 2.54);
+assert.equal(f.drawn.at(-1), 3.7);
 f.step(31000);
-f.step(45000);
-assert.equal(f.drawn.at(-1), 13.6);
+f.step(50500);
+assert.ok(Math.abs(f.drawn.at(-1) - 18.4) < .001);
+f.step(51500);
+assert.ok(Math.abs(f.drawn.at(-1) - 19.4) < .001);
+assert.equal(f.stats().scheduled, 1);
+f.button.click();
+await settle();
 assert.equal(f.stats().scheduled, 0);
+
+f = fixture();
+await settle();
+f.video.currentTime = 23.2;
+f.videoEvents.ended();
+await settle();
+assert.equal(f.video.currentTime, 18.4);
+assert.equal(f.video.muted, true);
+assert.equal(f.sound.hidden, true);
+assert.equal(f.stats().starts, 0);
+f.button.click();
+await settle();
+assert.equal(f.stats().starts, 1);
 
 f = fixture();
 await settle();
@@ -149,7 +167,7 @@ assert.ok(f.classes.has('opening-live'));
 
 f = fixture({ reduced: true });
 assert.equal(f.stats().plays, 0);
-assert.deepEqual(f.drawn, [13.6]);
+assert.deepEqual(f.drawn, [23.2]);
 assert.equal(f.stats().scheduled, 0);
 
 f = fixture({ ready: false, stalled: true, blocked: true });

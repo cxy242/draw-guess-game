@@ -4,12 +4,14 @@
 
   const WIDTH = 400;
   const HEIGHT = 860;
-  const DURATION = 13.6;
-  const BALL_END = 3.20;
+  const DURATION = 23.2;
+  const BALL_END = 4.60;
+  const FINALE_START = 18.40;
   const EDIT = [
-    [BALL_END, .83], [4.72, 3.14], [5.21, 3.41], [7.38, 4.81],
-    [7.84, 5.02], [8.03, 5.16], [9.18, 5.73], [10.55, 6.37],
-    [11.82, 7.24], [12.48, 7.87], [DURATION, 9.2]
+    [BALL_END, .83], [5.78, 1.67], [6.68, 2.34], [7.28, 2.78],
+    [7.70, 3.02], [8.96, 3.65], [10.75, 4.40], [11.50, 4.72],
+    [12.55, 4.96], [13.35, 5.37], [14.72, 5.87], [16.08, 6.65],
+    [17.05, 7.24], [FINALE_START, 8.00]
   ];
   const PAPER_CUT = 3.41;
   const PAPER_IN = 3.02;
@@ -655,11 +657,11 @@
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
 
       const floor = 464;
-      const landings = [1.04, 1.98, 2.54];
-      const apexes = [124, 49];
+      const landings = [1.48, 2.86, 3.70];
+      const apexes = [126, 48];
       let x = 200, elevation, pressure = 0;
       if (t < landings[0]) {
-        const fall = unit((t - .22) / (landings[0] - .22));
+        const fall = unit((t - .36) / (landings[0] - .36));
         elevation = 185 * (1 - fall * fall);
       } else if (t < landings[2]) {
         const i = t < landings[1] ? 0 : 1;
@@ -668,13 +670,13 @@
         pressure = (i ? .18 : .29) * (1 - ease(flight, 0, .14));
         x += Math.sin(flight * Math.PI) * (i ? -5 : 9);
       } else {
-        const floating = ease(t, 2.58, 3.20);
+        const floating = ease(t, 3.82, BALL_END);
         elevation = 54 * floating;
-        pressure = .11 * (1 - ease(t, 2.54, 2.66));
+        pressure = .11 * (1 - ease(t, 3.70, 3.84));
       }
 
       const visible = ease(t, .19, .51);
-      const luna = ease(t, 2.55, 3.20);
+      const luna = ease(t, 3.76, BALL_END);
       const y = floor - elevation;
       const r = mix(15, 17, luna);
       g.save();
@@ -867,7 +869,7 @@
       g.restore();
     }
 
-    nightShot(t, bounds) {
+    nightShot(t, bounds, finale) {
       const g = this.g;
       g.fillStyle = NIGHT;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
@@ -899,7 +901,14 @@
         g.stroke();
         g.globalAlpha = 1;
       }
+      g.save();
+      if (finale !== undefined) {
+        g.translate(CENTER_X, CENTER_Y);
+        g.rotate(-.17 * Math.sin(finale * TURN) ** 2);
+        g.translate(-CENTER_X, -CENTER_Y);
+      }
       this.ribbon(CENTER_X, CENTER_Y, t);
+      g.restore();
       this.compass(CENTER_X, CENTER_Y, t);
       this.shutter(t);
       this.prism(t);
@@ -910,7 +919,37 @@
 
       this.nearBird(t, 5.37, 5.83, true);
       this.distantBirds(t);
+      if (finale !== undefined) {
+        this.finaleLight(finale);
+      } else if (t > 7.66) {
+        this.finaleLight(0, ease(t, 7.66, 8));
+      }
       this.title(t);
+    }
+
+    finaleLight(phase, strength = 1) {
+      const g = this.g;
+      const angle = -Math.PI * .57 + phase * TURN;
+      const radius = 147;
+      const [x, y] = point(radius, angle);
+      g.save();
+      g.globalAlpha = strength;
+      const glow = g.createRadialGradient(CENTER_X + x, CENTER_Y + y, 1,
+        CENTER_X + x, CENTER_Y + y, 23);
+      glow.addColorStop(0, '#6a96fa84');
+      glow.addColorStop(1, '#577de600');
+      disc(g, CENTER_X + x, CENTER_Y + y, 23, glow);
+      g.strokeStyle = '#8ea6ff';
+      g.lineWidth = 1.9;
+      g.lineCap = 'round';
+      arc(g, CENTER_X, CENTER_Y, radius, angle - .32, angle + .04);
+      g.stroke();
+      disc(g, CENTER_X + x, CENTER_Y + y, 2.7, '#e7e9f2');
+      for (const [starX, starY, shift] of [[88,160,.14],[312,176,.63],[50,284,.32],[340,574,.83]]) {
+        g.globalAlpha = strength * (.20 + .48 * (.5 - .5 * Math.cos((phase + shift) * TURN)));
+        disc(g, starX, starY, 1.1, '#b4c8ef');
+      }
+      g.restore();
     }
 
     revealLayer(bounds, paint, mask) {
@@ -958,6 +997,14 @@
         return;
       }
 
+      if (elapsed >= FINALE_START) {
+        const phase = (elapsed - FINALE_START) / (DURATION - FINALE_START);
+        this.nightShot(8.0, bounds, phase);
+        g.fillStyle = this.grain;
+        g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+        return;
+      }
+
       const t = shotTime(elapsed);
       if (t < PAPER_IN) {
         this.intro(t, bounds);
@@ -1002,5 +1049,5 @@
     }
   }
 
-  globalThis.YueyueAtlas = { createScene: g => new Atlas(g), duration: DURATION };
+  globalThis.YueyueAtlas = { createScene: g => new Atlas(g), duration: DURATION, finaleStart: FINALE_START };
 })();

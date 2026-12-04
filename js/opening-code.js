@@ -10,16 +10,18 @@
   var enableSound = document.getElementById('opening-sound');
   var status = document.getElementById('opening-status');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var revision = '?v=6.13.9&atlas=7';
+  var revision = '?v=6.13.9&atlas=8';
   var mode = 'waiting';
   var scene, duration, animation, sound, startedAt, lastDraw, width, height;
   var mediaTimer, waitTimer, retryTimer;
   var time = 0;
+  var finaleStart = Number(video.dataset.finaleStart);
+  var ambient = false;
   var pending = false, entering = false, reloadRequired = false, closed = false;
 
   function seedTime() {
     var elapsed = Number(seed.getAnimations?.()[0]?.currentTime) || 0;
-    return Math.max(0, Math.min(elapsed / 1000, 2.54));
+    return Math.max(0, Math.min(elapsed / 1000, 3.70));
   }
 
   function resize() {
@@ -58,6 +60,7 @@
   }
 
   enableSound.addEventListener('click', function () {
+    if (ambient) return;
     if (mode === 'canvas') {
       startCanvasSound();
     } else {
@@ -69,18 +72,19 @@
   function animate(now) {
     if (startedAt === undefined) {
       startedAt = now - time * 1000;
-      startCanvasSound();
+      if (!ambient) startCanvasSound();
     }
-    time = Math.min(duration, (now - startedAt) / 1000);
-    if (lastDraw === undefined || now - lastDraw >= 30 || time === duration) {
+    var elapsed = (now - startedAt) / 1000;
+    if (!ambient && elapsed >= duration) {
+      ambient = true;
+      stopSound();
+    }
+    time = ambient ? finaleStart + (elapsed - finaleStart) % (duration - finaleStart) : elapsed;
+    if (lastDraw === undefined || now - lastDraw >= (ambient ? 42 : 30)) {
       scene.draw(time, width, height);
       lastDraw = now;
     }
-    if (time < duration) {
-      animation = window.requestAnimationFrame(animate);
-    } else {
-      stopSound();
-    }
+    animation = window.requestAnimationFrame(animate);
   }
 
   function playCanvas(offset) {
@@ -104,7 +108,8 @@
       try {
         var atlas = window.YueyueAtlas;
         duration = atlas.duration;
-        time = still ? duration : Math.min(duration, offset ?? seedTime());
+        finaleStart = atlas.finaleStart;
+        time = still ? duration : Math.min(duration, Math.max(ambient ? finaleStart : 0, offset ?? seedTime()));
         scene = atlas.createScene(canvas.getContext('2d', {alpha: false}));
         resize();
         canvas.hidden = false;
@@ -126,14 +131,14 @@
 
   function playVideo() {
     video.addEventListener('loadedmetadata', function () {
-      if (mode === 'waiting') video.currentTime = Math.min(seedTime(), .92);
+      if (mode === 'waiting') video.currentTime = Math.min(seedTime(), 1.46);
     }, {once: true});
     video.addEventListener('playing', function () {
       if (mode === 'canvas' || closed || entering) return;
       mode = 'video';
       clearTimeout(mediaTimer);
       host.classList.add('opening-video');
-      enableSound.hidden = !video.muted;
+      enableSound.hidden = ambient || !video.muted;
     });
     video.addEventListener('waiting', function () {
       if (mode !== 'video' || entering || video.ended) return;
@@ -141,7 +146,14 @@
       mediaTimer = setTimeout(function () { playCanvas(video.currentTime); }, 850);
     });
     video.addEventListener('error', function () { playCanvas(video.currentTime || undefined); });
-    video.addEventListener('ended', function () { enableSound.hidden = true; });
+    video.addEventListener('ended', function () {
+      enableSound.hidden = true;
+      if (closed || entering || mode !== 'video' || !(video.duration > finaleStart)) return;
+      ambient = true;
+      video.muted = true;
+      video.currentTime = finaleStart;
+      video.play().catch(function () { playCanvas(finaleStart); });
+    });
     mediaTimer = setTimeout(playCanvas, 1550);
     video.src = 'assets/opening/v16/atlas-lunae-mobile.mp4' + revision;
     requestSound(video).catch(function (error) {
