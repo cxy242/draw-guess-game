@@ -3,11 +3,12 @@
   var host = document.getElementById('loading');
   if (!host) return;
 
+  var seed = document.getElementById('opening-seed');
   var canvas = document.getElementById('opening-canvas');
   var enter = document.getElementById('opening-enter');
   var status = document.getElementById('opening-status');
   var scene, duration, animation, sound, startedAt, width, height, pixelRatio;
-  var revision = '?v=6.13.9&atlas=3';
+  var revision = '?v=6.13.9&atlas=5';
   var time = 0;
   var pending = false, entering = false, reloadRequired = false, closed = false;
 
@@ -44,7 +45,7 @@
 
   function animate(now) {
     if (startedAt === undefined) {
-      startedAt = now;
+      startedAt = now - time * 1000;
       startSound();
     }
     time = Math.min(duration, (now - startedAt) / 1000);
@@ -94,6 +95,7 @@
   window.addEventListener('wanwan:opening-ready', function () {
     if (pending) enterApp();
   });
+  if (enter.dataset.pending === 'true') enterApp();
 
   function sceneFailed(error) {
     if (closed) return;
@@ -104,6 +106,7 @@
 
   var script = document.createElement('script');
   script.src = 'assets/opening/v16/scene.js' + revision;
+  script.fetchPriority = 'high';
   script.onerror = sceneFailed;
   script.onload = function () {
     if (closed || entering) return;
@@ -111,12 +114,20 @@
       var atlas = window.YueyueAtlas;
       var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       duration = atlas.duration;
-      time = still ? duration : 0;
+      var seedTime = seed.getAnimations?.()[0]?.currentTime || 0;
+      time = still ? duration : Math.max(0, Math.min(seedTime / 1000, .83));
       scene = atlas.createScene(canvas.getContext('2d', {alpha: false}));
       resize();
       canvas.hidden = false;
       window.addEventListener('resize', resize);
-      if (!still) animation = window.requestAnimationFrame(animate);
+      if (still) {
+        host.classList.add('opening-live');
+      } else {
+        animation = window.requestAnimationFrame(function (now) {
+          host.classList.add('opening-live');
+          animate(now);
+        });
+      }
     } catch (error) {
       sceneFailed(error);
     }

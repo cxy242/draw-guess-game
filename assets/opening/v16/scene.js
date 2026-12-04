@@ -4,7 +4,9 @@
 
   const WIDTH = 400;
   const HEIGHT = 860;
-  const DURATION = 8.8;
+  const DURATION = 9.2;
+  const PAPER_CUT = 3.41;
+  const NIGHT_CUT = 5.16;
   const TURN = Math.PI * 2;
   const PAPER = '#eae4d4';
   const INK = '#14151d';
@@ -271,7 +273,7 @@
         ? [[84, 400, 7, -.75], [82, 349, 9, -.35], [103, 301, 11, 0], [143, 260, 13, .35], [192, 240, 15, .88]]
         : [[62, 492, 6, -.76], [95, 524, 9, -.34], [137, 549, 15, 0], [189, 555, 10, .4], [236, 539, 7, .86]];
       g.save();
-      g.globalAlpha = night ? ease(t, 4.48, 6.13) : 1;
+      g.globalAlpha = night ? ease(t, 5.87, 6.94) : 1;
       g.strokeStyle = night ? '#8999f4' : '#4e5596';
       g.lineWidth = .75;
       g.beginPath();
@@ -287,9 +289,9 @@
 
     ribbon(x, y, t) {
       const g = this.g;
-      const reveal = ease(t, 2.82, 4.33);
-      const settle = ease(t, 4.7, 6.21);
-      const blast = Math.sin(Math.PI * ease(t, 3.31, 5.26));
+      const reveal = .31 + .69 * ease(t, NIGHT_CUT, 5.73);
+      const settle = ease(t, 5.87, 7.02);
+      const blast = Math.sin(Math.PI * ease(t, NIGHT_CUT - .10, 6.06));
       const endAngle = mix(2.48, 2.93, settle);
       const twist = mix(-1.58, 0, reveal) - .22 * (1 - settle);
       const turns = 2.45 * TURN;
@@ -350,8 +352,8 @@
 
     compass(x, y, t) {
       const g = this.g;
-      const open = ease(t, 2.83, 4.16);
-      const settle = ease(t, 5.17, 6.22);
+      const open = ease(t, NIGHT_CUT, 5.58);
+      const settle = ease(t, 6.22, 7.01);
       g.save();
       g.translate(x, y);
       g.globalAlpha = open;
@@ -409,11 +411,11 @@
 
     release(t, night) {
       const g = this.g;
-      const pivot = ease(t, 2.72, 3.45);
+      const pivot = ease(t, NIGHT_CUT, 5.6);
       if (!pivot || t > 7.58) return;
-      const wings = ease(t, 4.31, 5.29);
-      const flight = ease(t, 4.89, 7.42);
-      const angle = mix(-Math.PI / 2, .28, ease(t, 3.12, 4.53)) - wings * .9;
+      const wings = ease(t, 5.73, 6.20);
+      const flight = ease(t, 5.94, 7.39);
+      const angle = mix(-Math.PI / 2, .28, ease(t, NIGHT_CUT, 5.83)) - wings * .9;
       const x = CENTER_X + flight * 301;
       const y = CENTER_Y - 222 * flight + 46 * Math.sin(flight * Math.PI);
       const size = mix(.38, 1, pivot) + .44 * Math.sin(flight * Math.PI);
@@ -442,9 +444,9 @@
 
     wake(t, night) {
       const g = this.g;
-      const reveal = ease(t, 4.57, 5.39);
+      const reveal = ease(t, 5.72, 6.16);
       if (!reveal) return;
-      const quiet = ease(t, 6.36, 8.05);
+      const quiet = ease(t, 6.96, 7.84);
       const random = noise(863);
       g.save();
       g.lineWidth = .63;
@@ -468,7 +470,7 @@
       }
 
       for (let i = 0; i < 8; i++) {
-        const u = (t - 5.08 - i * .14) / 2.02;
+        const u = (t - 6.09 - i * .091) / 1.13;
         if (u <= 0 || u >= 1) continue;
         const x = mix(-25, 430, u);
         const y = mix(562, 205, u) + Math.sin(u * Math.PI) * 61 - (i % 3) * 27;
@@ -480,7 +482,7 @@
 
     distantBirds(t) {
       const g = this.g;
-      const flight = ease(t, 5.94, 7.85);
+      const flight = ease(t, 6.71, 7.93);
       if (!flight) return;
       g.save();
       for (const [x, y, size, angle, offset] of [[81, 209, .48, -.44, -24], [115, 186, .34, -.34, -17], [278, 195, .50, -.1, 23], [325, 214, .36, .25, 35]]) {
@@ -492,7 +494,7 @@
 
     title(t) {
       const g = this.g;
-      const reveal = ease(t, 6.27, 7.43);
+      const reveal = ease(t, 7.24, 7.87);
       g.save();
       g.globalAlpha = reveal;
       g.translate(200, mix(647, 634, reveal));
@@ -561,76 +563,16 @@
           g.fillRect(x, y, .4 + random() * 1.62, .4 + random() * 1.45);
         }
       }
-      g.font = 'italic 52px Georgia, serif';
-      g.fillText('Luna', 33, 169);
-      label(g, 'PHASES OF THE MOON', 37, 191, '#343a65');
-    }
-
-    lunarOptic(t, night) {
-      const g = this.g;
-      const fill = ease(t, .18, 1.86);
-      const bore = ease(t, 2.11, 3.22);
-      const rim = 87 + 32 * ease(t, 0, 2.29);
-      const unslot = ease(t, 3.19, 3.98);
-      const x = CENTER_X + 7 * (1 - fill), y = CENTER_Y - 11 * (1 - fill);
-      const color = night ? '#3649dc' : BLUE;
-      const paper = night ? NIGHT : '#d2cdda';
-      if (unslot === 1) return;
-      g.save();
-      g.translate(x, y);
-      g.globalAlpha = 1 - unslot;
-      if (night) {
-        const light = g.createRadialGradient(0, 0, rim * .77, 0, 0, rim * 1.5);
-        light.addColorStop(0, '#3d50ea9a');
-        light.addColorStop(.38, '#354fbe51');
-        light.addColorStop(1, '#405eff00');
-        disc(g, 0, 0, rim * 1.51, light);
-      } else {
-        disc(g, -4.5, 4.5, rim + 1, '#536697');
-      }
-      disc(g, 0, 0, rim, color);
-      g.drawImage(this.texture, -rim, -rim, rim * 2, rim * 2);
-      g.save();
-      arc(g, 0, 0, rim);
-      g.clip();
-      if (bore > 0) {
-        disc(g, 0, 0, rim * .88 * bore, paper);
-      } else {
-        const shadowX = mix(-.48, -2.15, fill) * rim;
-        disc(g, shadowX, 0, rim * 1.13, night ? NIGHT : '#111936');
-        g.strokeStyle = '#bbc5ff';
-        g.lineWidth = .7;
-        arc(g, shadowX, 0, rim * 1.13, -1.19, 1.19);
-        g.stroke();
-      }
-      g.restore();
-      g.strokeStyle = night ? '#bdcaff' : '#6675c2';
-      g.lineWidth = 1;
-      arc(g, 0, 0, rim - .5);
-      g.stroke();
-
-      const route = ease(t, 1.69, 3.19);
-      if (route > 0) {
-        const a = -1.58 + TURN * route;
-        g.lineWidth = 1.35;
-        const [rx, ry] = point(rim + 12, a);
-        arc(g, 0, 0, rim + 12, -1.58, a);
-        g.stroke();
-        disc(g, rx, ry, 3, night ? PAPER : BLUE);
-      }
-      const pin = ease(t, 1.05, 1.8);
-      if (pin > 0) {
-        disc(g, 0, 0, 12 * pin, night ? '#a7b9ff' : PAPER);
-        disc(g, 0, 0, 4 * pin, INK);
-      }
-      g.restore();
+      g.font = 'italic 54px Georgia, serif';
+      g.fillText('Luna', 34, 168);
+      label(g, 'PHASES OF THE MOON', 39, 193, '#343a65');
     }
 
     prism(t) {
       const g = this.g;
-      const light = ease(t, 3.06, 4.35) * (1 - ease(t, 5.43, 6.45));
+      const light = ease(t, 5.38, 5.76) * (1 - ease(t, 6.32, 6.94));
       if (!light) return;
-      const shift = ease(t, 3.92, 5.09);
+      const shift = ease(t, 5.55, 6.3);
       const x = 93 - 29 * shift, y = 522 + 56 * shift;
       g.save();
       g.translate(x, y);
@@ -657,7 +599,7 @@
       g.restore();
 
       g.save();
-      const rays = ease(t, 3.61, 4.59);
+      const rays = ease(t, 5.5, 5.94);
       g.lineWidth = 1;
       for (let i = 0; i < 5; i++) {
         g.globalAlpha = light * (i === 2 ? .94 : .30);
@@ -668,61 +610,173 @@
       g.restore();
     }
 
-    foreground(t, turn) {
+    intro(t, bounds) {
       const g = this.g;
-      const fly = ease(t, .68, 1.78);
-      const sweep = ease(t, 3.88, 5.43);
-      g.save();
-      // These silhouettes sit close to the lens, in front of sharp birds at the moon.
-      g.filter = 'blur(4px)';
-      if (fly < 1) {
-        g.globalAlpha = (1 - ease(t, 1.24, 1.75)) * .68;
-        swallow(g, 3 + fly * 458, 626 - fly * 289, 2.9 - fly * 1.12, -.34, .81, '#162268');
-      }
-      if (sweep > 0 && sweep < 1) {
-        g.globalAlpha = ease(t, 3.87, 4.11) * (1 - ease(t, 4.9, 5.39)) * .65;
-        swallow(g, 429 - 485 * sweep, 158 + 292 * sweep, 3.05 - sweep * .79, 2.56, .73, '#98a8d2');
-      }
-      g.filter = 'none';
-      g.restore();
+      const dawn = ease(t, 0, .55);
+      g.fillStyle = dawn === 1 ? '#0c0d14' : 'rgb(' +
+        [12, 13, 20].map(channel => Math.round(channel * dawn)).join(',') + ')';
+      g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      const appear = ease(t, .46, .83);
+      if (!appear) return;
 
+      const resolve = ease(t, 1.28, 1.92);
+      const bore = ease(t, 2.04, 2.71);
+      const push = ease(t, 3.00, 3.37);
+      const x = mix(200, CENTER_X, push), y = mix(410, CENTER_Y, push);
+      const r = mix(17, 28.5, resolve) + 75 * push;
+      const guide = ease(t, 2.45, 2.93);
       g.save();
-      // An out-of-focus rim stays at the edge of frame as focus moves inward.
-      g.globalAlpha = .68 * (1 - turn) + .42 * turn;
-      const vignette = g.createRadialGradient(192, 400, 215, 192, 400, 459);
-      vignette.addColorStop(0, '#10111900');
-      vignette.addColorStop(1, turn > .5 ? '#010208ae' : '#35264055');
-      disc(g, 192, 400, 650, vignette);
+      g.globalAlpha = appear;
+      const halo = g.createRadialGradient(x, y, r * .34, x, y, r * 4.35);
+      halo.addColorStop(0, '#3b55d14b');
+      halo.addColorStop(.38, '#3547a021');
+      halo.addColorStop(1, '#1d224400');
+      disc(g, x, y, r * 4.35, halo);
+
+      g.strokeStyle = '#526bd3';
+      g.lineWidth = .68;
+      if (guide > 0) {
+        g.globalAlpha = guide * .61;
+        line(g, x, y - r - 97 * guide, x, y - r - 7);
+        line(g, x, y + r + 7, x, y + r + 97 * guide);
+        g.setLineDash([1, 5]);
+        line(g, x - r - 54 * guide, y, x - r - 6, y);
+        line(g, x + r + 6, y, x + r + 54 * guide, y);
+        g.setLineDash([]);
+      }
+      g.globalAlpha = appear;
+      disc(g, x, y, r, resolve < .55 ? '#d7dbe9' : '#334cc1');
+      g.save();
+      arc(g, x, y, r);
+      g.clip();
+      if (bore > 0) {
+        disc(g, x, y, r * .72 * bore, '#10121e');
+      } else {
+        disc(g, x - r * mix(.22, 2.15, resolve), y, r * 1.06, '#101322');
+      }
+      g.restore();
+      g.strokeStyle = resolve > .65 ? '#8297ff' : '#c9d2f4';
+      g.lineWidth = resolve > .65 ? 1 : .66;
+      arc(g, x, y, r, mix(-1.02, -Math.PI, resolve), mix(1.15, Math.PI, resolve));
+      g.stroke();
+      if (bore > 0) {
+        g.globalAlpha = bore * appear;
+        disc(g, x, y, 2.4 + 3.1 * push, '#f2ecdf');
+        g.strokeStyle = '#7b8ce0';
+        arc(g, x, y, r + 7 + 9 * push, -Math.PI * .87, Math.PI * .86);
+        g.stroke();
+      }
       g.restore();
     }
 
-    plate(t, night, bounds, push) {
+    paperShot(t, bounds) {
       const g = this.g;
-      g.fillStyle = night ? NIGHT : PAPER;
+      const settle = ease(t, PAPER_CUT, PAPER_CUT + .46);
+      const r = 106 - 6 * settle;
+      const x = CENTER_X + 5 * (1 - settle);
+      const y = CENTER_Y + 3 * (1 - settle);
+      g.fillStyle = PAPER;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-      this.chart(night, t);
-      if (!night) this.paperField(bounds);
-      this.masthead(night);
+      this.chart(false, t);
+      this.paperField(bounds);
+      this.paperOrbit(x, y, r, t - PAPER_CUT + .94, false);
+      disc(g, x - 4, y + 5, r + 2, '#64739d');
+      disc(g, x, y, r, BLUE);
+      g.drawImage(this.texture, x - r, y - r, r * 2, r * 2);
+      g.strokeStyle = '#9faee2';
+      g.lineWidth = .8;
+      arc(g, x, y, r - .4, -.84, 2.62);
+      g.stroke();
+
+      const open = ease(t, 4.34, 4.91);
+      disc(g, x, y, mix(16, r * .65, open), open > .3 ? INK : PAPER);
+      disc(g, x, y, mix(7, 3, open), open > .3 ? PAPER : NIGHT);
+      this.paperOrbit(x, y, r, t - PAPER_CUT + .94, true);
+      this.phases(false, t);
+      this.nearBird(t, 3.65, 4.20, false);
+    }
+
+    nearBird(t, from, to, night) {
+      if (t <= from || t >= to) return;
+      const g = this.g;
+      const flight = (t - from) / (to - from);
+      g.save();
+      g.filter = night ? 'blur(5px)' : 'blur(5.5px)';
+      g.globalAlpha = (1 - Math.abs(2 * flight - 1) ** 3) * (night ? .58 : .65);
+      swallow(g, mix(-70, 477, flight), mix(615, 225, flight),
+        mix(3.8, 2.3, flight), -.55, .73, night ? '#b6c4ef' : '#17265d');
+      g.restore();
+    }
+
+    shutter(t) {
+      const g = this.g;
+      const travel = ease(t, NIGHT_CUT, NIGHT_CUT + .29);
+      if (travel === 1) return;
+      // Cut to three nearby iris blades on the downbeat before they clear the lens.
       g.save();
       g.translate(CENTER_X, CENTER_Y);
-      g.scale(1 + push, 1 + push);
-      g.translate(-CENTER_X, -CENTER_Y);
-      if (!night) this.paperOrbit(CENTER_X, CENTER_Y, 106, t, false);
-      this.lunarOptic(t, night);
-      if (!night) this.paperOrbit(CENTER_X, CENTER_Y, 106, t, true);
-      if (night) {
-        this.ribbon(CENTER_X, CENTER_Y, t);
-        this.compass(CENTER_X, CENTER_Y, t);
-        this.prism(t);
-        this.wake(t, night);
-        this.release(t, night);
+      g.globalAlpha = (1 - travel) ** 1.35 * .94;
+      for (const [angle, span, edge, color] of [
+        [-2.36, .39, 213, PAPER], [-.47, .21, 229, NEON], [1.4, .43, 237, PAPER]
+      ]) {
+        const inner = 65 + 155 * travel;
+        const outer = edge + 197 * travel;
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(...point(inner, angle));
+        g.lineTo(...point(outer, angle - .18));
+        g.lineTo(...point(outer + 11, angle + span));
+        g.lineTo(...point(inner + 25, angle + span * .51));
+        g.closePath();
+        g.fill();
       }
-      this.phases(night, t);
       g.restore();
-      if (night) {
-        this.distantBirds(t);
-        this.title(t);
+    }
+
+    nightShot(t, bounds) {
+      const g = this.g;
+      g.fillStyle = NIGHT;
+      g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      const wash = ease(t, NIGHT_CUT, NIGHT_CUT + .14);
+      g.save();
+      g.globalAlpha = wash;
+      this.chart(true, t);
+      g.restore();
+      if (t > 6.4) {
+        g.save();
+        g.globalAlpha = ease(t, 6.4, 7.2);
+        this.masthead(true);
+        g.restore();
       }
+
+      const surge = .28 * ease(t, NIGHT_CUT + .01, NIGHT_CUT + .32)
+        * (1 - ease(t, 5.77, 6.43));
+      g.save();
+      g.translate(CENTER_X, CENTER_Y);
+      g.scale(1 + surge, 1 + surge);
+      g.translate(-CENTER_X, -CENTER_Y);
+
+      const shock = ease(t, NIGHT_CUT, NIGHT_CUT + .42);
+      if (shock < 1) {
+        g.globalAlpha = (1 - shock) * .96;
+        g.strokeStyle = '#8298ff';
+        g.lineWidth = 2.5 - shock * 1.6;
+        arc(g, CENTER_X, CENTER_Y, 68 + shock * 190, -.17, 5.64);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      this.ribbon(CENTER_X, CENTER_Y, t);
+      this.compass(CENTER_X, CENTER_Y, t);
+      this.shutter(t);
+      this.prism(t);
+      this.release(t, true);
+      this.wake(t, true);
+      this.phases(true, t);
+      g.restore();
+
+      this.nearBird(t, 5.37, 5.83, true);
+      this.distantBirds(t);
+      this.title(t);
     }
 
     draw(time, width, height, dpr = 1) {
@@ -734,26 +788,49 @@
       const bounds = { x: -left / scale, y: -top / scale, w: width / scale, h: height / scale };
       g.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr);
       g.globalAlpha = 1;
-      const push = .22 * ease(t, 2.29, 4.26) * (1 - ease(t, 4.71, 6.11));
-      const turn = ease(t, 2.58, 3.46);
-      if (turn < 1) this.plate(t, false, bounds, push);
-      if (turn > 0) {
-        const radius = mix(28, Math.hypot(bounds.w, bounds.h), turn);
-        g.save();
-        if (turn < 1) {
-          arc(g, CENTER_X, CENTER_Y, radius);
-          g.clip();
-        }
-        this.plate(t, true, bounds, push);
-        g.restore();
-        if (turn < 1) {
-          g.strokeStyle = NEON;
-          g.lineWidth = 1.7 + 2 * Math.sin(Math.PI * turn);
-          arc(g, CENTER_X, CENTER_Y, radius);
-          g.stroke();
-        }
+
+      if (t < 3.14) {
+        this.intro(t, bounds);
+        return;
       }
-      this.foreground(t, turn);
+
+      if (t < PAPER_CUT) {
+        // The edge of the plate crosses frame in eight frames.
+        this.intro(t, bounds);
+        const split = ease(t, 3.14, PAPER_CUT);
+        const x = bounds.x - bounds.h * .31 + (bounds.w + bounds.h * .32) * split;
+        g.save();
+        g.beginPath();
+        g.moveTo(bounds.x, bounds.y);
+        g.lineTo(x + bounds.h * .31, bounds.y);
+        g.lineTo(x, bounds.y + bounds.h);
+        g.lineTo(bounds.x, bounds.y + bounds.h);
+        g.closePath();
+        g.clip();
+        this.paperShot(t, bounds);
+        g.restore();
+      } else if (t < 5.02) {
+        this.paperShot(t, bounds);
+        if (t > 4.81) {
+          const shut = ease(t, 4.81, 5.02);
+          const x = bounds.x + bounds.w - (bounds.w + bounds.h * .35) * shut;
+          g.beginPath();
+          g.moveTo(x + bounds.h * .35, bounds.y);
+          g.lineTo(bounds.x + bounds.w, bounds.y);
+          g.lineTo(bounds.x + bounds.w, bounds.y + bounds.h);
+          g.lineTo(x, bounds.y + bounds.h);
+          g.closePath();
+          g.fillStyle = '#101223';
+          g.fill();
+        }
+      } else if (t < NIGHT_CUT) {
+        g.fillStyle = '#0c0d14';
+        g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+        return;
+      } else {
+        this.nightShot(t, bounds);
+      }
+
       g.fillStyle = this.grain;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
     }

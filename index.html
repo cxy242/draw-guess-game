@@ -2,17 +2,51 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#000000">
   <link rel="apple-touch-icon" id="app-apple-touch-icon" href="img/wanwan.png">
   <link rel="icon" id="app-favicon" type="image/png" href="img/wanwan.png">
   <link rel="manifest" id="app-manifest" href="manifest.json">
   <title>月月机</title>
 
+  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=6.13.9&amp;atlas=5">
+  <style>
+    html{background:#000}
+    #loading{position:fixed;inset:0;z-index:9999;overflow:hidden;isolation:isolate;background:#000;transition:opacity .55s ease}
+    #loading.hidden{opacity:0;pointer-events:none}
+    #loading::before{content:"";position:absolute;inset:0;background:#0c0d14;animation:opening-dark .55s ease-in-out both}
+    #opening-seed{position:absolute;left:50%;top:47.67%;width:min(8.5vw,3.95vh);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;background:#d7dbe9;box-shadow:0 0 28px 3px #3547a040;animation:opening-seed .83s ease-out both}
+    #opening-seed::after{content:"";position:absolute;inset:-3%;transform:translateX(-21%);border-radius:50%;background:#101322}
+    #opening-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .19s linear}
+    #loading.opening-live #opening-canvas{opacity:1}
+    #opening-enter{appearance:none;position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;touch-action:manipulation}
+    #opening-enter:disabled{cursor:wait}
+    #opening-enter:focus-visible{outline:2px solid #5973ff;outline-offset:-4px}
+    #opening-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    @keyframes opening-dark{from{opacity:0}to{opacity:1}}
+    @keyframes opening-seed{0%,55%{opacity:0}100%{opacity:1}}
+    @media(prefers-reduced-motion:reduce){
+      #loading,#opening-canvas{transition:none}
+      #loading::before,#opening-seed{animation:none}
+      #opening-seed{opacity:.5}
+    }
+  </style>
+</head>
+<body>
+  <!-- 月相罗盘开屏。轻触画面即可进入。 -->
+  <div id="loading" aria-label="月月小手机开屏">
+    <div id="opening-seed" aria-hidden="true"></div>
+    <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
+    <button id="opening-enter" type="button" aria-label="轻触进入小手机" onclick="if(!window._enterApp)this.dataset.pending='true'"></button>
+    <p id="opening-status" role="status"></p>
+  </div>
+  <script async fetchpriority="high" src="js/opening-code.js?v=6.13.9&amp;atlas=5"></script>
+
+  <!-- 应用样式位于开屏之后，首帧可独立绘制。 -->
+  <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">
   <!-- Font Awesome 7.2.0 -->
   <link rel="stylesheet" href="vendor/css/fontawesome.min.css">
 
@@ -28,8 +62,7 @@
   <script defer src="js/jszip.min.js?v=6.13.9"></script>
 
   <!-- CSS 引用顺序 -->
-  <link rel="stylesheet" href="css/base.css?v=6.13.9">
-  <link rel="stylesheet" href="css/opening-code.css?v=6.13.9&amp;atlas=3">
+  <link rel="stylesheet" href="css/base.css?v=6.13.9&amp;atlas=5">
   <link rel="stylesheet" href="css/home.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-base.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-components.css?v=6.13.9">
@@ -95,15 +128,7 @@
   <link rel="stylesheet" href="css/spicy-monopoly.css?v=6.13.9">
   <link rel="stylesheet" href="css/avg.css?v=6.13.9">
   <link rel="stylesheet" href="css/terminal.css?v=6.13.9">
-</head>
-<body>
-  <!-- 月相罗盘开屏。轻触画面即可进入。 -->
-  <div id="loading" aria-label="月月小手机开屏">
-    <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
-    <button id="opening-enter" type="button" aria-label="轻触进入小手机"></button>
-    <p id="opening-status" role="status"></p>
-  </div>
-  <script src="js/opening-code.js?v=6.13.9&amp;atlas=3"></script>
+
 
   <!-- 主容器 -->
   <div id="app"></div>
@@ -176,7 +201,7 @@
   <link rel="stylesheet" href="css/spicy-lock.css?v=6.13.9">
   <link rel="preconnect" href="https://fonts.gstatic.cn">
   <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
-  <link href="https://fonts.googleapis.cn/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.cn/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <script defer src="js/bar-core.js?v=6.13.9"></script>
   <script defer src="js/bar-ai.js?v=6.13.9"></script>
   <script defer src="js/bar-pages.js?v=6.13.9"></script>
