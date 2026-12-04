@@ -1123,8 +1123,6 @@
 }
 
 /* ===== 署名中文书法体（开源马善政毛笔）===== */
-@import url('https://fonts.loli.net/css2?family=Ma+Shan+Zheng&display=swap');
-@import url('https://fonts.font.im/css2?family=Ma+Shan+Zheng&display=swap');
 .xg-sign-script {
   font-family: 'Ma Shan Zheng', 'XG-Kai', cursive;
   font-size: 26px;

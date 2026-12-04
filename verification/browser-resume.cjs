@@ -4,7 +4,7 @@ const chromium=chromiumModule?(require(chromiumModule).default||require(chromium
 const {chromium:playwright}=require('playwright');
 const ROOT=path.resolve(__dirname,'..');
 const OUT=process.env.WANWAN_QA_OUTPUT||path.join(ROOT,'.planning','browser-checks-6.9.5');fs.mkdirSync(OUT,{recursive:true});
-const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
+const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.mp4':'video/mp4','.woff2':'font/woff2','.ttf':'font/ttf'};
 const server=http.createServer((req,res)=>{const name=decodeURIComponent(new URL(req.url,'http://local').pathname),file=path.resolve(ROOT,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(ROOT+path.sep)){res.writeHead(403).end();return;}fs.readFile(file,(e,b)=>{if(e){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(b);});});
 const results=[],errors=[];
 function record(phase,data){results.push({phase,...data});console.log(JSON.stringify(results.at(-1)));}
@@ -18,12 +18,12 @@ function record(phase,data){results.push({phase,...data});console.log(JSON.strin
  const page=await context.newPage();page.on('pageerror',e=>errors.push({area:'opening',message:e.message}));
  await page.goto(origin+'/index.html');
  const canvas=page.locator('#opening-canvas');
- await canvas.waitFor({state:'visible'});
+ await page.waitForSelector('#loading.opening-video, #loading.opening-live');
  const start=await page.locator('#loading').evaluate(el=>({
-   buttons:el.querySelectorAll('button').length, text:el.querySelector('button').textContent,
+   hiddenControls:!el.querySelector('video').controls,text:el.querySelector('#opening-enter').textContent,
    video:!!el.querySelector('video'), hit:document.elementFromPoint(4,4)?.id
  }));
- assert.deepEqual(start,{buttons:1,text:'',video:false,hit:'opening-enter'});record('opening-start',start);
+ assert.deepEqual(start,{hiddenControls:true,text:'',video:true,hit:'opening-enter'});record('opening-start',start);
  await page.mouse.click(12,12);
  await page.waitForFunction(()=>!document.querySelector('#loading'));
  const apps=await page.locator('.app-icon,.dock-item').count();assert.ok(apps>20);record('opening-desktop',{apps});

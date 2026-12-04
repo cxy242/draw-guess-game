@@ -12,26 +12,39 @@
   <link rel="manifest" id="app-manifest" href="manifest.json">
   <title>月月机</title>
 
-  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=6.13.9&amp;atlas=5">
+  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=6.13.9&amp;atlas=6">
   <style>
     html{background:#000}
     #loading{position:fixed;inset:0;z-index:9999;overflow:hidden;isolation:isolate;background:#000;transition:opacity .55s ease}
     #loading.hidden{opacity:0;pointer-events:none}
     #loading::before{content:"";position:absolute;inset:0;background:#0c0d14;animation:opening-dark .55s ease-in-out both}
-    #opening-seed{position:absolute;left:50%;top:47.67%;width:min(8.5vw,3.95vh);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;background:#d7dbe9;box-shadow:0 0 28px 3px #3547a040;animation:opening-seed .83s ease-out both}
-    #opening-seed::after{content:"";position:absolute;inset:-3%;transform:translateX(-21%);border-radius:50%;background:#101322}
-    #opening-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .19s linear}
-    #loading.opening-live #opening-canvas{opacity:1}
+    #opening-seed{position:absolute;left:50%;top:53.95%;width:min(7.5vw,3.49vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 24%,#e0e8ff,#617cea 39%,#273994 68%,#131d63);box-shadow:0 0 24px 2px #536bd455;animation:opening-seed 2.54s linear both;pointer-events:none}
+    #opening-canvas,#opening-movie{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .14s linear}
+    #opening-movie{object-fit:contain}
+    #loading.opening-live #opening-canvas,#loading.opening-video #opening-movie{opacity:1}
+    #loading.opening-live #opening-movie{opacity:0}
     #opening-enter{appearance:none;position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;touch-action:manipulation}
     #opening-enter:disabled{cursor:wait}
     #opening-enter:focus-visible{outline:2px solid #5973ff;outline-offset:-4px}
     #opening-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     @keyframes opening-dark{from{opacity:0}to{opacity:1}}
-    @keyframes opening-seed{0%,55%{opacity:0}100%{opacity:1}}
+    #opening-sound,#loading.opening-waiting #opening-status{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));width:max-content;height:auto;max-width:85vw;transform:translateX(-50%);padding:10px 15px;margin:0;z-index:3;color:#edede9;background:#17192ce8;border:1px solid #8393bd66;border-radius:18px;font:13px/1.35 system-ui,sans-serif;clip-path:none}
+    #opening-sound{min-height:44px;cursor:pointer}
+    #loading.opening-waiting #opening-sound{bottom:calc(78px + env(safe-area-inset-bottom))}
+    #loading.opening-waiting #opening-status{pointer-events:none}
+    @keyframes opening-seed{
+      0%,8%{transform:translate(-50%,calc(-50% - 21.5vh));opacity:0;animation-timing-function:cubic-bezier(.42,0,1,1)}
+      22%{opacity:1}
+      41%{transform:translate(-50%,-50%) scale(1.37,.75);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      59%{transform:translate(-50%,calc(-50% - 14.4vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
+      78%{transform:translate(-50%,-50%) scale(1.20,.85);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      89%{transform:translate(-50%,calc(-50% - 5.7vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
+      100%{transform:translate(-50%,-50%);opacity:1}
+    }
     @media(prefers-reduced-motion:reduce){
-      #loading,#opening-canvas{transition:none}
+      #loading,#opening-canvas,#opening-movie{transition:none}
       #loading::before,#opening-seed{animation:none}
-      #opening-seed{opacity:.5}
+      #opening-seed{opacity:.5;transform:translate(-50%,-50%)}
     }
   </style>
 </head>
@@ -39,11 +52,13 @@
   <!-- 月相罗盘开屏。轻触画面即可进入。 -->
   <div id="loading" aria-label="月月小手机开屏">
     <div id="opening-seed" aria-hidden="true"></div>
+    <video id="opening-movie" playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
     <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
     <button id="opening-enter" type="button" aria-label="轻触进入小手机" onclick="if(!window._enterApp)this.dataset.pending='true'"></button>
+    <button id="opening-sound" type="button" hidden>开启声音</button>
     <p id="opening-status" role="status"></p>
   </div>
-  <script async fetchpriority="high" src="js/opening-code.js?v=6.13.9&amp;atlas=5"></script>
+  <script async fetchpriority="high" src="js/opening-code.js?v=6.13.9&amp;atlas=6"></script>
 
   <!-- 应用样式位于开屏之后，首帧可独立绘制。 -->
   <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">
@@ -62,13 +77,13 @@
   <script defer src="js/jszip.min.js?v=6.13.9"></script>
 
   <!-- CSS 引用顺序 -->
-  <link rel="stylesheet" href="css/base.css?v=6.13.9&amp;atlas=5">
+  <link rel="stylesheet" href="css/base.css?v=6.13.9&amp;atlas=6">
   <link rel="stylesheet" href="css/home.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-base.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-components.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-pages.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-anim.css?v=6.13.9">
-  <link rel="stylesheet" href="css/xinge-ext.css?v=6.13.9">
+  <link rel="stylesheet" href="css/xinge-ext.css?v=6.13.9&amp;atlas=6">
   <link rel="stylesheet" href="css/xinge-decor.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-motion.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-paper.css?v=6.13.9">
@@ -87,7 +102,7 @@
   <link rel="stylesheet" href="css/xinge-search.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-selfwrite.css?v=6.13.9">
   <link rel="stylesheet" href="css/xinge-settings.css?v=6.13.9">
-  <link rel="stylesheet" href="css/xinge-fix.css?v=6.13.9">
+  <link rel="stylesheet" href="css/xinge-fix.css?v=6.13.9&amp;atlas=6">
   <link rel="stylesheet" href="css/settings.css?v=6.13.9">
   <link rel="stylesheet" href="css/tutorial.css?v=6.13.9">
   <link rel="stylesheet" href="css/tutorial-chatgenerator.css?v=6.13.9">
@@ -146,7 +161,7 @@
   <script defer src="js/auto-moments.js?v=6.13.9"></script>
   <link rel="stylesheet" href="css/auto-moments.css?v=6.13.9">
   <script defer src="js/pet-ball.js?v=6.13.9"></script>
-  <script defer src="js/main.js?v=6.13.9"></script>
+  <script defer src="js/main.js?v=6.13.9&amp;atlas=6"></script>
   <script defer src="js/home.js?v=6.13.9"></script>
   <link rel="stylesheet" href="css/shili.css?v=6.13.9">
   <script defer src="js/shili-repository.js?v=6.13.9"></script>
@@ -199,6 +214,8 @@
   <link rel="stylesheet" href="css/candy-jar.css?v=6.13.9">
   <link rel="stylesheet" href="css/orig-games.css?v=6.13.9">
   <link rel="stylesheet" href="css/spicy-lock.css?v=6.13.9">
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Ma+Shan+Zheng&amp;display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.font.im/css2?family=Ma+Shan+Zheng&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="preconnect" href="https://fonts.gstatic.cn">
   <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
   <link href="https://fonts.googleapis.cn/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">

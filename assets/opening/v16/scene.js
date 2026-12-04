@@ -4,7 +4,13 @@
 
   const WIDTH = 400;
   const HEIGHT = 860;
-  const DURATION = 9.2;
+  const DURATION = 13.6;
+  const BALL_END = 3.20;
+  const EDIT = [
+    [BALL_END, .83], [4.72, 3.14], [5.21, 3.41], [7.38, 4.81],
+    [7.84, 5.02], [8.03, 5.16], [9.18, 5.73], [10.55, 6.37],
+    [11.82, 7.24], [12.48, 7.87], [DURATION, 9.2]
+  ];
   const PAPER_CUT = 3.41;
   const NIGHT_CUT = 5.16;
   const TURN = Math.PI * 2;
@@ -610,6 +616,100 @@
       g.restore();
     }
 
+    openingBall(t, bounds) {
+      const g = this.g;
+      this.intro(0, bounds);
+      const light = ease(t, .08, .58);
+      g.fillStyle = 'rgba(12,13,20,' + light + ')';
+      g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+
+      const floor = 464;
+      const landings = [1.04, 1.98, 2.54];
+      const apexes = [124, 49];
+      let x = 200, elevation, pressure = 0;
+      if (t < landings[0]) {
+        const fall = unit((t - .22) / (landings[0] - .22));
+        elevation = 185 * (1 - fall * fall);
+      } else if (t < landings[2]) {
+        const i = t < landings[1] ? 0 : 1;
+        const flight = (t - landings[i]) / (landings[i + 1] - landings[i]);
+        elevation = apexes[i] * 4 * flight * (1 - flight);
+        pressure = (i ? .18 : .29) * (1 - ease(flight, 0, .14));
+        x += Math.sin(flight * Math.PI) * (i ? -5 : 9);
+      } else {
+        const floating = ease(t, 2.58, 3.20);
+        elevation = 54 * floating;
+        pressure = .11 * (1 - ease(t, 2.54, 2.66));
+      }
+
+      const visible = ease(t, .19, .51);
+      const luna = ease(t, 2.55, 3.20);
+      const y = floor - elevation;
+      const r = mix(15, 17, luna);
+      g.save();
+      g.globalAlpha = visible;
+      const shadow = g.createRadialGradient(200, floor + 15, 1, 200, floor + 15, 54);
+      shadow.addColorStop(0, '#546edb58');
+      shadow.addColorStop(1, '#273b9f00');
+      g.save();
+      g.translate(0, (floor + 15) * .79);
+      g.scale(1, .21);
+      g.globalAlpha *= (1 - unit(elevation / 190)) * (1 - luna);
+      disc(g, 200, floor + 15, 54, shadow);
+      g.restore();
+
+      for (let i = 0; i < landings.length; i++) {
+        const ring = unit((t - landings[i]) / .71);
+        if (!ring || ring === 1) continue;
+        g.strokeStyle = '#677de3';
+        g.globalAlpha = visible * (1 - ring) ** 1.8 * (.74 - i * .20);
+        g.lineWidth = .9;
+        g.beginPath();
+        g.ellipse(200, floor + 16, 12 + ring * (104 - 18 * i), 3 + ring * 19, 0, 0, TURN);
+        g.stroke();
+      }
+      g.globalAlpha = visible * (1 - luna);
+      g.save();
+      g.translate(x, y + pressure * r);
+      g.scale(1 + pressure * 1.55, 1 - pressure);
+      const halo = g.createRadialGradient(0, 0, 2, 0, 0, 48);
+      halo.addColorStop(0, '#466aff6d');
+      halo.addColorStop(1, '#384fd500');
+      disc(g, 0, 0, 48, halo);
+      const glaze = g.createRadialGradient(-5, -8, .5, 3, 6, 24);
+      glaze.addColorStop(0, '#e0e8ff');
+      glaze.addColorStop(.21, '#bccdff');
+      glaze.addColorStop(.56, '#4a62dd');
+      glaze.addColorStop(1, '#131d63');
+      disc(g, 0, 0, r, glaze);
+      g.strokeStyle = '#aec1ff';
+      g.globalAlpha *= .56;
+      g.lineWidth = .55;
+      arc(g, 0, 0, r - .7, -2.53, .54);
+      g.stroke();
+      g.restore();
+
+      if (luna > 0) {
+        g.globalAlpha = luna;
+        const glow = g.createRadialGradient(x, y, r * .34, x, y, r * 4.35);
+        glow.addColorStop(0, '#3b55d14b');
+        glow.addColorStop(.38, '#3547a021');
+        glow.addColorStop(1, '#1d224400');
+        disc(g, x, y, r * 4.35, glow);
+        disc(g, x, y, r, '#d7dbe9');
+        g.save();
+        arc(g, x, y, r);
+        g.clip();
+        disc(g, x - r * .22, y, r * 1.06, '#101322');
+        g.restore();
+        g.strokeStyle = '#c9d2f4';
+        g.lineWidth = .66;
+        arc(g, x, y, r, -1.02, 1.15);
+        g.stroke();
+      }
+      g.restore();
+    }
+
     intro(t, bounds) {
       const g = this.g;
       const dawn = ease(t, 0, .55);
@@ -781,7 +881,7 @@
 
     draw(time, width, height, dpr = 1) {
       const g = this.g;
-      const t = Math.max(0, Math.min(time, DURATION));
+      const elapsed = Math.max(0, Math.min(time, DURATION));
       const scale = Math.min(width / WIDTH, height / HEIGHT);
       const left = (width - WIDTH * scale) / 2;
       const top = (height - HEIGHT * scale) / 2;
@@ -789,6 +889,15 @@
       g.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr);
       g.globalAlpha = 1;
 
+      if (elapsed < BALL_END) {
+        this.openingBall(elapsed, bounds);
+        return;
+      }
+
+      const next = EDIT.findIndex(([at], i) => i > 0 && elapsed <= at);
+      const [fromTime, fromFrame] = EDIT[next - 1];
+      const [toTime, toFrame] = EDIT[next];
+      const t = mix(fromFrame, toFrame, (elapsed - fromTime) / (toTime - fromTime));
       if (t < 3.14) {
         this.intro(t, bounds);
         return;

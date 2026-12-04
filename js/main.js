@@ -405,7 +405,9 @@ async function phase1_restoreUI() {
   await loadDesktopLayout()
   if (window.loadWechatAppTheme) await window.loadWechatAppTheme()
   renderDesktop()
-  if (window.loadPersonalization) await window.loadPersonalization()
+  if (window.loadPersonalization) {
+    window.loadPersonalization().catch(function(error) { console.warn('[月月] 个性化资源载入失败', error) })
+  }
 }
 
 async function phase2_loadData() {
@@ -451,8 +453,8 @@ async function injectBuiltinBeautyPresets() {
 async function phase3_services() {
   if (window.loadAndApplySettings) await window.loadAndApplySettings()
   if (window.WanWanOnline) await window.WanWanOnline.init()
-  // 注入内置美化预设（在db完全初始化之后）
-  try { await injectBuiltinBeautyPresets() } catch(e) { console.log('[beauty] inject error:', e) }
+  // Optional resources must not keep the desktop behind the opening.
+  injectBuiltinBeautyPresets().catch(function(error) { console.warn('[beauty] 注入预设失败', error) })
 }
 
 window.startWanWanApp = async function() {
@@ -462,7 +464,9 @@ window.startWanWanApp = async function() {
   await phase2_loadData()
   await phase3_services()
   if (window.WanWanMCP && window.WanWanMCP.resumePendingOAuthResult) {
-    await window.WanWanMCP.resumePendingOAuthResult()
+    Promise.resolve().then(function() {
+      return window.WanWanMCP.resumePendingOAuthResult()
+    }).catch(function(error) { console.warn('[MCP] 恢复回调失败', error) })
   }
   // 弹窗已禁用
 }
