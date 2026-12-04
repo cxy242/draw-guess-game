@@ -16,13 +16,25 @@ function record(phase,data){results.push({phase,...data});console.log(JSON.strin
  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
  if(!process.argv.includes('--games')&&!process.argv.includes('--relations')){
  const page=await context.newPage();page.on('pageerror',e=>errors.push({area:'opening',message:e.message}));
- await page.goto(origin+'/index.html');await page.waitForFunction(()=>window.YueyueOpeningHost?.player?.status==='playing');
- const start=await page.evaluate(()=>({status:YueyueOpeningHost.player.status,canvas:!!document.querySelector('#loading canvas'),video:!!document.querySelector('#loading video')}));assert.equal(start.canvas,true);assert.equal(start.video,false);record('opening-start',start);
- await page.locator('[data-act="sound"]').click();await page.waitForFunction(()=>YueyueOpeningHost.player.status==='playing'&&YueyueOpeningHost.player.sound);
- await page.locator('[data-act="pause"]').click();assert.equal(await page.evaluate(()=>YueyueOpeningHost.player.status),'paused');await page.locator('[data-act="pause"]').click();
- await page.waitForFunction(()=>YueyueOpeningHost.player.status==='ended',null,{timeout:45000});await page.screenshot({path:OUT+'/opening-finale.png'});
- await page.locator('#opening-enter').click();await page.waitForFunction(()=>!document.querySelector('#loading'));const apps=await page.locator('.app-icon,.dock-item').count();assert.ok(apps>20);record('opening-desktop',{apps,closed:await page.evaluate(()=>YueyueOpeningHost.player.status)});
- await page.setViewportSize({width:320,height:640});await page.goto(origin+'/index.html');await page.locator('#opening-enter').click();await page.waitForFunction(()=>!document.querySelector('#loading'));record('opening-small-skip',{overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)});
+ await page.goto(origin+'/index.html');
+ const canvas=page.locator('#opening-canvas');
+ await canvas.waitFor({state:'visible'});
+ const start=await page.locator('#loading').evaluate(el=>({
+   buttons:el.querySelectorAll('button').length, text:el.querySelector('button').textContent,
+   video:!!el.querySelector('video'), hit:document.elementFromPoint(4,4)?.id
+ }));
+ assert.deepEqual(start,{buttons:1,text:'',video:false,hit:'opening-enter'});record('opening-start',start);
+ await page.mouse.click(12,12);
+ await page.waitForFunction(()=>!document.querySelector('#loading'));
+ const apps=await page.locator('.app-icon,.dock-item').count();assert.ok(apps>20);record('opening-desktop',{apps});
+ await page.setViewportSize({width:320,height:640});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto(origin+'/index.html');
+ await canvas.waitFor({state:'visible'});
+ await page.screenshot({path:OUT+'/opening-finale.png'});
+ await page.mouse.click(301,610);
+ await page.waitForFunction(()=>!document.querySelector('#loading'));
+ record('opening-small-tap',{overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)});
  }
  if(!process.argv.includes('--relations')){
  const game=await context.newPage();await game.setViewportSize({width:1100,height:1100});game.on('pageerror',e=>errors.push({area:'game',message:e.message}));

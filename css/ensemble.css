@@ -1030,3 +1030,10 @@
 .ens-icon--more::before { width: 16%; height: 16%; left: 42%; top: 42%; background: currentColor; border-radius: 50%; box-shadow: -.3em 0 currentColor, .3em 0 currentColor; }
 .ens-icon--send::before { inset: 5%; background: currentColor; clip-path: polygon(100% 0, 68% 100%, 47% 57%, 0 40%, 100% 0, 47% 57%); }
 .ens-icon--spark::before { inset: 5%; background: currentColor; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+
+.ens-exit-menu .ens-exit-title { margin-bottom: 16px; color: #262321; font-size: 17px; font-weight: 600; }
+.ens-exit-menu button { width: 100%; min-height: 42px; }
+.ens-exit-menu p { margin: 4px 0 12px; color: #655f58; font-size: 12px; }
+.ens-exit-menu #exit-delete, .ens-history-delete { color: #923a34; }
+.ens-history-clickable { width: 100%; background: none; border: 0; cursor: pointer; touch-action: pan-y; }
+.ens-history-delete { width: 100%; margin-top: 8px; }

@@ -62,7 +62,7 @@
   const body=visible(clean);updates=updates.filter(x=>x&&x.status==='done'&&S(x.evidence).trim().length>=4&&!futureOnly(S(x.evidence))&&(body.includes(x.evidence)||ctx.input.includes(x.evidence))).slice(0,40);
   if(updates.length)await serial(async()=>{active(ctx.ownerUid);const old=(await root.db.config.get(pendingKey(ctx.ownerUid)))?.value||[];await root.db.config.put({key:pendingKey(ctx.ownerUid),value:[...old,{...ctx,updates}].slice(-30)});});return clean.trim();
  }
- async function ownedDialogue(table,u){const rows=await root.db[table]?.toArray()||[];if(table==='offlineChats')return rows.filter(r=>S(r.ownerUid)===S(u)&&r.mode!=='script'&&!r.deleted&&!r.isDeleted);
+ async function ownedDialogue(table,u){const rows=await root.db[table]?.toArray()||[];if(table==='offlineChats')return rows.filter(r=>S(r.ownerUid)===S(u)&&r.mode!=='script'&&!r.ensembleDraft&&!r.deleted&&!r.isDeleted);
   const chats=await root.db.chats?.toArray()||[],allowed=new Set(chats.filter(c=>S(c.ownerUid)===S(u)).map(c=>c.id));return rows.filter(r=>allowed.has(r.chatId)&&!r.deleted&&!r.isDeleted).map(r=>({...r,charId:chats.find(c=>c.id===r.chatId)?.charId}));
  }
  async function flush(u=S(root._wechatUid)){return serial(async()=>{
@@ -111,6 +111,25 @@
    page.querySelectorAll('[data-recall]').forEach(b=>b.onclick=async()=>{try{active(u);const m=await root.db.memories.get(rows[Number(b.dataset.recall)].id);if(S(m?.ownerUid)!==S(u))throw Error('记忆归属已变化');active(u);root.WanWanMemory.recallMemory(m);await root.db.memories.update(m.id,{decayPercent:80,lastRecalledAt:m.lastRecalledAt,status:m.status});await render();}catch(e){root.toast(e.message);}});
   };await render();
  }
- root.MemoryJournal={sync,entries,show,prepare,capture,flush,observe,extract,hasGroundedPending,withoutPending,futureOnly,visible,clockOf,read,forgotten,toggle,install};
+ // Called inside the encounter deletion transaction, alongside its original rows.
+ async function removeEnsembleSources(owner,rows,runs,memories) {
+  active(owner);
+  const state=await read(owner);
+  for (const item of state.items) {
+   item.links=item.links.filter(link=>!runs.has(link.runId)&&!memories.has(link.memoryId));
+   const completion=item.completion;
+   if (completion && (completion.table==='offlineChats'&&rows.has(completion.id) ||
+     runs.has(completion.runId) || memories.has(completion.memoryId))) {
+    item.status='pending';
+    delete item.completion;
+    delete item.completedAt;
+   }
+  }
+  state.items=state.items.filter(item=>item.manual || item.links.length);
+  for (const id of runs) delete state.seen['run:'+id];
+  for (const id of memories) delete state.seen['memory:'+id];
+  await root.db.config.put({key:key(owner),value:state});
+ }
+ root.MemoryJournal={removeEnsembleSources,sync,entries,show,prepare,capture,flush,observe,extract,hasGroundedPending,withoutPending,futureOnly,visible,clockOf,read,forgotten,toggle,install};
  root.document?.addEventListener('wanwan-wechat-identity-changed',()=>document.getElementById('memory-journal-page')?.remove());root.waitForDB?.().then?.(install).catch?.(()=>{});
 })(window);

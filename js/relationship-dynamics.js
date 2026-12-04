@@ -72,6 +72,7 @@
         if(charId==null&&row.direction==='incoming'&&db.smsConversations){const c=await db.smsConversations.get(row.conversationId);if(s(c?.ownerUid)!==uid)continue;charId=c.charId;}
         if(charId==null)continue;
         if(tableName==='offlineChats' && row.mode==='ensemble') {
+          if (row.ensembleDraft) continue;
           if(!root.WanWanMemory?.getEnsembleEvidence)continue;
           for(const actorId of new Set(row.presentCharIds||[])){
             const scoped=await root.WanWanMemory.getEnsembleEvidence([row],actorId,uid,root.TimeWorld?.getNow?.()??Date.now());
@@ -104,6 +105,7 @@
           if(!proof){unresolved.push(u);continue;}
           const fresh=await db[proof.table].get(proof.id);if(!fresh||fresh.deleted||!replyText(s(fresh.content||fresh.text)).includes(u.evidence))continue;
           if(proof.table==='offlineChats' && fresh.mode==='ensemble'){
+            if (fresh.ensembleDraft) continue;
             const scoped=await root.WanWanMemory?.getEnsembleEvidence?.([fresh],u.from.id,uid,root.TimeWorld?.getNow?.()??Date.now())||[];
             if(!scoped.filter(x=>(x.speakerId===undefined||x.speakerId===u.from.id)&&!/^[(（]心[)）]/.test(x.content)).map(x=>x.content).join('\n').includes(u.evidence))continue;
             const target=state.people.find(p=>key(p)===key(u.to));

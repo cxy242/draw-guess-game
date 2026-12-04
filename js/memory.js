@@ -60,6 +60,8 @@
   // --- imprint-memory dual-write helper ---
   var IMPRINT_SOURCE_MAP = { wechat: 'events', x: 'events', sms: 'events', moments: 'events', offline: 'events', manual: 'facts', offlineMeet: 'events', ensemble: 'events' }
   function syncToImprintMemory(memory) {
+    // Encounter records are deleted together with their local summaries.
+    if (memory.sourceType === 'ensemble') return;
     try {
       var content = (memory.title || '') + '\n' + (memory.content || '')
       var category = IMPRINT_SOURCE_MAP[memory.sourceType] || 'facts'

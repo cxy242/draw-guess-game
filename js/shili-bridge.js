@@ -12,7 +12,7 @@ async function ingest(db,source,row,id,ownerUid,charId){
   row=groupRow;if(row.role==='user')return {action:'skip'};
  }
  if(source==='wechat-offline'){
-  var offline=await db.offlineChats?.get(id);if(!offline)return {action:'skip'};
+  var offline=await db.offlineChats?.get(id);if(!offline||offline.ensembleDraft||offline.deleted||offline.isDeleted)return {action:'skip'};
   if(String(offline.ownerUid)!==String(ownerUid)||(offline.mode==='ensemble'?!(offline.participantIds||[]).some(function(id){return String(id)===String(charId);}):String(offline.charId)!==String(charId)))throw Error('线下剧情归属不匹配');
   row=offline;if(row.role==='user')return {action:'skip'};
  }

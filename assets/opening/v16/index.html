@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=720,height=1548">
+  <link rel="icon" href="data:,">
+  <title>月月小手机 · Atlas Lunae</title>
+  <style>
+    html, body { width: 720px; height: 1548px; margin: 0; overflow: hidden; background: #101119; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <main id="atlas-lunae" data-composition-id="atlas-lunae" data-start="0" data-duration="8.8"
+    data-width="720" data-height="1548" data-fps="30" aria-label="月月小手机开屏">
+    <canvas class="clip" id="atlas-picture" data-start="0" data-duration="8.8" data-track-index="0"
+      width="720" height="1548" data-layout-allow-overflow aria-hidden="true"></canvas>
+    <audio id="atlas-sound" src="atlas-lunae.mp3" data-start="0" data-duration="8.8" data-track-index="1"></audio>
+  </main>
+  <script src="scene.js"></script>
+  <script>
+    const canvas = document.getElementById('atlas-picture');
+    const atlas = YueyueAtlas.createScene(canvas.getContext('2d', { alpha: false }));
+    let position = 0;
+    const timeline = {
+      duration: () => YueyueAtlas.duration,
+      totalDuration: () => YueyueAtlas.duration,
+      pause() { return this; },
+      seek(seconds) {
+        if (seconds === undefined) return position;
+        position = seconds;
+        atlas.draw(seconds, canvas.width, canvas.height);
+        return this;
+      }
+    };
+    window.__timelines = window.__timelines || {};
+    window.__timelines['atlas-lunae'] = timeline;
+    timeline.seek(0);
+  </script>
+</body>
+</html>

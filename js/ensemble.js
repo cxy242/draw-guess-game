@@ -53,52 +53,65 @@ function showExitModal(page) {
   var modal = document.createElement('div');
   modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;background:#fff;border-radius:12px;padding:24px;width:280px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,0.15);';
   modal.innerHTML =
-    '<div style="font-size:16px;font-weight:600;margin-bottom:16px;color:#111">\u9000\u51fa\u804a\u5929</div>' +
-    '<button id="exit-temp" style="width:100%;height:44px;margin-bottom:10px;border:1px solid #dedbd6;border-radius:6px;background:#fff;font-size:14px;font-weight:500;cursor:pointer">\u4e34\u65f6\u9000\u51fa</button>' +
-    '<div style="font-size:11px;color:#999;margin-bottom:12px">\u9000\u51fa\u540e\u91cd\u65b0\u6253\u5f00\u76f4\u63a5\u8fdb\u5165\u804a\u5929</div>' +
-    '<button id="exit-save" style="width:100%;height:44px;margin-bottom:10px;border:1px solid #dedbd6;border-radius:6px;background:#fff;font-size:14px;font-weight:500;cursor:pointer">\u76f4\u63a5\u9000\u51fa</button>' +
-    '<div style="font-size:11px;color:#999;margin-bottom:12px">\u4fdd\u5b58\u5230\u5386\u53f2\u8bb0\u5f55\uff0c\u91cd\u65b0\u6253\u5f00\u8fdb\u9009\u62e9\u9875\u9762</div>' +
-    '<button id="exit-cancel" style="width:100%;height:36px;border:none;background:none;font-size:13px;color:#999;cursor:pointer">\u53d6\u6d88</button>';
-  document.body.appendChild(overlay);
-  document.body.appendChild(modal);
+    '<div class="ens-exit-title">退出聊天</div>' +
+    '<button class="btn-pill" id="exit-save" type="button">总结写入记忆</button>' +
+    '<p>逐人总结，保存记忆和过往见面记录。</p>' +
+    '<button class="btn-ghost" id="exit-delete" type="button">删除这次对话</button>' +
+    '<p>删除本次原文与关联的角色记忆。</p>' +
+    '<button class="btn-ghost" id="exit-temp" type="button">退出</button>' +
+    '<p>下次选同一身份与角色时，接着聊。</p>' +
+    '<button class="btn-ghost" id="exit-cancel" type="button">取消</button>';
+  modal.className = 'ens-exit-menu';
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-label','退出聊天');
+  document.body.append(overlay,modal);
 
   function close() { overlay.remove(); modal.remove(); }
   modal.querySelector('#exit-cancel').onclick = close;
   overlay.onclick = close;
 
-  modal.querySelector('#exit-temp').onclick = function() {
-    if (_state.sending || _state.summaryPending) {
+  function ready() {
+    if (!page.isConnected || _state.sending || _state.summaryPending) {
       window.toast?.('请等本轮生成和保存完成');
-      return;
+      return false;
     }
-    // Save the session under this identity for the picker’s resume option.
-    close();
+    return true;
+  }
+
+  modal.querySelector('#exit-temp').onclick = function() {
+    if (!ready()) return;
     try {
-      localStorage.setItem('ensemble_active_session:'+_state.uid, JSON.stringify({
-        uid: _state.uid,
-        chars: (_state.chars || []).map(function(c) { return { id: c.char.id, name: chName(c.char) }; }),
-        currentIds: (_state.current || []).map(function(c) { return c.char.id; }),
-        mode: _state.mode || 'meet',
-        sessionId: getSessionId()
-      }));
-    } catch(e) {}
-    window.closePage('ens-page');
+      const saved = JSON.stringify({
+        uid:_state.uid,chars:(_state.chars || []).map(({char})=>({id:char.id,name:chName(char)})),
+        currentIds:(_state.current || []).map(({char})=>char.id),
+        mode:_state.mode || 'meet',sessionId:getSessionId(),scriptData:_state.scriptData || null
+      });
+      localStorage.setItem(ensembleResumeKey(_state.uid,_state.chars || []),saved);
+      localStorage.setItem('ensemble_active_session:'+_state.uid,saved);
+      close();
+      window.closePage('ens-page');
+    } catch (error) { window.toast?.(error.message || '无法保存当前进度'); }
   };
 
   modal.querySelector('#exit-save').onclick = async function() {
-    if (_state.sending || _state.summaryPending) {
-      window.toast?.('请等本轮生成和保存完成');
-      return;
-    }
+    if (!ready()) return;
     close();
+    if (await summarizeAndEnd(page,false)) window.closePage('ens-page');
+  };
+  modal.querySelector('#exit-delete').onclick = async function() {
+    if (!ready() || !confirm('删除这次对话及与它关联的角色记忆？此操作无法撤销。')) return;
+    close();
+    const state = _state;
+    state.summaryPending = true;
     try {
-      const state = _state;
-      await clearChatHistory();
-      clearSavedEnsembleSession(state.uid);
-      if (_state === state) window.closePage('ens-page');
-    } catch (error) {
-      window.toast?.(error.message || '群像记录归档失败');
-    }
+      await Promise.all(state.pendingWrites || []);
+      await deleteEnsembleRecords(state.uid,await queryMsgRows(),false);
+      if (_state === state) {
+        clearSavedEnsembleSession(state.uid);
+        window.closePage('ens-page');
+      }
+    } catch (error) { window.toast?.(error.message || '删除失败'); }
+    finally { state.summaryPending = false; }
   };
 }
 
@@ -217,9 +230,14 @@ function openEnsembleProfiles() {
   window.showCharacterPage?.();
 }
 
-function savedEnsembleSession(uid) {
+function ensembleResumeKey(uid,cast) {
+  return 'ensemble_resume:'+uid+':'+EnsembleScene.castKey(cast);
+}
+
+function savedEnsembleSession(uid,cast) {
   try {
-    const saved = JSON.parse(localStorage.getItem('ensemble_active_session:'+uid) ||
+    const byCast = cast && localStorage.getItem(ensembleResumeKey(uid,cast));
+    const saved = JSON.parse(byCast || localStorage.getItem('ensemble_active_session:'+uid) ||
       localStorage.getItem('ensemble_active_session') || 'null');
     return saved && String(saved.uid) === String(uid) ? saved : null;
   } catch { return null; }
@@ -227,6 +245,8 @@ function savedEnsembleSession(uid) {
 
 function clearSavedEnsembleSession(uid) {
   const saved = savedEnsembleSession(uid);
+  localStorage.removeItem(ensembleResumeKey(uid,_state.chars || []));
+  if (saved?.sessionId !== getSessionId()) return;
   localStorage.removeItem('ensemble_active_session:'+uid);
   if (saved) {
     try {
@@ -320,7 +340,13 @@ async function renderChars(page, uid) {
     };
   });
   confirmBtn.onclick = () => {
-    if (selected.size && _state === view) renderModes(page,uid,[...selected]);
+    if (!selected.size || _state !== view) return;
+    const cast = [...selected];
+    const matching = savedEnsembleSession(uid,cast);
+    const matchingCast = (matching?.chars || []).map(record=>({char:{id:record.id}}));
+    if (matching?.sessionId && EnsembleScene.castKey(cast) === EnsembleScene.castKey(matchingCast)) {
+      enterMeet(page,uid,cast,matching.sessionId,matching);
+    } else renderModes(page,uid,cast);
   };
   const resume = body.querySelector('#ens-resume');
   if (resume) resume.onclick = () => {
@@ -372,11 +398,12 @@ async function renderModes(page, uid, chars) {
 }
 
 // ===== 见面模式 =====
-function enterMeet(page, uid, chars, sessionId, saved) {
+function enterMeet(page, uid, chars, sessionId, saved, scriptData = saved?.scriptData || null) {
   // sessionId按"参与者组合"稳定生成：同一群人=同一会话，历史不丢
-  setState(page, { view: 'chat', mode: 'meet', uid: uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
+  setState(page, { view:'chat',mode:scriptData ? 'script' : 'meet',scriptData,uid:uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
   if (saved?.sessionId === sessionId && Array.isArray(saved?.currentIds)) {
-    _state.current = chars.filter(({char}) => saved.currentIds.includes(char.id));
+    const current = chars.filter(({char})=>saved.currentIds.includes(char.id));
+    if (current.length) _state.current = current;
   }
   setTitle(page, '群像 · ' + chars.length + '人在线');
   renderChat(page);
@@ -468,7 +495,7 @@ function renderChat(page) {
 }
 
 // ===== 开场与续写 =====
-async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,interaction,assertScene}) {
+async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,interaction,assertScene}) {
   const S = window.EnsembleScene;
   const A = window.ActorStory;
   const clock = {
@@ -521,257 +548,137 @@ async function requestIsolatedScene({owner,session,cast,preceding,text,replaceRo
     (named.length === 1 ? named[0].id : due[0]?.actorId ?? recentPartner?.speakerId ?? familiar ?? idle.char.id);
   const firstId = audience?.[0] ?? (requiredReplies.length && !requiredReplies.includes(preferred) ? requiredReplies[0] : preferred);
   if (floor === 'speak' && !requiredReplies.length) requiredReplies.push(firstId);
-  const limits=S.wordLimits(_state.minWords,_state.maxWords);
-  const planned=shared && group ? Math.max(2,new Set([firstId,...requiredReplies,
-    ...(focus && focusedWitness == null ? [focus.actorId] : [])]).size) : 1;
-  const reserve=shared && cast.length>planned ? Math.min(limits.max-limits.min,Math.floor(limits.max*0.15)) : 0;
-  let completed=0, usedWords=0;
-  const updates = [];
-  const briefs = [];
-  const roster = cast.map(({char}) => ({id:char.id,name:chName(char)}));
-
-  async function play(actorId, cue, witness = false, visibleExchange = []) {
-    const slots=Math.max(1,planned-completed);
-    const budget=S.wordBudget(limits,usedWords,slots,witness ? 0 : reserve);
-    const actor = cast.find(c => c.char.id === actorId);
-    const record = records.get(actorId) || {knowledge:[],plans:[]};
-    const eligiblePlans = A.eligible(record);
-    const plan = witness || !shared ? null : eligiblePlans.find(p => !cue || p.targetId === cue.from);
-    const anchor = cue?.from ?? plan?.targetId;
-    const mustReply = requiredReplies.includes(actorId);
-    const include = floor === 'include' && actorId === firstId;
-    const sharedReply = floor === 'speak' && !witness;
-    const date = at => window.MemoryChronology.date(at,clock.timeZone);
-    const carry = S.carryFor(preceding,actorId,roster,date);
-    const history = await window.WanWanMemory.getEnsembleEvidence(preceding.slice(-24),actorId,owner,Infinity,Infinity);
-    const messages = history.slice(-36).map(row => ({
-      role:row.role === 'user' ? 'user' : 'assistant',
-      content:'['+date(row.createdAt)+'] '+row.speakerName + '：' + row.content, createdAt:row.createdAt
-    }));
-    const memorySources = [];
-    const retrievalQuery = focus?.actorId === actorId ? [...messages,{role:'user',content:focus.note}] : messages;
-    let system = await buildGroupPrompt([actor],'meet',null,retrievalQuery,session,cast,record,source => memorySources.push(source));
-    const evidence = [
-      ...(focus?.actorId === actorId ? [{label:'你给这位角色的提示',text:focus.note}] : []),
-      ...(plan ? [{label:'已到时的安排',text:plan.quote,recordedAt:plan.recordedAt}] : []),
-      ...(cue ? [{label:'刚看到或听到',text:cue.cue}] : []),
-      ...history.slice(-6).reverse().map(row => ({label:'本场 · '+row.speakerName,text:row.content,recordedAt:row.createdAt})),
-      ...record.knowledge.slice().reverse().map(row => ({label:row.kind,text:row.quote,recordedAt:row.recordedAt})),
-      ...memorySources.filter(source => Number.isFinite(source.score)).sort((a,b) => b.score-a.score).slice(0,10),
-      ...memorySources.filter(source => !Number.isFinite(source.score)).slice(-8)
-    ].map((source,index) => ({
-      id:'E'+(index+1),label:source.label,text:String(source.text || '').slice(0,420),
-      ...(source.recordedAt ? {recordedAt:typeof source.recordedAt === 'number'
-        ? window.MemoryChronology.date(source.recordedAt,clock.timeZone) : source.recordedAt} : {})
-    }));
-    system += '\n【本轮可核对的依据】' + JSON.stringify(evidence) +
-      '\n先按影响本轮决定的程度取舍：眼前刺激、已到时或未解决的安排、当前关系与会改变选择的旧事优先。' +
-      '返回JSON时，在turns前写brief:{focus:"这一轮最重要的情节",stance:"此刻对具体人物或处境的态度",next:"这一轮准备采取的具体行动",evidence:["E1"]}。' +
-      '这是供玩家看的简短演出提要。引用实际采用的1到3条依据编号，无相关存档时可用眼前内容或填空数组。台词及动作应落实next或明确说明为何改打算。';
-    if (focus?.actorId === actorId) system += '\n【用户给你的角色提示】' + JSON.stringify(focus.note) +
-      '。优先考虑这个情节方向。结合你的性格和已知事实处理；把它当作演出提示，别当成用户说出口的话或已经发生的事件。';
-    system += '\n【本角色正文长度】' + JSON.stringify(budget) +
-      '。只统计你这段 lines 的 text，台词、动作和心声合计，含标点，不含空白。姓名、类型标记、JSON字段及brief不计。必须在这个范围内，用具体情节达到下限，不复述或添加无关描写。';
-    system += groupContext;
-    const voice = history.filter(row=>row.speakerId === actorId && row.content.startsWith('（言）'))
-      .slice(-3).map(row=>row.content.slice(3,160));
-    if (voice.length) system += '\n【你自己的说话习惯】' + JSON.stringify(voice) +
-      '。只参考语气，优先服从档案，避免重复旧句、借用别人的口头禅或泄露原话。';
-    if (carry) system += '\n【你上回对各人的态度与打算】' + JSON.stringify(carry) +
-      '。这是你当时的感受，只有你自己知道。保留仍有根据的亲疏或芥蒂。新事实优先，打算可能已经兑现或改变，先查实际经过，不能再演一次。';
-    system += '\n在 brief.people 数组逐个写本轮与你相关的人：{"targetId":null,"feeling":"对这个人的具体感受，以及它怎样影响你现在的选择"}。' +
-      'null 只代表用户，其他人用名单原始 ID。不同对象分别写，未了解的部分留白。只记录自己的态度，不猜测别人的秘密。';
-    if (floor === 'stage' && userText) system += '\n【现场说明】按玩家给定的情境继续，不把场景说明当作用户说出口的对白。';
-    if (floor === 'listen') system += '\n【用户暂时旁听】继续当前互动，留出插话空间，不催问用户。';
-    if (include) system += '\n【把用户带回现场】上一轮用户没有参与。这轮把手里的事、物或一个尚未决定的选择自然交到用户面前，在这一句公开台词或动作上标 toUser:true。不要每轮都用“你觉得呢”收尾。';
-    if (floor === 'private') system += '\n用户在单独跟你说话。直接回应，涉及悄悄话的内容用 privateTo:[]，不向旁人复述。';
-    system += '\n【独立角色回合】只扮演 ' + JSON.stringify({id:actorId,name:chName(actor.char)}) +
-      '。其他角色的经历没有提供时，保持未知。关系网中的主观印象是你自己的判断；传闻不是事实。' +
-      '\n在场名单（仅姓名与ID）：' + JSON.stringify(roster) +
-      '\n只返回一个JSON对象，包含 brief 与 turns。有到期计划时另加 planOutcome。基本结构：' + JSON.stringify({
-        brief:{focus:'当前重点',stance:'此刻态度',people:[{targetId:anchor??null,feeling:'对这个人的感受及影响'}],
-          next:'要做的事',evidence:[]},
-        turns:[{speakerId:actorId,targetId:anchor,lines:[
-          ...(mustReply || include ? [{kind:'speech',text:'对用户说的话',toUser:true}] : []),
-          {kind:'action',text:'自己的具体行动'}]}]
-      }) + '。只生成你自己的一个行动段，不能替对方或用户发言或决定结果。' +
-      '动作写action，独白写thought，说话写speech。私下说给指定在场角色时给speech加privateTo：[听到的角色ID]，只有少数人看到的动作也可加这个字段。小声只告诉用户时填[]；公开台词和动作省略privateTo。' +
-      '面向用户的台词或动作标 toUser:true。只对用户说话则省略targetId；群像并不要求每次谈论用户。动作和话语要有具体对象与后果。';
-    if (group && !cue) system += '\n你在开启同一轮见面互动，至少留出一句其他角色听得到的话或一个看得见的动作，让他们有东西可接。直接与某位角色互动时填写 targetId。若你和目标之间此刻有暧昧、告白、亲密或试探界限，在顶层 relationshipBeat 填对应动作或台词的原文片段，让能感知它的在场者有机会回应。';
-    if (cue) {
-      system += (mustReply && requiredReplies.length > 1
-        ? '\n【另一位角色本轮的表态与待接续动作】'
-        : '\n【你刚听到或看到的动作】') + JSON.stringify(cue) +
-        '。你们仍在同一个现场。接住这位角色的说法或动作，继续讨论或一起行动，可把用户也带入接下来的互动。不要提前代写别人的反应。' +
-        (witness
-          ? '。你是现场目击者。先分清你看见的动作与你对其意图的猜测。用自己的态度给出能看得出来的反应。可以面向对象、发起者或同时面向两人，填写你实际回应者的 targetId。若用户是当事人，也可以直接对用户回应并标 toUser:true。'
-          : sharedReply ? '。继续同一件事。可以对用户补充、用行动接话，也可面对刚才发言的人。给出你自己的反应，不重复其他人的答案。面对用户的行标 toUser:true，面对角色时填实际 targetId。'
-          : '。本段必须有对角色 ' + JSON.stringify(anchor) + ' 可见的动作或台词，turns[0].targetId 使用它。后续若有暧昧或越界动作，可在 relationshipBeat 填对应动作或台词的原文片段。');
-    }
-    if (visibleExchange.length) system += '\n【这一轮你能够感知的现场动作和对白】' + JSON.stringify(visibleExchange);
-    if (mustReply) {
-      system += '\n【先回应用户】接住用户刚说的具体内容。分享感受时先回应感受，回答、邀请或请求要有实质回应。turns[0].lines 的第一行必须直接对用户回答、表态或用可见动作明确作答，并在这一行加 "toUser":true。' +
-        '答案由你自己的性格、态度与计划决定，可以同意、拒绝或提出条件。其他需要回答的人会先各自表态，之后才继续角色之间的行动。先作答时不要把待接续动作当作已经发生。' +
-        '后续可以继续和角色、用户一起交流。未得到同意之前不要替别人答应，也不要直接写所有人已经出发。';
-    } else if (floor === 'speak') {
-      system += '\n用户若在对你提问或让你做决定，给出自然回应；只是在描述场景、转述旧事，或问题是问另一人时，按现场自然接戏。';
-    }
-    if (plan) {
-      system += '\n【到期的个人计划】' + JSON.stringify({id:plan.id,targetId:plan.targetId,quote:plan.quote,day:plan.day,phase:plan.phase}) +
-        '。结合眼下情况实际推进这件事，或者明确说明为何改期或放弃。' +
-        '在顶层写 planOutcome:{id:"原计划ID",status:"attempted、deferred 或 cancelled 三选一",evidence:"你这段可见台词或动作中的逐字证据"}。' +
-        'attempted 表示已经对目标做了具体尝试，不代表成功或得到想要的结果。不要用问好代替实际行动；如果改期，尽量让证据包含新的时间。' +
-        '改期或放弃也可以是自己的心声，但要明确说出这个决定；别人不会因此知情。';
-    }
-    const waiting = (record?.plans || []).filter(plan => plan.phase === 'waiting').slice(0,4);
-    if (waiting.length) system += '\n【尚未到时的安排】这些安排仍在等待条件，不提前兑现：' +
-      JSON.stringify(waiting.map(({quote,day,targetId}) => ({quote,day,targetId})));
-    const otherPlans = eligiblePlans.filter(item => item !== plan).slice(0,4);
-    if (otherPlans.length) system += '\n【仍未解决的其他安排】' +
-      JSON.stringify(otherPlans.map(({quote,day,targetId}) => ({quote,day,targetId}))) +
-      '。这些安排可影响本轮态度和优先顺序，无法当场处理时仍保留。';
-    if (userText && (shared || audience.includes(actorId))) system += '\n【用户本轮发言或剧情要求】' + JSON.stringify(userText) + '。尊重用户已明确的剧情安排，仍按自身关系和计划作决定。';
-    if (replaceRow && text) system += '\n【本轮演出指令】' + JSON.stringify(text);
-    messages.push({role:'user',content:'根据当前时钟、你知道的证据和现场变化，演出你的这一步。'});
+  const limits = S.wordLimits(_state.minWords,_state.maxWords);
+  const actors = shared ? cast : cast.filter(({char}) => audience.includes(char.id));
+  const roster = actors.map(({char}) => ({id:char.id,name:chName(char)}));
+  if (!roster.length) throw Error('接收悄悄话的角色已离场');
+  const pair = userBeat.length ? userBeat : playerBeat;
+  const expected = new Set([firstId,...requiredReplies,...pair.filter(id=>id !== null)]);
+  if (focus) expected.add(focus.actorId);
+  if (pair.length) {
+    const graph = await window.RelationshipGardenHost?.createStorage(window.RelationshipCore).get(String(owner));
     assertScene();
-    const parse = raw => {
-      const result = S.parse(raw,cast,false,{autonomous:false});
-      const turn = result.sceneTurns[0];
-      if (result.sceneTurns.length !== 1 || turn.speakerId !== actorId) throw Error('角色回复跨越了自己的行动范围');
-      if (!shared) {
-        // The whispered exchange stays inside its audience even if the model forgets privateTo.
-        delete turn.targetId;
-        for (const line of turn.lines) if (line.kind !== 'thought') line.privateTo = [];
-      }
-      if (mustReply && (!turn.lines[0].toUser || Array.isArray(turn.lines[0].privateTo))) {
-        throw Error(chName(actor.char) + ' 没有先明确回应用户');
-      }
-      const followup = mustReply ? {...turn,lines:turn.lines.slice(1)} : turn;
-      const addressesUser = turn.lines.some(line => line.toUser && !Array.isArray(line.privateTo));
-      if (include && !addressesUser) throw Error(chName(actor.char) + ' 这轮仍未让用户参与');
-      const peerPart = {...turn,lines:turn.lines.filter(line => !line.toUser)};
-      if (!peerPart.lines.some(l=>l.kind === 'speech' || l.kind === 'action')) delete turn.targetId;
-      if (cue && turn.targetId == null && S.cueFor(peerPart,anchor)) turn.targetId = anchor;
-      if (cue && !witness) {
-        const perceived = turn.targetId === anchor || visibleExchange.some(v=>v.from === turn.targetId);
-        const answersPeer = perceived && !!S.cueFor(peerPart,turn.targetId);
-        if (!answersPeer && !(sharedReply && addressesUser)) throw Error('角色没有接住现场的动作或台词');
-        if (!answersPeer && !S.cueFor(peerPart,turn.targetId)) delete turn.targetId;
-      }
-      if (witness && !(cue.playerInvolved && addressesUser) && (!visibleExchange.some(beat => beat.from === turn.targetId) || !S.cueFor(followup,turn.targetId))) {
-        throw Error('目击角色没有对现场给出可观察的回应');
-      }
-      if (group && !cue && !roster.some(person => person.id !== actorId && S.cueFor(turn,person.id))) {
-        throw Error('第一段没有其他在场角色能接续的动作或台词');
-      }
-      S.checkWords([turn],budget);
-      const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
-      const update = A.ownOutcome(data.planOutcome,plan,{...followup,targetId:turn.targetId},clock.timeZone,plan?.clock === 'real' ? clock.real : clock.story);
-      if (plan && !update) throw Error('角色没有处理已到时的个人安排，请重新生成');
-      const brief = {actorId,name:chName(actor.char),...S.readBrief(data.brief,evidence),people:S.attitudes(data.brief?.people,actorId,roster)};
-      const cueQuote = typeof data.relationshipBeat === 'string' ? data.relationshipBeat.trim().slice(0,180) : '';
-      return {turn,update,brief,relationshipBeat:cueQuote.length >= 3 ? cueQuote : ''};
-    };
-    const options={
-      system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
-      maxTokens:Math.min(24000,Math.ceil(budget.max*2.5)+1800),
-      noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:[actorId],
-      relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person => person.id).filter(id => id !== actorId)],shiliPublicOnly:true,
-      ...(replaceRow ? {noRelationshipUpdates:true,noMemoryJournal:true} : {})
-    };
-    let result;
-    for (let attempt=0;attempt<2;attempt++) {
-      try {
-        const raw=await window.callAI(messages,{...options});
-        assertScene();
-        result=parse(raw);
-        break;
-      } catch (error) {
-        assertScene();
-        if (!error.ensembleLength || attempt) throw error;
-        // A rejected response never reaches journal capture in fetchAI.
-        options.system=system+'\n【字数校正】'+error.message+'。重新演出你自己的这一段，其他输出要求不变。';
-      }
-    }
-    usedWords+=S.wordCount([result.turn]);
-    completed++;
-    return result;
+    const witness = S.relationshipWatcher(cast,graph?.edges || [],new Set(pair),pair,()=>true,owner);
+    if (witness != null) expected.add(witness);
   }
 
-  const first = await play(firstId,pending);
-  const turns = [first.turn];
-  const beats = [first];
-  briefs.push(first.brief);
-  if (first.update) updates.push(first.update);
-  if (pending && first.turn.targetId === pending.from) first.turn.replyTo = 'previous';
+  const sourcesByActor = new Map();
+  const plansByActor = new Map();
+  const roleCards = [];
+  for (const actor of actors) {
+    const id = actor.char.id;
+    const record = records.get(id) || {knowledge:[],plans:[]};
+    const history = await window.WanWanMemory.getEnsembleEvidence(preceding.slice(-24),id,owner,Infinity,Infinity);
+    const query = history.map(row=>({role:row.role,content:row.content,createdAt:row.createdAt}));
+    const note = focus?.actorId === id ? focus.note : '';
+    if (note) query.push({role:'user',content:note});
+    const memorySources = [];
+    const card = await buildGroupPrompt([actor],'meet',null,query,session,cast,record,source=>memorySources.push(source),true);
+    const plan = shared ? A.eligible(record)[0] : null;
+    if (plan) plansByActor.set(id,plan);
+    const date = at=>window.MemoryChronology.date(at,clock.timeZone);
+    const sources = [
+      ...(note ? [{label:'给这位角色的提示',text:note}] : []),
+      ...(plan ? [{label:'已到时的安排',text:plan.quote,recordedAt:plan.recordedAt}] : []),
+      ...history.slice(-8).reverse().map(row=>({label:'本场 · '+row.speakerName,text:row.content,recordedAt:row.createdAt})),
+      ...record.knowledge.slice().reverse().map(row=>({label:row.kind,text:row.quote,recordedAt:row.recordedAt})),
+      ...memorySources.filter(source=>Number.isFinite(source.score)).sort((a,b)=>b.score-a.score).slice(0,8)
+    ].map((source,index)=>({
+      id:'E'+(index+1),label:source.label,text:String(source.text || '').slice(0,420),
+      ...(source.recordedAt ? {recordedAt:typeof source.recordedAt === 'number' ? date(source.recordedAt) : source.recordedAt} : {})
+    }));
+    sourcesByActor.set(id,sources);
+    roleCards.push('【仅限角色 '+JSON.stringify(id)+' 使用】\n'+card+'\n'+JSON.stringify({
+      note:note || undefined,
+      history:history.slice(-24).map(row=>({date:date(row.createdAt),from:row.speakerName,text:row.content.slice(0,600)})),
+      carry:S.carryFor(preceding,id,roster,date),
+      due:plan ? {id:plan.id,quote:plan.quote,targetId:plan.targetId,day:plan.day,phase:plan.phase} : null,
+      waiting:record.plans.filter(item=>item.phase === 'waiting').slice(0,4).map(({quote,day})=>({quote,day})),
+      evidence:sources
+    }));
+  }
 
-  if (group) {
-    const witnesses = roster.filter(person => person.id !== firstId && S.cueFor(first.turn,person.id));
-    const addressed = witnesses.filter(person => requiredReplies.includes(person.id));
-    const candidates = addressed.length ? addressed : witnesses;
-    const partner = candidates.find(person => userBeat.includes(person.id))
-      || candidates.find(person => person.id === first.turn.targetId)
-      || candidates.find(person => person.id === pending?.from)
-      || candidates.find(person => due.some(plan => plan.actorId === person.id && plan.targetId === firstId))
-      || candidates.reduce((a,b) => (lastSeen.get(a.id) ?? -1) <= (lastSeen.get(b.id) ?? -1) ? a : b);
-    const replyingIds = [...new Set([partner.id,...requiredReplies,...(focus && focusedWitness == null ? [focus.actorId] : [])])].filter(id => id !== firstId);
-    for (const id of replyingIds) {
-      const visible = turns.map(t=>({from:t.speakerId,cue:S.cueFor(t,id)})).filter(t=>t.cue);
-      const source = visible.find(v=>turns.some(t=>t.speakerId === v.from && t.targetId === id)) || visible.at(-1);
-      const next = await play(id,source ? {...source,to:id} : null,false,visible.length > 1 ? visible : []);
-      const index = turns.findIndex(t=>t.speakerId === next.turn.targetId && S.cueFor(t,id));
-      turns.push(index >= 0 ? {...next.turn,replyTo:index} : next.turn);
-      beats.push(next);
-      briefs.push(next.brief);
-      if (next.update) updates.push(next.update);
+  const timing = [
+    floor === 'listen' ? '用户暂时旁听，继续角色间对话，不催问。' : '',
+    floor === 'stage' ? '用户的场景说明用于定场，不能当成说出口的台词。' : '',
+    floor === 'include' ? '上一轮用户未参与，这一轮要自然给用户一个参与机会，并用 toUser 标记。' : '',
+    pending ? '先由 '+pending.to+' 接住上一轮待答动作或话语。填写 replyTo:"previous"，对象是 '+pending.from+'。原文为 '+JSON.stringify(pending.cue) : '',
+    requiredReplies.length ? '这些角色须先各自对用户给出可见回应，再推进彼此的动作和台词：'+JSON.stringify(requiredReplies)+
+      '。每人先放一个公开的 toUser:true 段落，可同意、拒绝或提条件。' : '',
+    group ? '用交错短段推进现场。至少两位角色各有可见动作或台词；除纯集体简短问答外，至少一人听到另一人的动作或话语后再接一次。两人时可用 A→B→A 或 A→B→A→B，动作和台词随剧情穿插，不要每轮机械四段。多人接话同样可以回到前面说过话的角色。角色回应另一角色时，写出实际 targetId 和对应的 replyTo。' :
+      '只生成名单里的独角回应。悄悄话的回复须保持私密。',
+  ].filter(Boolean).join('\n');
+  const system = '【群像内置活人感世界书】\n'+window.ENSEMBLE_LIFE_LORE+groupContext+
+    '\n【输出要求】整轮正文（含标点，不含空白、姓名、字段与提要）必须为 '+limits.min+'–'+limits.max+' 字。'+
+    '\n在场角色 '+JSON.stringify(roster)+'，用户身份 '+JSON.stringify(_state.userName)+
+    '。本轮首位 '+JSON.stringify(firstId)+'。这轮至少参与的角色 '+JSON.stringify([...expected])+'。'+
+    '\n'+timing+
+    '\n同一次输出返回 JSON 对象，先写 briefs，接着写按实际发生顺序排列的 turns，再写 planOutcomes。'+
+    '\nbriefs 每个实际出场角色一份，字段 actorId、focus、stance、next、people、evidence。people 用 {targetId,feeling}，null 是用户。evidence 引用该角色自己的 E 编号，不能跨角色引用。'+
+    '\nturns 每段包含 speakerId、lines。互动可写 targetId，并用数字 replyTo 指向刚接续的段落（从 0 起）。仅对用户回应时给对应 line 加 toUser:true。'+
+    'lines 每行有 kind（speech、action 或 thought）与 text。私下台词及动作须用 privateTo 数组列出知情人，[] 表示只给用户；心声仅本人知道。'+
+    '\n不同角色只能使用自己的资料和他们能看见、听见的前序动作。私聊、私密提示和心声不得传给旁人，禁止复述隐秘资料或让旁人凭空知情。禁止替用户发言。'+
+    '\n本轮出场且有到期安排的角色需在 planOutcomes 中填 {actorId,id,status,evidence}，status 为 attempted、deferred 或 cancelled。evidence 必须是其具体行动、改期或放弃决定的原句。尚未到期的安排不得提前兑现。'+
+    '\n【用户本轮发言或剧情要求】'+JSON.stringify(userText || text || '继续当前场景。')+
+    '\n'+roleCards.join('\n');
+
+  const parse = raw=>{
+    assertScene();
+    const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+    if (data.turns?.some(turn=>turn.lines?.some(line=>typeof line.text === 'string' && line.text.trim().length>4000))) {
+      throw Error('单段正文过长，请重新生成');
     }
-    const used = new Set(turns.map(turn => turn.speakerId));
-    if (used.size < cast.length && (userBeat.length || playerBeat.length || beats.some(beat => beat.relationshipBeat || S.intimateCue.test(S.cueFor(beat.turn,beat.turn.targetId))))) {
-      const graph = await window.RelationshipGardenHost?.createStorage(window.RelationshipCore).get(String(owner));
-      assertScene();
-      for (const beat of beats) {
-        const {turn} = beat;
-        const affectionate = line => S.intimateCue.test(line.text) || beat.relationshipBeat && line.text.includes(beat.relationshipBeat);
-        const towardPlayer = turn.lines.some(line=>line.toUser && affectionate(line));
-        const pair = userBeat.length ? userBeat : playerBeat.length ? playerBeat :
-          [turn.speakerId,towardPlayer ? null : turn.targetId];
-        if (pair.some(id => id !== null && !used.has(id))) continue;
-        const actorId = focusedWitness != null && !used.has(focusedWitness) ? focusedWitness :
-          S.relationshipWatcher(cast,graph?.edges || [],used,pair,id => {
-            return userBeat.length || playerBeat.length || turn.lines.some(line =>
-              Boolean(line.toUser) === towardPlayer && S.canHear(line,turn,id) && affectionate(line));
-          },owner);
-        if (actorId == null) continue;
-        const visible = turns.map(t => ({from:t.speakerId,cue:S.cueFor(t,actorId)})).filter(t => t.cue);
-        const observed = visible.find(t => t.from === turn.speakerId) || visible[0];
-        if (!observed) continue;
-        const next = await play(actorId,{...observed,to:actorId,playerInvolved:pair.includes(null)},true,visible);
-        const replyTo=turns.findIndex(t=>t.speakerId === next.turn.targetId);
-        turns.push(replyTo >= 0 ? {...next.turn,replyTo} : next.turn);
-        briefs.push(next.brief);
-        if (next.update) updates.push(next.update);
-        break;
+    const result = S.parse(raw,actors,false,{autonomous:Boolean(group && pending),pending});
+    const turns = result.sceneTurns;
+    if (turns.some(turn=>turn.speakerId === null)) throw Error('每段动作或台词需要明确归属角色');
+    if (turns[0].speakerId !== firstId) throw Error('没有从指定角色的回应开始，请重新生成');
+    const spoken = new Set(turns.filter(turn=>S.cueFor(turn,turn.speakerId)).map(turn=>turn.speakerId));
+    if ([...expected].some(id=>!spoken.has(id)) || group && spoken.size < 2) throw Error('本轮缺少应接话的角色，请重新生成');
+    const exchanged = turns.some((turn,index)=>Number.isInteger(turn.replyTo) &&
+      turns.slice(0,turn.replyTo).some(earlier=>earlier.speakerId === turn.speakerId) &&
+      Boolean(S.cueFor(turns[turn.replyTo],turn.speakerId)) && index>turn.replyTo);
+    if (group && requiredReplies.length < 2 && !exchanged) {
+      throw Error('角色还没有接续彼此的动作或台词，请重新生成');
+    }
+    const visibleUser = line=>line.toUser && !Array.isArray(line.privateTo);
+    if (requiredReplies.some(id=>!visibleUser(turns.find(turn=>turn.speakerId === id)?.lines[0] || {})) ||
+        (requiredReplies.length>1 && requiredReplies.some(id=>!turns.slice(0,requiredReplies.length).some(turn=>turn.speakerId === id &&
+          turn.lines.every(visibleUser)))) || floor === 'include' && !turns.some(turn=>turn.lines.some(visibleUser))) {
+      throw Error('角色尚未先接住用户的话，请重新生成');
+    }
+    if (!shared) for (const turn of turns) for (const line of turn.lines) {
+      if (line.kind !== 'thought') line.privateTo = [];
+    }
+    S.checkWords(turns,limits);
+    const briefs = roster.filter(role=>spoken.has(role.id)).map(role=>{
+      const brief = data.briefs?.find(item=>item.actorId === role.id);
+      return {actorId:role.id,name:role.name,...S.readBrief(brief,sourcesByActor.get(role.id)),
+        people:S.attitudes(brief?.people,role.id,roster)};
+    });
+    const updates = [];
+    for (const [id,plan] of plansByActor) {
+      if (!spoken.has(id)) continue;
+      const outcome = data.planOutcomes?.find(item=>item.actorId === id);
+      let update;
+      for (const turn of turns.filter(part=>part.speakerId === id)) {
+        update = A.ownOutcome(outcome,plan,turn,clock.timeZone,plan.clock === 'real' ? clock.real : clock.story);
+        if (update) break;
       }
+      if (!update) throw Error('到期安排缺少可核对的处理结果，请重新生成');
+      updates.push(update);
     }
-  }
-  let output = turns;
-  if (requiredReplies.length > 1) {
-    const answers = turns.filter(turn => requiredReplies.includes(turn.speakerId))
-      .map(({speakerId,name,lines}) => ({speakerId,name,lines:[lines[0]]}));
-    const rest = turns.map(turn => requiredReplies.includes(turn.speakerId) ? {...turn,lines:turn.lines.slice(1)} : turn);
-    output = [...answers,...rest.filter(turn => turn.lines.length).map(turn => {
-      if (!Number.isInteger(turn.replyTo)) return turn;
-      const source = rest[turn.replyTo];
-      const replyTo = source.lines.length ? answers.length + rest.slice(0,turn.replyTo).filter(item => item.lines.length).length
-        : answers.findIndex(answer => answer.speakerId === source.speakerId);
-      return {...turn,replyTo};
-    })];
-  }
-  S.checkWords(output,limits);
-  return {
-    content:S.serialize(output),sceneTurns:output,scenePremise:null,sceneHandoff:S.openQuestion(output),
-    sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates,sceneBriefs:briefs
+    return {...result,content:S.serialize(turns),sceneHandoff:S.openQuestion(turns),
+      sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates,sceneBriefs:briefs};
   };
+  assertScene();
+  const raw = await window.callAI([{role:'user',content:'根据本轮现场与各角色能知道的资料，生成一轮完整的见面。'}],{
+    system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
+    maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1000+350*actors.length),
+    noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:roster.map(person=>person.id),
+    relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
+    shiliPublicOnly:true,noRelationshipUpdates:true,noMemoryJournal:true
+  });
+  return parse(raw);
 }
 
 async function requestEnsembleTurn(page, text, replaceRow) {
@@ -795,7 +702,7 @@ async function requestEnsembleTurn(page, text, replaceRow) {
   const preceding = replaceRow ? rows.slice(0, replaceIndex) : rows;
   if (state.mode !== 'script') {
     if (!window.ActorStory) throw Error('角色记忆模块没有加载，已停止生成以保护私聊内容');
-    return requestIsolatedScene({owner,session,cast,preceding,text,replaceRow,
+    return requestSceneRound({owner,session,cast,preceding,text,replaceRow,
       interaction:{autonomous:replaceRow ? replaceRow.sceneAutonomous === true : !text},assertScene});
   }
   const history = preceding.filter(row => row.role === 'user' || row.role === 'assistant' || row.role === 'ai')
@@ -815,19 +722,12 @@ async function requestEnsembleTurn(page, text, replaceRow) {
   const options = {
     system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
-    shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1
+    shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1,
+    noRelationshipUpdates:true,noMemoryJournal:true
   };
-  for (let attempt=0;attempt<2;attempt++) {
-    try {
-      const raw=await window.callAI(history,{...options});
-      assertScene();
-      return parseTurn(raw);
-    } catch(error) {
-      assertScene();
-      if (!error.ensembleLength || attempt) throw error;
-      options.system=system+'\n【字数校正】'+error.message;
-    }
-  }
+  const raw = await window.callAI(history,options);
+  assertScene();
+  return parseTurn(raw);
 }
 
 async function runEnsembleTurn(page, input) {
@@ -878,7 +778,7 @@ function doSend(page) {
 }
 
 // ===== 构建群聊提示词（参考SillyTavern） =====
-async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session, fullCast = chars, actorRecord, onEnsembleEvidence) {
+async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session, fullCast = chars, actorRecord, onEnsembleEvidence, actorCard = false) {
   var p = '';
   var narrative = _state.narrative || 'third';
 
@@ -936,6 +836,7 @@ async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session
     }
   });
 
+  if (actorCard) return p;
   p += '在场用户是' + JSON.stringify(_state.userName) + '。按你与此人的关系相处，禁止代替用户发言或行动。\n';
   p += '全场这一轮正文合计必须为 ' + (_state.minWords || 200) + '–' + (_state.maxWords || 600) + ' 字。含标点，不含空白、角色名、类型标记和brief。有人主讲，有人只接一句话或一个动作，不平分字数。\n';
   p += '\n## 群像内置活人感世界书\n' + window.ENSEMBLE_LIFE_LORE + '\n';
@@ -1458,9 +1359,7 @@ function showScriptPreview(page, uid, chars, cfg, data) {
   var startBtn = body.querySelector('#ens-start');
   if (startBtn) {
     startBtn.onclick = function() {
-      _state.scriptData = data;
-      _state.mode = 'script';
-      enterMeet(page, uid, chars);
+      enterMeet(page,uid,chars,undefined,null,data);
     };
   }
   var retryBtn = body.querySelector('#ens-retry');
@@ -1537,7 +1436,7 @@ function saveChatMsg(role,text,scene){
   task.catch(function(e){_state.saveError=e;window.toast&&toast('群像记录保存失败，请重试后再结束');});
   return task;
 }
-async function persistOfflineEdit(id,patch){var result=await db.offlineChats.update(id,patch);var row=await db.offlineChats.get(id);if(row&&window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,row.ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下消息已保存，礼物待补扫',e.message||e);}return result;}
+async function persistOfflineEdit(id,patch){var result=await db.offlineChats.update(id,patch);var row=await db.offlineChats.get(id);if(row&&!row.ensembleDraft&&window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,row.ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下消息已保存，礼物待补扫',e.message||e);}return result;}
 async function saveChatMsgInternal(role, text, scene) {
   try {
     if (!_state.uid || String(window._wechatUid) !== String(_state.uid) || !db.offlineChats || _state._loading) throw new Error('微信账号已切换，记录未保存');
@@ -1551,6 +1450,7 @@ async function saveChatMsgInternal(role, text, scene) {
       presentCharIds: (_state.current || []).map(function(c){return c.char.id}),
       speakerName: role === 'user' ? (_state.userName || '用户') : '群像记录（各角色分段标注）',
       mode: 'ensemble',
+      ensembleDraft: true,
       role: role,
       content: text,
       ...(role === 'user' ? {storyUserAudience:scene?.storyUserAudience || null,sceneFloor:scene?.sceneFloor || null,sceneFocus:scene?.sceneFocus || null} : {}),
@@ -1559,7 +1459,6 @@ async function saveChatMsgInternal(role, text, scene) {
       realCreatedAt: Date.now(),
       timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
     });
-    if(window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下记录待补扫',e.message||e);}
     return id;
   } catch(e) { console.error('[ensemble] save:', e); throw e; }
 }
@@ -1770,15 +1669,68 @@ function bindMsgActions(page) {
   });
 }
 
-async function clearChatHistory() {
-  const state = _state;
-  if (!state.uid || String(window._wechatUid) !== String(state.uid)) throw Error('微信账号已切换');
-  await Promise.all(state.pendingWrites || []);
-  const rows = await queryMsgRows();
-  if (state !== _state || String(window._wechatUid) !== String(state.uid)) throw Error('群像会话已切换');
-  const ids = rows.map(row => row.id);
-  if (ids.length) await db.offlineChats.where('id').anyOf(ids).modify({ended:true});
-  state._historyLoaded = false;
+async function archiveEnsembleRecords(owner,rows) {
+  if (!rows.length) return;
+  const archiveId = 'ensemble:'+rows[0].id+'-'+rows.at(-1).id;
+  await db.transaction('rw',db.offlineChats,async()=>{
+    if (String(window._wechatUid) !== String(owner)) throw Error('群像账号已切换');
+    for (const row of rows) {
+      const current = await db.offlineChats.get(row.id);
+      if (!current || String(current.ownerUid) !== String(owner) || current.content !== row.content || current.ended) {
+        throw Error('总结期间原文已变更，请重新打开会话');
+      }
+      await db.offlineChats.update(row.id,{ended:true,ensembleDraft:false,ensembleArchiveId:archiveId});
+    }
+  });
+  for (const row of rows.filter(row=>row.role !== 'user')) {
+    try { await window.ShiliBridge?.markForRescan(db,owner,'offline',row.id); }
+    catch (error) { console.warn('[拾礼] 归档后待补扫',error.message); }
+  }
+}
+
+async function deleteEnsembleRecords(owner,rows,archived) {
+  const ids = new Set(rows.map(row=>row.id));
+  await db.transaction('rw',db.offlineChats,db.memories,db.memoryRuns,db.config,async()=>{
+    if (String(window._wechatUid) !== String(owner)) throw Error('群像账号已切换');
+    const current = await db.offlineChats.bulkGet([...ids]);
+    if (current.some(row=>!row || row.mode !== 'ensemble' || String(row.ownerUid) !== String(owner) ||
+      Boolean(row.ended) !== archived)) throw Error('该段记录已变更，请重新打开');
+    const removedRuns = (await db.memoryRuns.toArray()).filter(run=>String(run.ownerUid) === String(owner) &&
+      run.sourceType === 'ensemble' && ((run.sourceRecords || []).some(row=>ids.has(row.id)) ||
+        ids.has(run.fromMsgId) || ids.has(run.toMsgId)));
+    const runIds = new Set(removedRuns.map(run=>run.id));
+    const sourceKeys = new Set(removedRuns.map(run=>run.sourceKey).filter(Boolean));
+    const memoryIds = new Set(removedRuns.flatMap(run=>run.memoryIds || []));
+    const memories = (await db.memories.toArray()).filter(memory=>String(memory.ownerUid) === String(owner) &&
+      (memoryIds.has(memory.id) || runIds.has(memory.sourceRunId) || sourceKeys.has(memory.sourceKey)));
+    await db.memories.bulkDelete(memories.map(memory=>memory.id));
+    await db.memoryRuns.bulkDelete([...runIds]);
+    await window.MemoryJournal?.removeEnsembleSources(owner,ids,runIds,new Set(memories.map(memory=>memory.id)));
+    await db.offlineChats.bulkDelete([...ids]);
+  });
+}
+
+function ensembleArchives(rows) {
+  const groups = new Map();
+  let legacyKey = '';
+  let previousLegacyGroup = null;
+  for (const row of rows) {
+    const date = new Date(row.createdAt).toLocaleDateString();
+    if (row.ensembleArchiveId) {
+      if (!groups.has(row.ensembleArchiveId)) groups.set(row.ensembleArchiveId,{date,rows:[]});
+      groups.get(row.ensembleArchiveId).rows.push(row);
+      previousLegacyGroup = null;
+    } else {
+      const key = date+':'+String(row.sessionId || row.charId);
+      if (key !== legacyKey || !previousLegacyGroup) {
+        legacyKey = key;
+        previousLegacyGroup = {date,rows:[]};
+        groups.set('legacy:'+row.id,previousLegacyGroup);
+      }
+      previousLegacyGroup.rows.push(row);
+    }
+  }
+  return [...groups.values()];
 }
 
 // ===== 设置页 =====
@@ -1786,7 +1738,8 @@ async function openEnsembleSettings(page, uid, chars) {
   var body = page.querySelector('#ens-body');
   if (!body) return;
 
-  setState(page, { view: 'settings', uid: uid });
+  setState(page, {view:'settings',uid});
+  const view = _state;
 
   // 加载历史
   var history = [];
@@ -1794,11 +1747,13 @@ async function openEnsembleSettings(page, uid, chars) {
     if (db.offlineChats) {
       var all = await db.offlineChats.toArray();
       history = all.filter(function(m) {
-        return String(m.ownerUid) === String(uid) && m.mode === 'ensemble';
+        return String(m.ownerUid) === String(uid) && m.mode === 'ensemble' && m.ended && !m.deleted && !m.isDeleted;
       }).sort(function(a,b) { return (b.createdAt||0)-(a.createdAt||0); });
     }
   } catch(e) { /* ignore */ }
 
+  const archives = ensembleArchives(history);
+  if (!page.isConnected || _state !== view || String(window._wechatUid) !== String(uid)) return;
   var charNames = (chars || []).map(function(c) { return chName(c.char); }).join('\u3001');
   var firstChar = chars && chars.length > 0 ? chars[0].char : null;
 
@@ -1817,7 +1772,7 @@ async function openEnsembleSettings(page, uid, chars) {
     // 回复字数
     '<div class="ens-settings-section">' +
       '<div class="ens-settings-label">每轮全部角色的正文总字数</div>' +
-      '<p>50–6000 字。含标点，不含空白、角色名和角色思路。未达范围时最多自动重试一次，可能增加 API 用量。</p>' +
+      '<p>50–6000 字。含标点，不含空白、角色名和角色思路。每轮只请求一次。未达范围时可手动重试。</p>' +
       '<div class="ens-word-grid">' +
         '<label class="ens-field-label"><span>最少</span><input class="input-field" id="ens-min-words" type="number" min="50" max="6000" step="1" value="' + (_state.minWords || 200) + '"></label>' +
         '<label class="ens-field-label"><span>最多</span><input class="input-field" id="ens-max-words" type="number" min="50" max="6000" step="1" value="' + (_state.maxWords || 600) + '"></label>' +
@@ -1838,28 +1793,21 @@ async function openEnsembleSettings(page, uid, chars) {
     '<div class="ens-settings-section">' +
       '<div class="ens-settings-label">会话管理</div>' +
       '<button class="btn-ghost" id="ens-summary" style="width:100%;margin:8px 0 0;">总结并结束此次见面</button>' +
-      '<button class="btn-ghost" id="ens-clear" style="width:100%;margin:8px 0 0;">清空聊天记录</button>' +
+      '<button class="btn-ghost" id="ens-clear" style="width:100%;margin:8px 0 0;">删除这次对话</button>' +
     '</div>' +
 
     // 过往见面记录
     '<div class="ens-settings-section">' +
       '<div class="ens-settings-label">过往见面记录</div>';
 
-  if (history.length) {
-    var days = {};
-    history.forEach(function(m) {
-      var d = m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '';
-      if (d) {
-        if (!days[d]) days[d] = 0;
-        days[d]++;
-      }
+  if (archives.length) {
+    h += '<p>点按查看，长按可删除。</p>';
+    archives.forEach(({date,rows},index)=>{
+      const time = new Date(rows[0].createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      h += '<button type="button" class="ens-history-item ens-history-clickable" data-archive="'+index+'"><span>'+esc(date+' '+time)+
+        '</span><span class="ens-history-count">'+rows.length+'条</span></button>';
     });
-    Object.keys(days).slice(0, 10).forEach(function(d) {
-      h += '<div class="ens-history-item ens-history-clickable" data-date="' + esc(d) + '" style="cursor:pointer"><span>' + esc(d) + '</span><span class="ens-history-count">' + days[d] + '条 <i class="ens-icon ens-icon--next" aria-hidden="true" style="margin-left:4px;opacity:0.5"></i></span></div>';
-    });
-  } else {
-    h += '<div style="color:#8a8a8a;font-size:13px;padding:8px 0;">暂无记录</div>';
-  }
+  } else h += '<p>暂无记录</p>';
 
   h += '</div>' +
     '<button class="btn-pill" id="ens-settings-save" style="width:100%;margin-top:16px;">保存设置</button>' +
@@ -1887,25 +1835,46 @@ async function openEnsembleSettings(page, uid, chars) {
     };
   }
 
-  // [v6.5.6] 过往见面记录：点开查看当日内容 + 重新总结
-  body.querySelectorAll('.ens-history-clickable').forEach(function(el) {
-    el.addEventListener('click', function() {
-      var d = el.getAttribute('data-date');
-      _ensShowHistoryDay(page, d, history);
-    });
+  body.querySelectorAll('.ens-history-clickable').forEach(button=>{
+    const archive = archives[Number(button.dataset.archive)];
+    const open = showDelete=>_ensShowHistoryDay(page,archive.date,archive.rows,uid,chars,showDelete);
+    let timer;
+    let start;
+    let held = false;
+    function cancelPress() { clearTimeout(timer); start = null; }
+    button.onpointerdown = event=>{
+      if (event.button !== 0) return;
+      held = false;
+      start = {x:event.clientX,y:event.clientY};
+      timer = setTimeout(()=>{ held=true; open(true); },550);
+    };
+    button.onpointermove = event=>{
+      if (start && Math.hypot(event.clientX-start.x,event.clientY-start.y)>10) cancelPress();
+    };
+    button.onpointerup = button.onpointercancel = button.onpointerleave = cancelPress;
+    button.oncontextmenu = event=>{
+      event.preventDefault();
+      cancelPress();
+      if (!held) { held=true; open(true); }
+    };
+    button.onclick = event=>{
+      if (held && event.detail) { held=false; return; }
+      open(false);
+    };
   });
 
-  var clearBtn = body.querySelector('#ens-clear');
-  if (clearBtn) {
-    clearBtn.onclick = function() {
-      if (confirm('清空聊天记录？')) {
-        clearChatHistory().then(function() {
-          window.toast && window.toast('已清空');
-          renderChat(page);
-        }).catch(error => window.toast?.(error.message || '群像记录归档失败'));
-      }
-    };
-  }
+  body.querySelector('#ens-clear').onclick = async function() {
+    const state = _state;
+    if (state.summaryPending || !confirm('删除这次对话及关联记忆？')) return;
+    state.summaryPending = true;
+    try {
+      await Promise.all(state.pendingWrites || []);
+      await deleteEnsembleRecords(uid,await queryMsgRows(),false);
+      clearSavedEnsembleSession(uid);
+      if (_state === state) renderChat(page);
+    } catch (error) { window.toast?.(error.message || '删除失败'); }
+    finally { state.summaryPending = false; if (String(_state.uid) === String(uid)) _state.summaryPending = false; }
+  };
 
   var summaryBtn = body.querySelector('#ens-summary');
   if (summaryBtn) {
@@ -1914,13 +1883,8 @@ async function openEnsembleSettings(page, uid, chars) {
 }
 
 // ===== [v6.5.6] 过往见面记录：按日查看 + 重新总结 =====
-function _ensShowHistoryDay(page, dateStr, history) {
-  var body = page.querySelector('.ens-settings-body') || page.querySelector('.ens-body') || page;
-  if (!body) return;
-  var dayMsgs = (history || []).filter(function(m) {
-    if (!m.createdAt) return false;
-    try { return new Date(m.createdAt).toLocaleDateString() === dateStr; } catch(e) { return false; }
-  });
+function _ensShowHistoryDay(page,dateStr,rows,owner,chars,showDelete) {
+  const dayMsgs = rows.slice().sort((a,b)=>a.createdAt-b.createdAt || a.id-b.id);
   var overlay = document.createElement('div');
   overlay.className = 'ens-history-overlay';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(30,32,36,0.45);z-index:600;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity 200ms ease-out';
@@ -1934,13 +1898,14 @@ function _ensShowHistoryDay(page, dateStr, history) {
   }).join('') : '<div style="padding:24px;text-align:center;color:#9aabab;font-size:13px">当天没有可显示的消息</div>';
   box.innerHTML =
     '<div style="padding:16px 20px;border-bottom:1px solid rgba(107,125,141,0.1);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">' +
-      '<div><div style="font-size:16px;font-weight:600;color:#2d2b2e">' + esc(dateStr) + '</div>' +
+      '<div><div style="font-size:16px;font-weight:600;color:#2d2b2e">' + esc(showDelete ? '管理见面记录 · '+dateStr : dateStr) + '</div>' +
       '<div style="font-size:11px;color:#9aabab;margin-top:2px">' + dayMsgs.length + '条记录</div></div>' +
       '<button class="ens-history-close" type="button" aria-label="关闭记录" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(107,125,141,0.15);background:#fff;cursor:pointer;color:#6b7d8d;font-size:15px"><i class="ens-icon ens-icon--close" aria-hidden="true"></i></button>' +
     '</div>' +
     '<div style="flex:1;overflow-y:auto;padding:6px 20px 12px;-webkit-overflow-scrolling:touch">' + rowsHtml + '</div>' +
     '<div style="padding:14px 20px;border-top:1px solid rgba(107,125,141,0.1);flex-shrink:0">' +
-      '<button class="ens-history-resum" style="width:100%;padding:13px;border-radius:12px;border:none;background:#6b7d8d;color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 160ms ease-out"><i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这一天</button>' +
+      '<button class="ens-history-resum" style="width:100%;padding:13px;border-radius:12px;border:none;background:#6b7d8d;color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 160ms ease-out"><i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这次见面</button>' +
+      '<button class="btn-ghost ens-history-delete" type="button">删除这次见面记录</button>' +
     '</div>';
   overlay.appendChild(box);
   document.body.appendChild(overlay);
@@ -1956,14 +1921,32 @@ function _ensShowHistoryDay(page, dateStr, history) {
   overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
   box.querySelector('.ens-history-close').addEventListener('click', close);
 
-  box.querySelector('.ens-history-resum').addEventListener('click', async function() {
+  const deleteButton = box.querySelector('.ens-history-delete');
+  const summarizeButton = box.querySelector('.ens-history-resum');
+  if (showDelete) deleteButton.focus();
+  deleteButton.onclick = async ()=>{
+    if (!confirm('删除这次见面记录和关联记忆？此操作无法撤销。')) return;
+    deleteButton.disabled = summarizeButton.disabled = true;
+    try {
+      await deleteEnsembleRecords(owner,dayMsgs,true);
+      close();
+      if (page.isConnected && _state.view === 'settings' && String(_state.uid) === String(owner)) {
+        await openEnsembleSettings(page,owner,chars);
+      }
+    } catch (error) {
+      window.toast?.(error.message || '删除失败');
+      deleteButton.disabled = summarizeButton.disabled = false;
+    }
+  };
+  summarizeButton.addEventListener('click', async function() {
     if (!dayMsgs.length) { window.toast && window.toast('这一天没有可总结的内容'); return; }
     var btn = this;
-    btn.disabled = true;
+    btn.disabled = deleteButton.disabled = true;
     btn.innerHTML = '<i class="ens-icon ens-icon--busy" aria-hidden="true" style="margin-right:8px"></i>正在重新总结...';
     try {
       if (!window.WanWanMemory || !window.WanWanMemory.summarizeMeeting) throw new Error('记忆系统未加载');
-      var uid = _state.uid;
+      var uid = owner;
+      if (String(window._wechatUid) !== String(uid)) throw Error('群像账号已切换');
       var groups = new Map();
       dayMsgs.filter(function(m) { return String(m.ownerUid) === String(uid) && m.mode === 'ensemble'; }).forEach(function(m) {
         (m.presentCharIds || m.participantIds || []).forEach(function(id) {
@@ -1979,24 +1962,26 @@ function _ensShowHistoryDay(page, dateStr, history) {
         var chat = await db.chats.where('[ownerUid+charId]').equals([uid, ch.id]).first();
         var chatId = chat && chat.id || await db.chats.add({ownerUid:uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
         var records = group.rows.sort(function(a,b){return Number(a.createdAt)-Number(b.createdAt)});
-        var sourceId = group.sessionId + ':' + records[0].id + '-' + records[records.length-1].id;
+        if (!(await WanWanMemory.getEnsembleEvidence(records,ch.id,uid,Infinity)).length) continue;
+        var sourceId = group.sessionId + ':' + dayMsgs[0].id + '-' + dayMsgs[dayMsgs.length-1].id;
         var result = await window.WanWanMemory.summarizeMeeting(chatId, ch.id, uid, sourceId, records, records[records.length-1].createdAt, {sourceType:'ensemble',participants:records[0].presentCharIds || [],force:true,sourceSnapshot:records,originalEnsembleSession:group.sessionId});
         if (!result || !result.ok) throw new Error((ch.name || '角色') + '总结失败，原文已保留');
       }
       btn.innerHTML = '<i class="ens-icon ens-icon--check" aria-hidden="true" style="margin-right:8px"></i>总结完成';
-      window.toast && window.toast('已重新总结当天的见面记录'); // 日期不进toast，防二次解析
+      window.toast && window.toast('已重新总结这次见面'); // 日期不进toast，防二次解析
       setTimeout(close, 900);
     } catch(e) {
       console.error('[ensemble] resummarize error:', e);
-      btn.disabled = false;
-      btn.innerHTML = '<i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这一天';
+      btn.disabled = deleteButton.disabled = false;
+      btn.innerHTML = '<i class="ens-icon ens-icon--retry" aria-hidden="true" style="margin-right:8px"></i>重新总结这次见面';
       window.toast && window.toast('总结失败：' + (e.message || '未知错误'));
     }
   });
 }
 
 // ===== 见面总结 =====
-async function summarizeAndEnd(page) {
+async function summarizeAndEnd(page,stay = true) {
+  const state = _state;
   if(_state.summaryPending || _state.sending)return;_state.summaryPending=true;
   try{
     await Promise.all(_state.pendingWrites||[]);
@@ -2006,23 +1991,31 @@ async function summarizeAndEnd(page) {
     var participants=new Set();
     rows.forEach(function(m){(m.presentCharIds||m.participantIds||(_state.chars||[]).map(function(c){return c.char.id})).forEach(function(id){participants.add(id)})});
     var failures=[];
+    let summarized=0;
     for(var id of participants){
       var ch=await db.characters.get(id);if(!ch||ch.type==='user')continue;
       var source=rows.filter(function(m){return (m.presentCharIds || m.participantIds || []).includes(id)});
-      if(!source.some(function(m){return m.role!=='system'}))continue;
+      if (!(await WanWanMemory.getEnsembleEvidence(source,id,state.uid,Infinity)).length) continue;
       var chat=await db.chats.where('[ownerUid+charId]').equals([_state.uid,ch.id]).first();
       var chatId=chat&&chat.id||await db.chats.add({ownerUid:_state.uid,charId:ch.id,createdAt:WanWanRuntime.now(),realCreatedAt:Date.now(),unread:0});
       var sourceId=getSessionId()+':'+rows[0].id+'-'+rows[rows.length-1].id;
       try{
         var result=await WanWanMemory.summarizeMeeting(chatId,ch.id,_state.uid,sourceId,source,WanWanRuntime.now(),{sourceType:'ensemble',participants:Array.from(participants),sourceSnapshot:source,originalEnsembleSession:source[0].sessionId || 'legacy'});
         if(!result||!result.ok)failures.push(ch.name);
+        else summarized++;
       }catch(e){failures.push(ch.name);console.error('[ensemble] 总结待重试',e)}
     }
     if(failures.length)throw new Error(failures.join('、')+'总结失败，原文已保留，可重试');
-    await clearChatHistory();clearSavedEnsembleSession(_state.uid);
-    window.toast&&toast('参与角色的独立记忆已保存，原文已归档');renderChat(page);
+    if (!summarized) throw Error('没有角色能够总结这段对话，原文已保留');
+    await archiveEnsembleRecords(state.uid,rows);
+    if (state !== _state) return false;
+    clearSavedEnsembleSession(state.uid);
+    window.toast?.('各角色的独立记忆已保存，原文已归档');
+    state.summaryPending = false;
+    if (stay) renderChat(page);
+    return true;
   }catch(e){window.toast&&toast(e.message||'总结失败，原文已保留');}
-  finally{_state.summaryPending=false;}
+  finally{state.summaryPending=false;}
 }
 
 // ===== 记忆读取 =====

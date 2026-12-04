@@ -5,13 +5,13 @@ vm.runInNewContext(fs.readFileSync('server.js','utf8'),{
  require:name=>name==='./cleanup-legacy-shili.cjs'?{}:name==='http'?stubHttp:nativeRequire(name),
  __dirname:path.resolve('.'),process:{env:{}},console,Buffer,URL,setTimeout,clearTimeout
 });
-const original=fs.readFileSync('assets/opening/yueyue-opening-34959.mp4');
+const original=fs.readFileSync('assets/opening/v16/atlas-lunae.mp4');
 async function request(range){
  const chunks=[];let code,headers;
  const response=new Writable({write(chunk,_encoding,done){chunks.push(chunk);done()}});
  response.writeHead=(status,values)=>{code=status;headers=values||{}};
  const finish=new Promise((resolve,reject)=>{response.on('finish',resolve);response.on('error',reject)});
- handler({method:'GET',url:'/assets/opening/yueyue-opening-34959.mp4',headers:range?{range}:{}} ,response);
+ handler({method:'GET',url:'/assets/opening/v16/atlas-lunae.mp4',headers:range?{range}:{}} ,response);
  await finish;
  return{code,headers,body:Buffer.concat(chunks)};
 }
