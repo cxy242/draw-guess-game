@@ -10,12 +10,11 @@
   var enableSound = document.getElementById('opening-sound');
   var status = document.getElementById('opening-status');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var revision = '?v=6.13.9&atlas=9';
+  var revision = '?v=6.13.9&atlas=10';
   var mode = 'waiting';
   var scene, duration, animation, sound, startedAt, lastDraw, width, height;
   var mediaTimer, waitTimer, retryTimer;
   var time = 0;
-  var finaleStart = Number(video.dataset.finaleStart);
   var ambient = false;
   var pending = false, entering = false, reloadRequired = false, closed = false;
 
@@ -79,7 +78,7 @@
       ambient = true;
       stopSound();
     }
-    time = ambient ? finaleStart + (elapsed - finaleStart) % (duration - finaleStart) : elapsed;
+    time = elapsed;
     if (lastDraw === undefined || now - lastDraw >= (ambient ? 42 : 30)) {
       scene.draw(time, width, height);
       lastDraw = now;
@@ -108,8 +107,7 @@
       try {
         var atlas = window.YueyueAtlas;
         duration = atlas.duration;
-        finaleStart = atlas.finaleStart;
-        time = still ? duration : Math.min(duration, Math.max(ambient ? finaleStart : 0, offset ?? seedTime()));
+        time = still ? duration : Math.min(duration, Math.max(0, offset ?? seedTime()));
         scene = atlas.createScene(canvas.getContext('2d', {alpha: false}));
         resize();
         canvas.hidden = false;
@@ -148,11 +146,9 @@
     video.addEventListener('error', function () { playCanvas(video.currentTime || undefined); });
     video.addEventListener('ended', function () {
       enableSound.hidden = true;
-      if (closed || entering || mode !== 'video' || !(video.duration > finaleStart)) return;
+      if (closed || entering || mode !== 'video') return;
       ambient = true;
-      video.muted = true;
-      video.currentTime = finaleStart;
-      video.play().catch(function () { playCanvas(finaleStart); });
+      playCanvas(video.duration);
     });
     mediaTimer = setTimeout(playCanvas, 1550);
     video.src = 'assets/opening/v16/atlas-lunae-mobile.mp4' + revision;

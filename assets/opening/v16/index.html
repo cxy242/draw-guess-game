@@ -16,10 +16,10 @@
     <canvas class="clip" id="atlas-picture" data-start="0" data-duration="23.2" data-track-index="0"
       width="720" height="1548" data-layout-allow-overflow aria-hidden="true"></canvas>
     <audio id="atlas-score" src="atlas-score.mp3" data-start="0" data-duration="23.2" data-track-index="1"
-      data-fade-in="0.85" data-fade-out="2.55"
-      data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0.53},{"t":4.6,"v":0.62},{"t":8.9,"v":0.71},{"t":11.5,"v":0.58},{"t":13.4,"v":0.55},{"t":14.6,"v":0.63},{"t":15.96,"v":0.68},{"t":16.82,"v":0.7},{"t":17.47,"v":0.87},{"t":17.68,"v":0.98},{"t":18.08,"v":0.98},{"t":18.65,"v":0.84},{"t":19.4,"v":0.67},{"t":21.3,"v":0.57},{"t":23.2,"v":0.38}]}]}'></audio>
-    <audio id="atlas-effects" src="atlas-effects.mp3" data-start="0" data-duration="18.4" data-track-index="2"
-      data-volume="0.83" data-fade-out="0.35"></audio>
+      data-fade-in="0.85" data-fade-out="2.70"></audio>
+    <audio id="atlas-effects" src="atlas-effects.mp3" data-start="0" data-duration="16" data-track-index="2"
+      data-volume="0.83" data-fade-out="0.24"></audio>
+    <audio id="atlas-celesta" src="atlas-celesta.mp3" data-start="0" data-duration="23.2" data-track-index="3"></audio>
   </main>
   <script src="scene.js"></script>
   <script>
@@ -38,8 +38,8 @@
       }
     };
     window.__timelines = window.__timelines || {};
-    window.__timelines['atlas-lunae'] = timeline;
     timeline.seek(0);
+    YueyueAtlas.titleReady.then(() => { window.__timelines['atlas-lunae'] = timeline; });
   </script>
 </body>
 </html>
