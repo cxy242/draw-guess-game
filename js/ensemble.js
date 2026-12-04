@@ -613,8 +613,8 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     '\n在场角色 '+JSON.stringify(roster)+'，用户身份 '+JSON.stringify(_state.userName)+
     '。本轮首位 '+JSON.stringify(firstId)+'。这轮至少参与的角色 '+JSON.stringify([...expected])+'。'+
     '\n'+timing+
-    '\n同一次输出返回 JSON 对象，先写 briefs，接着写按实际发生顺序排列的 turns，再写 planOutcomes。'+
-    '\nbriefs 每个实际出场角色一份，字段 actorId、focus、stance、next、people、evidence。people 用 {targetId,feeling}，null 是用户。evidence 引用该角色自己的 E 编号，不能跨角色引用。'+
+    '\n同一次输出返回 JSON 对象，先写按实际发生顺序排列的 turns，再写 planOutcomes，最后写 briefs。'+
+    '\nbriefs 每个实际出场角色一份，字段 actorId、focus、stance、next、people、evidence。每个字段一两句话即可，不要展开。people 用 {targetId,feeling}，null 是用户。evidence 引用该角色自己的 E 编号，不能跨角色引用。'+
     '\nturns 每段包含 speakerId、lines。互动可写 targetId，并用数字 replyTo 指向刚接续的段落（从 0 起）。仅对用户回应时给对应 line 加 toUser:true。'+
     'lines 每行有 kind（speech、action 或 thought）与 text。私下台词及动作须用 privateTo 数组列出知情人，[] 表示只给用户；心声仅本人知道。'+
     '\n不同角色只能使用自己的资料和他们能看见、听见的前序动作。私聊、私密提示和心声不得传给旁人，禁止复述隐秘资料或让旁人凭空知情。禁止替用户发言。'+
@@ -652,9 +652,10 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     S.checkWords(turns,limits);
     const briefs = roster.filter(role=>spoken.has(role.id)).map(role=>{
       const brief = data.briefs?.find(item=>item.actorId === role.id);
+      if (!brief) return null;
       return {actorId:role.id,name:role.name,...S.readBrief(brief,sourcesByActor.get(role.id)),
         people:S.attitudes(brief?.people,role.id,roster)};
-    });
+    }).filter(Boolean);
     const updates = [];
     for (const [id,plan] of plansByActor) {
       if (!spoken.has(id)) continue;
@@ -671,14 +672,42 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
       sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates,sceneBriefs:briefs};
   };
   assertScene();
-  const raw = await window.callAI([{role:'user',content:'根据本轮现场与各角色能知道的资料，生成一轮完整的见面。'}],{
-    system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
-    maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1000+350*actors.length),
+  let validatedRaw=null,validatedResult=null;
+  const validate=raw=>{
+    try {
+      const result=parse(raw);
+      validatedRaw=raw;
+      validatedResult=result;
+      return result;
+    } catch (error) {
+      validatedRaw=null;
+      validatedResult=null;
+      error.ensembleValidation=true;
+      throw error;
+    }
+  };
+  const ask=[{role:'user',content:'根据本轮现场与各角色能知道的资料，生成一轮完整的见面。'}];
+  const options={
+    system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:validate,
+    maxTokens:24000,
     noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:roster.map(person=>person.id),
     relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
     shiliPublicOnly:true,noRelationshipUpdates:true,noMemoryJournal:true
-  });
-  return parse(raw);
+  };
+  let lastError=null;
+  for (let attempt=0;attempt<2;attempt++) {
+    assertScene();
+    try {
+      const raw=await window.callAI(ask,options);
+      return (validatedRaw===raw && validatedResult) ? validatedResult : parse(raw);
+    } catch (error) {
+      lastError=error;
+      if (!error?.ensembleValidation || String(error?.message || error).includes('已切换') || error?.name === 'AbortError') throw error;
+      ask.push({role:'user',content:'上一次输出不合格：'+String(error?.message || error)+
+        '。请重新输出完整 JSON 对象：先写 turns，再写 planOutcomes，最后写 briefs，注意所有必填字段、发言归属和字数范围。'});
+    }
+  }
+  throw lastError;
 }
 
 async function requestEnsembleTurn(page, text, replaceRow) {
@@ -720,7 +749,7 @@ async function requestEnsembleTurn(page, text, replaceRow) {
     return result;
   };
   const options = {
-    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
+    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:24000,
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
     shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1,
     noRelationshipUpdates:true,noMemoryJournal:true

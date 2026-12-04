@@ -408,8 +408,7 @@
     const stance = clean(raw?.stance,180);
     const byId = new Map(sources.map(source => [source.id,source]));
     const evidence = [...new Set(Array.isArray(raw?.evidence) ? raw.evidence : [])].filter(id => byId.has(id)).slice(0,3).map(id => byId.get(id));
-    if (!focus || !next || !stance) throw Error('角色未给出本轮重点、态度和下一步');
-    if (Array.isArray(raw.evidence) && raw.evidence.length && !evidence.length) throw Error('角色引用的本轮依据无法核对');
+    if (!focus && !next && !stance) return {focus:'',stance:'',next:'',evidence};
     return {focus,stance,next,evidence};
   }
 
