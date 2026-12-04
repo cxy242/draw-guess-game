@@ -12,7 +12,11 @@
     [11.82, 7.24], [12.48, 7.87], [DURATION, 9.2]
   ];
   const PAPER_CUT = 3.41;
+  const PAPER_IN = 3.02;
+  const PAPER_OUT = 3.65;
+  const IRIS_IN = 4.72;
   const NIGHT_CUT = 5.16;
+  const IRIS_OUT = 5.54;
   const TURN = Math.PI * 2;
   const PAPER = '#eae4d4';
   const INK = '#14151d';
@@ -38,6 +42,32 @@
     return x * x * (3 - 2 * x);
   };
   const point = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+
+  // A continuous rate of motion across the edit markers preserves travel through each reveal.
+  const editRates = EDIT.slice(1).map(([time, frame], i) =>
+    (frame - EDIT[i][1]) / (time - EDIT[i][0]));
+  const tangent = i => i === 0 ? editRates[0] : i === EDIT.length - 1 ? 0 :
+    2 / (1 / editRates[i - 1] + 1 / editRates[i]);
+
+  function shotTime(elapsed) {
+    const next = EDIT.findIndex(([at], i) => i > 0 && elapsed <= at);
+    const [start, from] = EDIT[next - 1];
+    const [end, to] = EDIT[next];
+    const span = end - start;
+    const u = (elapsed - start) / span;
+    return mix(from, to, u * u * (3 - 2 * u))
+      + span * u * (1 - u) * ((1 - u) * tangent(next - 1) - u * tangent(next));
+  }
+
+  function lens(t) {
+    const shape = ease(t, 1.28, 1.92);
+    const travel = ease(t, 2.98, PAPER_CUT);
+    return {
+      x: mix(200, CENTER_X, travel),
+      y: mix(410, CENTER_Y, travel),
+      r: mix(mix(17, 28.5, shape), 106, travel) - 6 * ease(t, PAPER_CUT, PAPER_CUT + .46)
+    };
+  }
 
   function noise(seed) {
     return () => {
@@ -167,6 +197,7 @@
       this.g = g;
       this.grain = g.createPattern(grain(), 'repeat');
       this.texture = moonTexture();
+      this.revealSurface = document.createElement('canvas');
       const random = noise(60842);
       this.stars = Array.from({ length: 240 }, () => ({
         x: 16 + random() * 368,
@@ -295,7 +326,7 @@
 
     ribbon(x, y, t) {
       const g = this.g;
-      const reveal = .31 + .69 * ease(t, NIGHT_CUT, 5.73);
+      const reveal = ease(t, 4.91, 5.74);
       const settle = ease(t, 5.87, 7.02);
       const blast = Math.sin(Math.PI * ease(t, NIGHT_CUT - .10, 6.06));
       const endAngle = mix(2.48, 2.93, settle);
@@ -358,7 +389,7 @@
 
     compass(x, y, t) {
       const g = this.g;
-      const open = ease(t, NIGHT_CUT, 5.58);
+      const open = ease(t, 4.98, 5.61);
       const settle = ease(t, 6.22, 7.01);
       g.save();
       g.translate(x, y);
@@ -721,9 +752,8 @@
 
       const resolve = ease(t, 1.28, 1.92);
       const bore = ease(t, 2.04, 2.71);
-      const push = ease(t, 3.00, 3.37);
-      const x = mix(200, CENTER_X, push), y = mix(410, CENTER_Y, push);
-      const r = mix(17, 28.5, resolve) + 75 * push;
+      const push = ease(t, 2.98, PAPER_CUT);
+      const {x, y, r} = lens(t);
       const guide = ease(t, 2.45, 2.93);
       g.save();
       g.globalAlpha = appear;
@@ -745,7 +775,10 @@
         g.setLineDash([]);
       }
       g.globalAlpha = appear;
-      disc(g, x, y, r, resolve < .55 ? '#d7dbe9' : '#334cc1');
+      disc(g, x, y, r, '#d7dbe9');
+      g.globalAlpha = appear * resolve;
+      disc(g, x, y, r, '#334cc1');
+      g.globalAlpha = appear;
       g.save();
       arc(g, x, y, r);
       g.clip();
@@ -771,10 +804,7 @@
 
     paperShot(t, bounds) {
       const g = this.g;
-      const settle = ease(t, PAPER_CUT, PAPER_CUT + .46);
-      const r = 106 - 6 * settle;
-      const x = CENTER_X + 5 * (1 - settle);
-      const y = CENTER_Y + 3 * (1 - settle);
+      const {x, y, r} = lens(t);
       g.fillStyle = PAPER;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
       this.chart(false, t);
@@ -788,9 +818,12 @@
       arc(g, x, y, r - .4, -.84, 2.62);
       g.stroke();
 
-      const open = ease(t, 4.34, 4.91);
-      disc(g, x, y, mix(16, r * .65, open), open > .3 ? INK : PAPER);
-      disc(g, x, y, mix(7, 3, open), open > .3 ? PAPER : NIGHT);
+      const settle = ease(t, PAPER_IN, PAPER_OUT + .21);
+      const open = ease(t, 4.29, 5.05);
+      const pupil = mix(r * .72, 7, settle) + r * .57 * open;
+      disc(g, x, y, pupil + mix(1, 9, settle) * (1 - open), PAPER);
+      disc(g, x, y, pupil, NIGHT);
+      if (settle < 1 || open > 0) disc(g, x, y, mix(5, 2.5, settle), '#91a4e7');
       this.paperOrbit(x, y, r, t - PAPER_CUT + .94, true);
       this.phases(false, t);
       this.nearBird(t, 3.65, 4.20, false);
@@ -810,12 +843,13 @@
 
     shutter(t) {
       const g = this.g;
-      const travel = ease(t, NIGHT_CUT, NIGHT_CUT + .29);
-      if (travel === 1) return;
-      // Cut to three nearby iris blades on the downbeat before they clear the lens.
+      const lift = ease(t, 4.98, 5.26);
+      const travel = ease(t, 5.16, 5.58);
+      if (!lift || travel === 1) return;
+      // The blades pick up speed as the dark iris opens.
       g.save();
       g.translate(CENTER_X, CENTER_Y);
-      g.globalAlpha = (1 - travel) ** 1.35 * .94;
+      g.globalAlpha = lift * (1 - travel) ** 1.35 * .87;
       for (const [angle, span, edge, color] of [
         [-2.36, .39, 213, PAPER], [-.47, .21, 229, NEON], [1.4, .43, 237, PAPER]
       ]) {
@@ -837,7 +871,7 @@
       const g = this.g;
       g.fillStyle = NIGHT;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-      const wash = ease(t, NIGHT_CUT, NIGHT_CUT + .14);
+      const wash = ease(t, IRIS_IN, 5.34);
       g.save();
       g.globalAlpha = wash;
       this.chart(true, t);
@@ -856,9 +890,9 @@
       g.scale(1 + surge, 1 + surge);
       g.translate(-CENTER_X, -CENTER_Y);
 
-      const shock = ease(t, NIGHT_CUT, NIGHT_CUT + .42);
-      if (shock < 1) {
-        g.globalAlpha = (1 - shock) * .96;
+      const shock = ease(t, 4.96, 5.70);
+      if (shock > 0 && shock < 1) {
+        g.globalAlpha = Math.sin(Math.PI * shock) * .78;
         g.strokeStyle = '#8298ff';
         g.lineWidth = 2.5 - shock * 1.6;
         arc(g, CENTER_X, CENTER_Y, 68 + shock * 190, -.17, 5.64);
@@ -879,6 +913,36 @@
       this.title(t);
     }
 
+    revealLayer(bounds, paint, mask) {
+      const g = this.g;
+      const layer = this.revealSurface;
+      const {width, height} = g.canvas;
+      if (layer.width !== width || layer.height !== height) {
+        layer.width = width;
+        layer.height = height;
+      }
+      const ink = layer.getContext('2d');
+      ink.resetTransform();
+      ink.clearRect(0, 0, width, height);
+      ink.setTransform(g.getTransform());
+      ink.globalAlpha = 1;
+      this.g = ink;
+      try {
+        paint();
+      } finally {
+        this.g = g;
+      }
+      ink.save();
+      ink.globalCompositeOperation = 'destination-in';
+      ink.fillStyle = mask(ink);
+      ink.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      ink.restore();
+      g.save();
+      g.resetTransform();
+      g.drawImage(layer, 0, 0);
+      g.restore();
+    }
+
     draw(time, width, height, dpr = 1) {
       const g = this.g;
       const elapsed = Math.max(0, Math.min(time, DURATION));
@@ -894,54 +958,47 @@
         return;
       }
 
-      const next = EDIT.findIndex(([at], i) => i > 0 && elapsed <= at);
-      const [fromTime, fromFrame] = EDIT[next - 1];
-      const [toTime, toFrame] = EDIT[next];
-      const t = mix(fromFrame, toFrame, (elapsed - fromTime) / (toTime - fromTime));
-      if (t < 3.14) {
+      const t = shotTime(elapsed);
+      if (t < PAPER_IN) {
         this.intro(t, bounds);
-        return;
-      }
-
-      if (t < PAPER_CUT) {
-        // The edge of the plate crosses frame in eight frames.
+      } else if (t < PAPER_OUT) {
         this.intro(t, bounds);
-        const split = ease(t, 3.14, PAPER_CUT);
-        const x = bounds.x - bounds.h * .31 + (bounds.w + bounds.h * .32) * split;
-        g.save();
-        g.beginPath();
-        g.moveTo(bounds.x, bounds.y);
-        g.lineTo(x + bounds.h * .31, bounds.y);
-        g.lineTo(x, bounds.y + bounds.h);
-        g.lineTo(bounds.x, bounds.y + bounds.h);
-        g.closePath();
-        g.clip();
+        const travel = ease(t, PAPER_IN, PAPER_OUT);
+        const z = mix(bounds.x - bounds.h * .31 - 28, bounds.x + bounds.w + 28, travel);
+        this.revealLayer(bounds, () => this.paperShot(t, bounds), ink => {
+          const edge = ink.createLinearGradient(z - 15, bounds.y + bounds.h, z + 15, bounds.y + bounds.h + 9.3);
+          edge.addColorStop(0, '#000');
+          edge.addColorStop(1, '#0000');
+          return edge;
+        });
+      } else if (t < IRIS_IN) {
         this.paperShot(t, bounds);
-        g.restore();
-      } else if (t < 5.02) {
+      } else if (t < IRIS_OUT) {
         this.paperShot(t, bounds);
-        if (t > 4.81) {
-          const shut = ease(t, 4.81, 5.02);
-          const x = bounds.x + bounds.w - (bounds.w + bounds.h * .35) * shut;
-          g.beginPath();
-          g.moveTo(x + bounds.h * .35, bounds.y);
-          g.lineTo(bounds.x + bounds.w, bounds.y);
-          g.lineTo(bounds.x + bounds.w, bounds.y + bounds.h);
-          g.lineTo(x, bounds.y + bounds.h);
-          g.closePath();
-          g.fillStyle = '#101223';
-          g.fill();
-        }
-      } else if (t < NIGHT_CUT) {
-        g.fillStyle = '#0c0d14';
-        g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
-        return;
+        const travel = ease(t, IRIS_IN, IRIS_OUT);
+        const reachX = Math.max(CENTER_X - bounds.x, bounds.x + bounds.w - CENTER_X);
+        const reachY = Math.max(CENTER_Y - bounds.y, bounds.y + bounds.h - CENTER_Y);
+        const radius = travel * (Math.hypot(reachX, reachY) + 23);
+        this.revealLayer(bounds, () => this.nightShot(t, bounds), ink => {
+          const edge = ink.createRadialGradient(CENTER_X, CENTER_Y, Math.max(0, radius - 13),
+            CENTER_X, CENTER_Y, radius + 13);
+          edge.addColorStop(0, 'rgba(0,0,0,' + ease(t, IRIS_IN, IRIS_IN + .16) + ')');
+          edge.addColorStop(1, '#0000');
+          return edge;
+        });
+        g.globalAlpha = Math.sin(Math.PI * travel) * .66;
+        g.lineWidth = .85;
+        g.strokeStyle = '#7188e9';
+        arc(g, CENTER_X, CENTER_Y, radius + 2.5, -2.42, 3.01);
+        g.stroke();
       } else {
         this.nightShot(t, bounds);
       }
 
+      g.globalAlpha = ease(t, PAPER_IN, PAPER_OUT);
       g.fillStyle = this.grain;
       g.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      g.globalAlpha = 1;
     }
   }
 
