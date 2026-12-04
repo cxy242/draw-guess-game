@@ -106,7 +106,7 @@
     }
     // When regenerating, do not read later turns of the scene as past knowledge.
     const sceneRows = offline.filter(row => row.mode === 'ensemble' && knownTime(row) &&
-      (!sessions.has(row.sessionId) || row.ended || before.has(row.id)));
+      (before.has(row.id) || !row.ensembleDraft && (!sessions.has(row.sessionId) || row.ended)));
     const outcomes = new Map();
     for (const row of sceneRows.sort((a,b) => a.createdAt-b.createdAt || a.id-b.id)) {
       const turns = root.EnsembleScene.storedTurns(row);

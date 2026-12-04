@@ -26,14 +26,6 @@
       n+Array.from(line.text).filter(c=>!/\s/u.test(c)).length,0),0);
   }
 
-  function wordBudget(limits,used,slots,reserve=0) {
-    const min=Math.max(0,limits.min-used);
-    const max=limits.max-used;
-    if (max<slots) throw Error('本轮在场角色较多，剩余字数不足，请提高上限后重试');
-    const held=Math.min(Math.max(0,max-min),reserve);
-    return {min:Math.ceil(min/slots),max:slots>1 ? Math.min(max-slots+1,Math.floor((max-held)*0.6)) : max-held};
-  }
-
   function checkWords(turns,limits) {
     const count=wordCount(turns);
     if (count<limits.min || count>limits.max) {
@@ -268,7 +260,8 @@
     if (turn.replyTo === 'previous') return pending && turn.speakerId === pending.to && turn.targetId === pending.from;
     if (!Number.isInteger(turn.replyTo) || turn.replyTo < 0 || turn.replyTo >= index) return false;
     const source = turns[turn.replyTo];
-    return source.speakerId === turn.targetId && source.targetId === turn.speakerId && hasPublicAction(source);
+    return source.speakerId === turn.targetId && source.targetId === turn.speakerId &&
+      Boolean(cueFor(source,turn.speakerId)) && Boolean(cueFor(turn,source.speakerId));
   }
 
   function prompt(cast, needsPremise, saved, interaction) {
@@ -420,5 +413,5 @@
     return {focus,stance,next,evidence};
   }
 
-  root.EnsembleScene = {wordLimits,wordCount,wordBudget,checkWords,serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,floorFor,openQuestion,familiarVoice,attitudes,carryFor,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
+  root.EnsembleScene = {wordLimits,wordCount,checkWords,serialize,userAudience,userReplyTargets,canHear,cueFor,sceneFrame,floorFor,openQuestion,familiarVoice,attitudes,carryFor,castKey,prompt,parse,storedTurns,pendingExchange,mentionsPeer,selectMemories,intimateCue,relationshipWatcher,readBrief,labels};
 })(window);
