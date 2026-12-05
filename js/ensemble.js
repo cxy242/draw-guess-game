@@ -530,7 +530,13 @@ function renderChat(page) {
     }
     var settingsBtn = header.querySelector('#ens-settings-btn');
     if (settingsBtn) {
-      settingsBtn.onclick = function() { if (!_state.sending) openEnsembleSettings(page, _state.uid, chars); };
+      settingsBtn.onclick = function() {
+        if (_state.sending || _state.summaryPending) {window.toast?.('请等本轮生成或总结完成后打开设置');return;}
+        return openEnsembleSettings(page,_state.uid,chars).catch(error=>{
+          console.error('[群像设置]',error);
+          window.toast?.('群像设置未能打开，请返回聊天后重试');
+        });
+      };
     }
   }
 
@@ -1891,24 +1897,15 @@ function ensembleArchives(rows) {
 // ===== 设置页 =====
 async function openEnsembleSettings(page, uid, chars) {
   var body = page.querySelector('#ens-body');
-  if (!body) return;
+  if (!body || !page.isConnected || String(window._wechatUid)!==String(uid)) return;
 
   setState(page, {view:'settings',uid});
   const view = _state;
 
-  // 加载历史
-  var history = [];
-  try {
-    if (db.offlineChats) {
-      var all = await db.offlineChats.toArray();
-      history = all.filter(function(m) {
-        return String(m.ownerUid) === String(uid) && m.mode === 'ensemble' && m.ended && !m.deleted && !m.isDeleted;
-      }).sort(function(a,b) { return (b.createdAt||0)-(a.createdAt||0); });
-    }
-  } catch(e) { /* ignore */ }
-
-  const archives = ensembleArchives(history);
-  if (!page.isConnected || _state !== view || String(window._wechatUid) !== String(uid)) return;
+  const active=()=>page.isConnected && !page.classList.contains('is-closing') && _state===view && String(window._wechatUid)===String(uid);
+  setTitle(page,'群像设置');
+  const settingsButton=page.querySelector('#ens-settings-btn');
+  if (settingsButton) settingsButton.disabled=true;
   var charNames = (chars || []).map(function(c) { return chName(c.char); }).join('\u3001');
   var firstChar = chars && chars.length > 0 ? chars[0].char : null;
 
@@ -1953,27 +1950,21 @@ async function openEnsembleSettings(page, uid, chars) {
 
     // 过往见面记录
     '<div class="ens-settings-section">' +
-      '<div class="ens-settings-label">过往见面记录</div>';
-
-  if (archives.length) {
-    h += '<p>点按查看，长按可删除。</p>';
-    archives.forEach(({date,rows},index)=>{
-      const time = new Date(rows[0].createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-      h += '<button type="button" class="ens-history-item ens-history-clickable" data-archive="'+index+'"><span>'+esc(date+' '+time)+
-        '</span><span class="ens-history-count">'+rows.length+'条</span></button>';
-    });
-  } else h += '<p>暂无记录</p>';
-
-  h += '</div>' +
+      '<div class="ens-settings-label">过往见面记录</div>'+
+      '<div id="ens-archive-list" aria-live="polite"><p>正在读取过往记录…</p></div></div>'+
     '<button class="btn-pill" id="ens-settings-save" style="width:100%;margin-top:16px;">保存设置</button>' +
     '</div>';
 
   body.innerHTML = h;
-  if (window.NarrativeStyle) body.querySelector('.ens-settings-page').insertAdjacentHTML('afterbegin',window.NarrativeStyle.row());
+  body.scrollTop=0;
+  try {
+    if (window.NarrativeStyle) body.querySelector('.ens-settings-page').insertAdjacentHTML('afterbegin',window.NarrativeStyle.row());
+  } catch(error) {console.warn('[群像文风入口]',error);}
 
   var saveBtn = body.querySelector('#ens-settings-save');
   if (saveBtn) {
     saveBtn.onclick = function() {
+      if (!active()) return;
       var minEl = body.querySelector('#ens-min-words');
       var maxEl = body.querySelector('#ens-max-words');
       var narrEl = body.querySelector('#ens-narrative');
@@ -1991,35 +1982,38 @@ async function openEnsembleSettings(page, uid, chars) {
     };
   }
 
-  body.querySelectorAll('.ens-history-clickable').forEach(button=>{
-    const archive = archives[Number(button.dataset.archive)];
-    const open = showDelete=>_ensShowHistoryDay(page,archive.date,archive.rows,uid,chars,showDelete);
-    let timer;
-    let start;
-    let held = false;
-    function cancelPress() { clearTimeout(timer); start = null; }
-    button.onpointerdown = event=>{
-      if (event.button !== 0) return;
-      held = false;
-      start = {x:event.clientX,y:event.clientY};
-      timer = setTimeout(()=>{ held=true; open(true); },550);
-    };
-    button.onpointermove = event=>{
-      if (start && Math.hypot(event.clientX-start.x,event.clientY-start.y)>10) cancelPress();
-    };
-    button.onpointerup = button.onpointercancel = button.onpointerleave = cancelPress;
-    button.oncontextmenu = event=>{
-      event.preventDefault();
-      cancelPress();
-      if (!held) { held=true; open(true); }
-    };
-    button.onclick = event=>{
-      if (held && event.detail) { held=false; return; }
-      open(false);
-    };
-  });
+  function bindArchives(archives) {
+    body.querySelectorAll('.ens-history-clickable').forEach(button=>{
+      const archive = archives[Number(button.dataset.archive)];
+      const open = showDelete=>{if(active())_ensShowHistoryDay(page,archive.date,archive.rows,uid,chars,showDelete);};
+      let timer;
+      let start;
+      let held = false;
+      function cancelPress() { clearTimeout(timer); start = null; }
+      button.onpointerdown = event=>{
+        if (event.button !== 0) return;
+        held = false;
+        start = {x:event.clientX,y:event.clientY};
+        timer = setTimeout(()=>{ held=true; open(true); },550);
+      };
+      button.onpointermove = event=>{
+        if (start && Math.hypot(event.clientX-start.x,event.clientY-start.y)>10) cancelPress();
+      };
+      button.onpointerup = button.onpointercancel = button.onpointerleave = cancelPress;
+      button.oncontextmenu = event=>{
+        event.preventDefault();
+        cancelPress();
+        if (!held) { held=true; open(true); }
+      };
+      button.onclick = event=>{
+        if (held && event.detail) { held=false; return; }
+        open(false);
+      };
+    });
+  }
 
   body.querySelector('#ens-clear').onclick = async function() {
+    if (!active()) return;
     const state = _state;
     if (state.summaryPending || !confirm('删除这次对话及关联记忆？')) return;
     state.summaryPending = true;
@@ -2034,8 +2028,38 @@ async function openEnsembleSettings(page, uid, chars) {
 
   var summaryBtn = body.querySelector('#ens-summary');
   if (summaryBtn) {
-    summaryBtn.onclick = function() { summarizeAndEnd(page); };
+    summaryBtn.onclick = function() { if(active())summarizeAndEnd(page); };
   }
+
+  async function refreshArchives() {
+    const list=body.querySelector('#ens-archive-list');
+    if (!active() || !list) return;
+    list.innerHTML='<p>正在读取过往记录…</p>';
+    try {
+      const archives=await loadEnsembleArchives(uid);
+      if (!active() || !list.isConnected) return;
+      list.innerHTML=archives.length?'<p>点按查看，长按可删除。</p>'+archives.map(({date,rows},index)=>{
+        const time=new Date(rows[0].createdAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        return '<button type="button" class="ens-history-item ens-history-clickable" data-archive="'+index+'"><span>'+esc(date+' '+time)+
+          '</span><span class="ens-history-count">'+rows.length+'条</span></button>';
+      }).join(''):'<p>暂无记录</p>';
+      bindArchives(archives);
+    } catch(error) {
+      console.warn('[群像过往记录]',error);
+      if (!active() || !list.isConnected) return;
+      list.innerHTML='<p>过往记录暂未读取成功，其他设置仍可使用。</p><button type="button" class="btn-ghost" data-retry-archives>重新读取</button>';
+      list.querySelector('[data-retry-archives]').onclick=refreshArchives;
+    }
+  }
+  await refreshArchives();
+}
+
+async function loadEnsembleArchives(uid) {
+  const owners=String(uid)===String(Number(uid))?[String(uid),Number(uid)]:[uid];
+  const history=(await db.offlineChats.where('ownerUid').anyOf(owners).filter(row=>
+    String(row.ownerUid)===String(uid) && row.mode==='ensemble' && row.ended && !row.deleted && !row.isDeleted
+  ).toArray()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0) || b.id-a.id);
+  return ensembleArchives(history);
 }
 
 // ===== [v6.5.6] 过往见面记录：按日查看 + 重新总结 =====
