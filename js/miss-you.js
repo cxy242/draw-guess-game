@@ -897,6 +897,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       })).join('')
       bindMissEntryActions(log, page)
     }
+    const draft=await db.config.get(missDraftKey(state)).catch(error=>{console.warn('[见面原文读取]',error);return null})
+    if (page._missState!==state || page._missRefreshToken!==version || !sameId(window._wechatUid,state.ownerUid)) return
+    if (draft?.value?.content) renderMissDraft(page,state,draft.value.content,null)
     log.scrollTop = log.scrollHeight
     applyMissPending(page)
   }
@@ -1276,12 +1279,14 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     _missYouPending.add(key)
     applyMissPending(page, true)
     return (async () => {
+      let reply=''
       try {
-        const reply = await generateOfflineReply(state.ownerUid, state.chat, state.mode, options)
+        reply = await generateOfflineReply(state.ownerUid, state.chat, state.mode, options)
         await saveGeneratedReply(state,reply,options)
         await safeRefresh(page,state)
       } catch (e) {
         if (!sameId(window._wechatUid,state.ownerUid))return
+        if (reply || e.generatedText) await preserveMissDraft(page,state,reply || e.generatedText,reply ? options : null)
         if (typeof showApiErrorModal === 'function') showApiErrorModal(e.message || String(e))
         else window.toast('AI 回复失败：' + (e.message || String(e)))
       } finally {
@@ -1289,6 +1294,51 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         applyMissPending(page, false)
       }
     })()
+  }
+
+  function missDraftKey(state) {
+    return `miss-returned-draft:${state.ownerUid}:${state.chat.id}:${state.mode}`
+  }
+
+  function renderMissDraft(page,state,content,options) {
+    if (page?._missState!==state || !sameId(window._wechatUid,state.ownerUid)) return
+    const log=page.querySelector?.('#miss-chat-log')
+    if (!log) return
+    log.querySelector('.miss-returned-draft')?.remove()
+    const card=document.createElement('details')
+    card.className='ens-returned-draft miss-returned-draft'
+    card.open=true
+    card.innerHTML='<summary>生成原文（待保存）</summary><p>正文已返回，但本轮尚未保存。可以先选中原文复制。</p><pre></pre><button type="button" data-retry>重试保存</button><button type="button" data-remove>移除这份原文</button>'
+    card.querySelector('pre').textContent=content
+    const retry=card.querySelector('[data-retry]')
+    retry.hidden=!options
+    retry.onclick=async()=>{
+      const key=pendingKey(state.ownerUid,state.chat.id,state.mode)
+      if (page._missState!==state || !sameId(window._wechatUid,state.ownerUid) || isBusy(state.ownerUid,state.chat.id,state.mode)) return
+      _missWritePending.add(key)
+      retry.disabled=true
+      try {
+        await saveGeneratedReply(state,content,options)
+        await db.config.delete(missDraftKey(state)).catch(error=>console.warn('[见面原文清理]',error))
+        card.remove()
+        await safeRefresh(page,state)
+      } catch (error) {window.toast?.(error.message || '仍未保存，请先复制原文')}
+      finally {_missWritePending.delete(key);retry.disabled=false}
+    }
+    card.querySelector('[data-remove]').onclick=async()=>{
+      if (page._missState!==state || !sameId(window._wechatUid,state.ownerUid)) return
+      try {await db.config.delete(missDraftKey(state));card.remove()}
+      catch(error){window.toast?.('原文暂存未能移除，请稍后重试')}
+    }
+    log.appendChild(card)
+    log.scrollTop=log.scrollHeight
+  }
+
+  async function preserveMissDraft(page,state,content,options) {
+    if (page?._missState!==state || !sameId(window._wechatUid,state.ownerUid)) return
+    renderMissDraft(page,state,content,options)
+    try {await db.config.put({key:missDraftKey(state),value:{content,createdAt:Date.now()}})}
+    catch(error){console.warn('[见面原文暂存]',error)}
   }
 
   document.addEventListener('wanwan-wechat-identity-changed',()=>{

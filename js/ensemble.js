@@ -680,13 +680,16 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
     shiliPublicOnly:true,noRelationshipUpdates:true,noMemoryJournal:true
   };
-  let lastError=null;
+  let lastError=null,returnedText='';
   for (let attempt=0;attempt<2;attempt++) {
     assertScene();
     try {
       const raw=await window.callAI(ask,options);
+      assertScene();
       return (validatedRaw===raw && validatedResult) ? validatedResult : parse(raw);
     } catch (error) {
+      if (error.generatedText) returnedText=error.generatedText;
+      else if (returnedText) error.generatedText=returnedText;
       lastError=error;
       if (!error?.ensembleValidation || String(error?.message || error).includes('已切换') || error?.name === 'AbortError') throw error;
       ask.push({role:'user',content:'上一次输出不合格：'+String(error?.message || error)+
@@ -747,6 +750,7 @@ async function runEnsembleTurn(page, input) {
   const state = _state;
   if (state.sending || state.summaryPending) return;
   const text = input?.value.trim();
+  let returnedText='';
   if (input && !text) return;
   state.sending = true;
   showTyping(page);
@@ -774,8 +778,10 @@ async function runEnsembleTurn(page, input) {
       }
     }
     const result = await requestEnsembleTurn(page, text);
+    returnedText=result.content;
     await addMsg(page, 'assistant', result.content, result);
   } catch (error) {
+    if (returnedText && !error.generatedText) error.generatedText=returnedText;
     await preserveSceneDraft(page,state,error);
     console.error('[ensemble] generation:', error);
     window.toast?.((error.message || '群像生成失败') + '。可点「推进角色互动」再试。');
@@ -792,9 +798,12 @@ function sceneDraftKey(state) {
 async function preserveSceneDraft(page, state, error) {
   if (!error.generatedText || state !== _state || String(window._wechatUid) !== String(state.uid)) return;
   const key = sceneDraftKey(state);
-  await db.config.put({key,value:{content:error.generatedText,createdAt:Date.now()}});
-  if (state === _state && String(window._wechatUid) === String(state.uid)) {
-    renderSceneDraft(page,key,error.generatedText);
+  renderSceneDraft(page,key,error.generatedText);
+  try {
+    await db.config.put({key,value:{content:error.generatedText,createdAt:Date.now()}});
+  } catch (saveError) {
+    console.warn('[群像原文暂存]',saveError);
+    if (state === _state && String(window._wechatUid) === String(state.uid)) window.toast?.('生成原文已显示，存储暂不可用，请先复制保存');
   }
 }
 
@@ -804,7 +813,7 @@ function renderSceneDraft(page, key, content) {
   log.querySelector('.ens-returned-draft')?.remove();
   const card=document.createElement('details');
   card.className='ens-returned-draft';card.open=true;
-  card.innerHTML='<summary>已保留的生成原文</summary><p>这次返回的格式需要调整，你可以先阅读或复制原文。</p><pre></pre><button type="button">移除这份原文</button>';
+  card.innerHTML='<summary>已保留的生成原文</summary><p>本轮未能完成格式处理或保存，你可以先阅读或复制原文。</p><pre></pre><button type="button">移除这份原文</button>';
   card.querySelector('pre').textContent=content;
   card.querySelector('button').onclick=async()=>{await db.config.delete(key);card.remove();};
   log.appendChild(card);log.scrollTop=log.scrollHeight;
@@ -1471,8 +1480,19 @@ function queryMsgRows() {
 }
 
 function saveChatMsg(role,text,scene){
-  var task=saveChatMsgInternal(role,text,scene);_state.pendingWrites=_state.pendingWrites||[];_state.pendingWrites.push(task);
-  task.catch(function(e){_state.saveError=e;window.toast&&toast('群像记录保存失败，请重试后再结束');});
+  const state=_state;
+  const task=saveChatMsgInternal(role,text,scene);
+  state.pendingWrites=state.pendingWrites||[];
+  state.pendingWrites.push(task);
+  const removePending=()=>{state.pendingWrites=state.pendingWrites.filter(pending=>pending!==task);};
+  task.then(()=>{
+    removePending();
+    state.saveError=null;
+  },error=>{
+    removePending();
+    state.saveError=error;
+    if(state===_state && String(window._wechatUid)===String(state.uid)) window.toast?.('群像记录保存失败，可重试保存');
+  });
   return task;
 }
 async function persistOfflineEdit(id,patch){var result=await db.offlineChats.update(id,patch);var row=await db.offlineChats.get(id);if(row&&!row.ensembleDraft&&window.ShiliBridge)try{await window.ShiliBridge.markForRescan(db,row.ownerUid,'offline',id);}catch(e){console.warn('[拾礼] 线下消息已保存，礼物待补扫',e.message||e);}return result;}
@@ -1514,7 +1534,7 @@ async function loadChatHistory(page) {
 
     const draftState=_state;
     const draftKey=sceneDraftKey(draftState);
-    const draft=await db.config.get(draftKey);
+    const draft=await db.config.get(draftKey).catch(error=>{console.warn('[群像原文读取]',error);return null;});
     var rows = await queryMsgRows();
     if (draftState !== _state || String(window._wechatUid)!==String(draftState.uid)) return;
 
@@ -1668,6 +1688,7 @@ function bindMsgActions(page) {
         closePopup();
         const state = _state;
         if (state.sending) return;
+        let returnedText='';
         state.sending = true;
         showTyping(page);
         try {
@@ -1676,6 +1697,7 @@ function bindMsgActions(page) {
           if (!row || row.role === 'user' || String(row.ownerUid) !== String(state.uid) ||
               (row.sessionId && row.sessionId !== getSessionId())) throw Error('找不到这条群像回复');
           const result = await requestEnsembleTurn(page, '重新演出选中的这轮，承接它之前的剧情。', row);
+          returnedText=result.content;
           const current = await db.offlineChats.get(row.id);
           if (state !== _state || String(window._wechatUid) !== String(state.uid) || current?.content !== row.content) {
             throw Error('原记录已变更，请重新打开后再试');
@@ -1686,6 +1708,7 @@ function bindMsgActions(page) {
           article.querySelector('.ens-round-briefs')?.remove();
           body?.insertAdjacentHTML('afterend',renderEnsembleBriefs(result));
         } catch (error) {
+          if (returnedText && !error.generatedText) error.generatedText=returnedText;
           await preserveSceneDraft(page,state,error);
           window.toast?.(error.message || '重新生成失败');
         } finally {

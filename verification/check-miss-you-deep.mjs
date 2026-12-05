@@ -60,3 +60,18 @@ reset();seed('问题');const failedTarget=seed('原文','assistant');seed('后�
 window.callAI=async()=>{throw Error('断线')};await api.regenerateMissEntry(page,failedTarget);
 assert.deepEqual(data.offlineChats.map(m=>m.content),['问题','原文','后续']);
 console.log('PASS 单条重新生成保留后续记录，排除未来上下文，失败保留原文');
+
+// A completed response remains visible if its database write fails, and saving can be retried without another API call.
+reset();seed('问题');let recoveryCalls=0;
+const pre={textContent:''},retry={hidden:false,disabled:false},removeButton={};
+let shownCard=null;
+const card={querySelector:selector=>selector==='pre'?pre:selector==='[data-retry]'?retry:removeButton,remove(){shownCard=null}};
+const log={querySelector:()=>null,appendChild:node=>{shownCard=node},scrollTop:0,scrollHeight:100};
+const recoveryPage={_missState:state,querySelector:selector=>selector==='#miss-chat-log'?log:null};
+document.createElement=()=>card;
+window.callAI=async()=>{recoveryCalls++;failAdd=true;return '这条生成已经完成，请保留完整正文。'};
+await api.startOfflineAIReply(recoveryPage);
+assert.equal(data.offlineChats.length,1);assert.ok(shownCard);assert.match(pre.textContent,/完整正文/);assert.equal(retry.hidden,false);
+await retry.onclick();
+assert.equal(recoveryCalls,1);assert.equal(data.offlineChats.length,2);assert.equal(data.offlineChats[1].content,pre.textContent);assert.equal(shownCard,null);
+console.log('PASS 线下正文保存失败时显示原文，重试保存不重复调用 AI');

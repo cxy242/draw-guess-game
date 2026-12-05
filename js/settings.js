@@ -3415,8 +3415,14 @@ async function fetchAI(cfg, messages, opts) {
           throw error
         }
       }
-      if (window.MemoryJournal) responseText=await window.MemoryJournal.capture(responseText,opts)
-      return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
+      var returnedText = responseText
+      try {
+        if (window.MemoryJournal) responseText=await window.MemoryJournal.capture(responseText,opts)
+        return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
+      } catch (error) {
+        if (returnedText.trim() && !error.generatedText) error.generatedText = returnedText
+        throw error
+      }
     }
 
     var assistantToolMessage = {
