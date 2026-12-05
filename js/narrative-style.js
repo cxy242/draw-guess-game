@@ -10,13 +10,31 @@
     {id:'patina',name:'锈金·长句回响',tag:'长句 · 记忆 · 内在',color:'#9a743e',description:'层叠的长句承载感官与记忆，以简短对白和收束句留下重量。',rules:'用层叠但易读的长句，由眼前感官递进到角色自身的记忆、判断与情感，以短句收束。叙述可自然贴近角色意识，对白保持简短口语。暗喻用来增加理解，需感官锚点，适度运用文化回响，避免堆砌修饰、重复前置词和空泛哲理。只使用上下文已建立的记忆。',sample:'在钥匙终于转动之前，他在门外站了片刻，楼道里那股旧木头的气味从雨水浸湿的外套上升起来，许多个迟归的夜晚因此有了相同的轮廓，而屋内这一次留着灯。\n\n“回来了。”\n\n他把钥匙放下，声音比金属落在桌上还轻。'}
   ];
   const key = () => 'narrative-style:' + String(window._wechatUid || 'device');
-  const current = () => {try {return profiles.find(p=>p.id===localStorage.getItem(key())) || null;}catch (_) {return null;}};
+  const current = () => {try {
+    let selected=localStorage.getItem(key());
+    if (selected===null && window._wechatUid) selected=localStorage.getItem('narrative-style:device');
+    return profiles.find(p=>p.id===selected) || null;
+  }catch (_) {return null;}};
   function select(id) {
     if (id && !profiles.some(p=>p.id===id)) return;
     localStorage.setItem(key(), id || '');
     window.dispatchEvent(new CustomEvent('narrative-style-change'));
   }
   const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const directions={
+    sensory:'叙述贴近人物之间正在变化的距离。一次细小接近或退让分成起意、试探、停顿、回应来写，动作有阻力与后果。近景中的触觉、温度和呼吸承载张力，句子舒缓中穿插短促的迟疑；不要急着用告白或大动作完成关系。',
+    mint:'采用松弛的生活口吻，以普通中短句和有来有回的口语推进。多写人物实际忙的事、生活上的小分歧和偶然的幽默。允许一句话直说意思，人物会走神、忙自己的事情；不把每次碰触、递杯或沉默都写成暧昧拉扯。',
+    cinema:'按镜头剪辑组织段落：一个可见动作或声响构成一个镜头，以短句为主，在近景与空间全景之间有目的切换。对白简短，转折由物件或动作的变化完成。少写解释性内心，情绪藏在观众能观察的画面里；不用连续绵长的感官独白。',
+    mist:'使用绵密而流动的感官长段，以湿度、冷暖、明暗和远近声构成空间层次。镜头从环境移近人物，又退回环境，让冷意中自然出现暖。长句有清楚的落点，间插一两句短对白，通感准确；情绪像水汽缓慢渗入，不采用快切短句。',
+    baimiao:'用质朴准确的词，直写人正在做的事，物件、动作和因果清晰可见。实质动作推进一个自然段，对白独立成段，段落长短随叙事主体变化。普通的事允许普通地发生，少用比喻、通感与解释性情绪词；不要为了诗意反复描写停顿。',
+    patina:'以有层次的复合长句为主要节奏，从眼前的材质、气味或声音，递进到角色已知的记忆与内在判断，再收回此刻的动作。一个长段可以容纳意识的回环，随后用很短的对白或句子落地。隐喻有感官锚点，记忆有既有依据，不凭空发明共同往事。'
+  };
+  function snapshot(){const profile=current();return profile?{...profile,direction:directions[profile.id]}:null;}
+  function prompt(profile=snapshot()) {
+    return profile?'\n\n<literary_style id="'+profile.id+'">\n本次正文文风：'+profile.name+'。仅此一个文风生效。\n【表达方式】'+profile.direction+
+      '\n【具体要求】'+profile.rules+'\n【节奏示例，仅参考写法，不复制人物、台词或情节】\n'+profile.sample+
+      '\n本段决定正文的句式、段落节奏、修辞密度与镜头距离；通用写作建议与此冲突时，正文表达采用本段。人物事实、知情范围、用户自主权及所需 JSON/状态栏结构保持不变。JSON 中的 text 字段同样执行该文风，允许在字符串内使用换行保留自然段。长句和短句都不能因文风或字数校验而被删除。\n</literary_style>':'';
+  }
   function row() {
     return '<button type="button" class="literary-row" data-literary-open><span class="literary-icon" aria-hidden="true"><span></span></span><span class="literary-row-label"><strong>文风选择</strong><small data-literary-name>'+esc(current()?.name || '跟随原有设定')+'</small></span><span class="literary-chevron" aria-hidden="true"></span></button>';
   }
@@ -72,5 +90,5 @@
   document.addEventListener('click',e=>{if(e.target.closest('[data-literary-open]'))open();});
   window.addEventListener('narrative-style-change',sync);
   document.addEventListener('wanwan-wechat-identity-changed',()=>{document.getElementById('literary-picker')?.remove();sync();});
-  window.NarrativeStyle={profiles,current,row,open, prompt:()=>{const p=current();return p?'\n\n<literary_style>\n当前文风：'+p.name+'。以下规则控制表达，人物设定、已知事实、隐私归属与所需 JSON/HTML 结构保持优先。\n'+p.rules+'\n保持完整剧情与自然段落，风格质量通过提示改善，正文不因文风或长度被删除。\n</literary_style>':'';}};
+  window.NarrativeStyle={profiles,current,row,open,snapshot,prompt};
 })();

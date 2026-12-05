@@ -900,6 +900,8 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const draft=await db.config.get(missDraftKey(state)).catch(error=>{console.warn('[见面原文读取]',error);return null})
     if (page._missState!==state || page._missRefreshToken!==version || !sameId(window._wechatUid,state.ownerUid)) return
     if (draft?.value?.content) renderMissDraft(page,state,draft.value.content,null)
+    await window.GenerationRecovery?.render(db,log,state.ownerUid,value=>value.kind==='miss' && sameId(value.chatId,state.chat.id) && value.mode===state.mode,
+      ()=>page._missState===state && page._missRefreshToken===version)
     log.scrollTop = log.scrollHeight
     applyMissPending(page)
   }
@@ -1273,9 +1275,11 @@ ${MISS_BEAUTY_CLASS_TEXT}`
 
   function startOfflineAIReply(page, options = {}) {
     const state = page._missState
+    if (state) options.responseRecovery=window.GenerationRecovery?.prepare({kind:'miss',ownerUid:state.ownerUid,chatId:state.chat.id,charId:state.chat.charId,mode:state.mode})
     if (!state || state.view !== 'chat') return
     const key = pendingKey(state.ownerUid, state.chat.id, state.mode)
     if (isBusy(state.ownerUid,state.chat.id,state.mode)) return
+    options.narrativeStyleProfile=window.NarrativeStyle?.snapshot?.() || null
     _missYouPending.add(key)
     applyMissPending(page, true)
     return (async () => {
@@ -1283,9 +1287,14 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       try {
         reply = await generateOfflineReply(state.ownerUid, state.chat, state.mode, options)
         await saveGeneratedReply(state,reply,options)
+        await window.GenerationRecovery?.commit(db,options.responseRecovery)
         await safeRefresh(page,state)
       } catch (e) {
         if (!sameId(window._wechatUid,state.ownerUid))return
+        if (!reply && e.responseBackupKey && window.GenerationRecovery) {
+          await window.GenerationRecovery.render(db,page.querySelector?.('#miss-chat-log'),state.ownerUid,
+            value=>value.kind==='miss' && sameId(value.chatId,state.chat.id) && value.mode===state.mode,()=>page._missState===state)
+        }
         if (reply || e.generatedText) await preserveMissDraft(page,state,reply || e.generatedText,reply ? options : null)
         if (typeof showApiErrorModal === 'function') showApiErrorModal(e.message || String(e))
         else window.toast('AI 回复失败：' + (e.message || String(e)))
@@ -1319,6 +1328,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       retry.disabled=true
       try {
         await saveGeneratedReply(state,content,options)
+        await window.GenerationRecovery?.commit(db,options?.responseRecovery)
         await db.config.delete(missDraftKey(state)).catch(error=>console.warn('[见面原文清理]',error))
         card.remove()
         await safeRefresh(page,state)
@@ -1423,8 +1433,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const isContinuation = !!(options.preferContinue && lastOffline && lastOffline.role !== 'user')
     const system = await buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings)
     const timeline = buildOfflineTimeline(timelineContext.textHistory || [], { isContinuation })
-    const raw = await window.callAI(timeline, { system, narrativeStyle:true, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
-    await validateOfflineSession(ownerUid, chat)
+    const raw = await window.callAI(timeline, { system, narrativeStyle:true,narrativeStyleProfile:options.narrativeStyleProfile,responseRecovery:options.responseRecovery,temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
+    try {await validateOfflineSession(ownerUid, chat)}
+    catch(error){error.generatedText=String(raw || '');throw error}
     const reply = cleanOfflineReply(raw)
     if (!reply) throw new Error('AI 返回了空响应，请检查 API 配置或稍后重试')
     if(!parseMissStatus(reply,settings).text.trim())throw new Error('AI 只返回了状态栏，没有正文，原记录已保留')

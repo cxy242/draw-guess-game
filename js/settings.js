@@ -3331,6 +3331,7 @@ window.runTrackedChatCompletion = async function(cfg, body, apiType, signal) {
 // opts 可额外提供 tools、toolExecutor、toolObserver、maxToolCalls、toolSession。
 async function fetchAI(cfg, messages, opts) {
   opts = opts || {}
+  if (opts.narrativeStyle && !Object.hasOwn(opts,'narrativeStyleProfile')) opts=Object.assign({},opts,{narrativeStyleProfile:window.NarrativeStyle?.snapshot?.() || null})
   if (!cfg.url || !cfg.key) throw new Error('API未配置')
   // Consolidate caller system messages before appending scoped relationship and clock constraints.
   var systemParts = [opts.system].concat((messages || []).filter(function(m){return m.role==='system' && typeof m.content==='string'}).map(function(m){return m.content})).filter(Boolean)
@@ -3339,6 +3340,9 @@ async function fetchAI(cfg, messages, opts) {
   if (window.RelationshipContextRouter && window.db) opts = await window.RelationshipContextRouter.prepare(window.db, messages, opts)
   if (window.MemoryChronology) { var chronology = window.MemoryChronology.prepare(messages, opts); messages=chronology.messages; opts=chronology.opts }
   if (window.MemoryJournal) opts=await window.MemoryJournal.prepare(window.db,messages,opts)
+  if (opts.narrativeStyle && window.NarrativeStyle) {
+    opts.system=String(opts.system || '').replace(/<literary_style\b[^>]*>[\s\S]*?<\/literary_style>/g,'').trim()+window.NarrativeStyle.prompt(opts.narrativeStyleProfile)
+  }
   var apiType = opts.apiConsoleType || '文本生成 API'
   var system = opts.system
   var temperature = opts.temperature
@@ -3407,11 +3411,13 @@ async function fetchAI(cfg, messages, opts) {
       : []
     if (!requestedCalls.length || !toolsEnabled) {
       var responseText = readAIResponseText(json)
+      var responseBackupKey=await window.GenerationRecovery?.capture(window.db,responseText,opts.responseRecovery)
       if (opts.ensembleTurnOutput) responseText = responseText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')
       if (opts.validateEnsembleTurn) {
         try { opts.validateEnsembleTurn(responseText) }
         catch (error) {
           if (responseText.trim()) error.generatedText = responseText
+          if (responseBackupKey) error.responseBackupKey=responseBackupKey
           throw error
         }
       }
@@ -3421,6 +3427,7 @@ async function fetchAI(cfg, messages, opts) {
         return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
       } catch (error) {
         if (returnedText.trim() && !error.generatedText) error.generatedText = returnedText
+        if (responseBackupKey) error.responseBackupKey=responseBackupKey
         throw error
       }
     }
@@ -3708,8 +3715,8 @@ function showApiTestModal(title, ok, message, detail) {
 // ===== 全局AI调用（主 API） =====
 window.callAI = async function(messages, opts) {
   opts = Object.assign({}, opts || {})
-  if (opts.narrativeStyle && window.NarrativeStyle) {
-    opts.system = (opts.system || '') + window.NarrativeStyle.prompt()
+  if (opts.narrativeStyle && window.NarrativeStyle && !Object.hasOwn(opts,'narrativeStyleProfile')) {
+    opts.narrativeStyleProfile=window.NarrativeStyle.snapshot()
   }
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
   if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)

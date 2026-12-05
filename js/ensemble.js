@@ -272,6 +272,15 @@ async function recoverEnsembleSessions(uid,items) {
     const group=groups.get(key);group.rows.push(row);
     for (const id of ids) if (!group.ids.includes(id)) group.ids.push(id);
   }
+  const backups=await window.GenerationRecovery?.list(db,uid,value=>value.kind==='ensemble').catch(error=>{
+    console.warn('[群像原文备份入口]',error);return [];
+  }) || [];
+  for (const {value} of backups) {
+    if (!value.sessionId || groups.has(value.sessionId)) continue;
+    const ids=(value.chars || []).map(char=>char.id);
+    groups.set(value.sessionId,{sessionId:value.sessionId,ids,rows:[{id:0,sessionId:value.sessionId,
+      content:value.content,createdAt:value.createdAt,realCreatedAt:value.createdAt,presentCharIds:value.currentIds || ids}]});
+  }
   const sessions=[];
   for (const group of groups.values()) {
     const last=group.rows.at(-1);
@@ -573,6 +582,7 @@ function renderChat(page) {
 async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,interaction,assertScene}) {
   const S = window.EnsembleScene;
   const A = window.ActorStory;
+  const recovery=prepareSceneRecovery(owner,session,cast);
   const clock = {
     story:window.TimeWorld?.getNow?.() ?? Date.now(), real:Date.now(),
     timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone, session
@@ -708,7 +718,7 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     }
     // Length and conversational direction guide generation without discarding valid prose.
     const briefs = roster.filter(role=>spoken.has(role.id)).map(role=>{
-      const brief = data.briefs?.find(item=>item.actorId === role.id);
+      const brief = Array.isArray(data.briefs)?data.briefs.find(item=>item?.actorId === role.id):null;
       try {
         return {actorId:role.id,name:role.name,...S.readBrief(brief,sourcesByActor.get(role.id)),
           people:S.attitudes(brief?.people,role.id,roster)};
@@ -721,7 +731,7 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     const updates = [];
     for (const [id,plan] of plansByActor) {
       if (!spoken.has(id)) continue;
-      const outcome = data.planOutcomes?.find(item=>item.actorId === id);
+      const outcome = Array.isArray(data.planOutcomes)?data.planOutcomes.find(item=>item?.actorId === id):null;
       let update;
       for (const turn of turns.filter(part=>part.speakerId === id)) {
         update = A.ownOutcome(outcome,plan,turn,clock.timeZone,plan.clock === 'real' ? clock.real : clock.story);
@@ -749,22 +759,24 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
   };
   const ask=[{role:'user',content:'根据本轮现场与各角色能知道的资料，生成一轮完整的见面。'}];
   const options={
-    system,narrativeStyle:true,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:validate,
+    system,narrativeStyle:true,narrativeStyleProfile:window.NarrativeStyle?.snapshot?.() || null,responseRecovery:recovery,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:validate,
     maxTokens:24000,
     noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:roster.map(person=>person.id),
     relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
     shiliPublicOnly:true,noRelationshipUpdates:true,noMemoryJournal:true
   };
-  let lastError=null,returnedText='';
+  let lastError=null,returnedText='',lastBackupKey;
   for (let attempt=0;attempt<2;attempt++) {
     assertScene();
     try {
       const raw=await window.callAI(ask,options);
       assertScene();
-      return (validatedRaw===raw && validatedResult) ? validatedResult : parse(raw);
+      return {...((validatedRaw===raw && validatedResult) ? validatedResult : parse(raw)),responseRecovery:recovery};
     } catch (error) {
       if (error.generatedText) returnedText=error.generatedText;
       else if (returnedText) error.generatedText=returnedText;
+      if (error.responseBackupKey) lastBackupKey=error.responseBackupKey;
+      else if (lastBackupKey) error.responseBackupKey=lastBackupKey;
       lastError=error;
       if (!error?.ensembleValidation || String(error?.message || error).includes('已切换') || error?.name === 'AbortError') throw error;
       ask.push({role:'user',content:'上一次输出不合格：'+String(error?.message || error)+
@@ -811,21 +823,27 @@ async function requestEnsembleTurn(page, text, replaceRow) {
     return window.EnsembleScene.parse(raw,cast,false);
   };
   const options = {
-    system, narrativeStyle:true, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
+    system, narrativeStyle:true,narrativeStyleProfile:window.NarrativeStyle?.snapshot?.() || null,responseRecovery:prepareSceneRecovery(owner,session,cast),responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
     shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1,
     noRelationshipUpdates:true,noMemoryJournal:true
   };
   const raw = await window.callAI(history,options);
   assertScene();
-  return parseTurn(raw);
+  return {...parseTurn(raw),responseRecovery:options.responseRecovery};
+}
+
+function prepareSceneRecovery(owner,session,cast) {
+  return window.GenerationRecovery?.prepare({kind:'ensemble',ownerUid:owner,sessionId:session,
+    chars:(_state.chars || cast).map(({char})=>({id:char.id,name:chName(char)})),
+    currentIds:cast.map(({char})=>char.id)});
 }
 
 async function runEnsembleTurn(page, input) {
   const state = _state;
   if (state.sending || state.summaryPending) return;
   const text = input?.value.trim();
-  let returnedText='';
+  let returnedText='',returnedRecovery;
   if (input && !text) return;
   state.sending = true;
   showTyping(page);
@@ -854,9 +872,12 @@ async function runEnsembleTurn(page, input) {
     }
     const result = await requestEnsembleTurn(page, text);
     returnedText=result.content;
+    returnedRecovery=result.responseRecovery;
     await addMsg(page, 'assistant', result.content, result);
+    await window.GenerationRecovery?.commit(db,result.responseRecovery);
   } catch (error) {
     if (returnedText && !error.generatedText) error.generatedText=returnedText;
+    if (returnedRecovery?.keys?.length) error.responseBackupKey=returnedRecovery.keys.at(-1);
     await preserveSceneDraft(page,state,error);
     console.error('[ensemble] generation:', error);
     window.toast?.((error.message || '群像生成失败') + '。可点「推进角色互动」再试。');
@@ -867,12 +888,33 @@ async function runEnsembleTurn(page, input) {
 }
 
 function sceneDraftKey(state) {
-  return 'ensemble-returned-draft:' + state.uid + ':' + getSessionId();
+  return 'ensemble-returned-draft:' + state.uid + ':' + (state.sessionId || getSessionId());
+}
+
+function renderSceneResponses(page,state) {
+  return window.GenerationRecovery?.render(db,page.querySelector('#ens-log'),state.uid,
+    value=>value.kind==='ensemble' && value.sessionId===state.sessionId,()=>state===_state,async value=>{
+      if (state!==_state || String(window._wechatUid)!==String(state.uid) || state.sending || state.summaryPending) throw Error('请等当前操作完成后再恢复');
+      const cast=(state.chars || []).filter(({char})=>(value.currentIds || []).includes(char.id));
+      let result;
+      try {result=window.EnsembleScene.parse(value.content,cast,false);}
+      catch(error){throw Error('原文格式尚未解析成功，完整内容仍保留，可先复制');}
+      state.sending=true;
+      try {
+        const rows=await queryMsgRows(state);
+        if (state!==_state || !page.isConnected || String(window._wechatUid)!==String(state.uid)) throw Error('账号或会话已切换，原文备份仍保留');
+        if (!rows.some(row=>row.role!=='user' && row.content===result.content)) await addMsg(page,'assistant',result.content,result);
+      } finally {state.sending=false;}
+    });
 }
 
 async function preserveSceneDraft(page, state, error) {
   if (!error.generatedText || state !== _state || String(window._wechatUid) !== String(state.uid)) return;
   const key = sceneDraftKey(state);
+  if (error.responseBackupKey && window.GenerationRecovery) {
+    const shown=await renderSceneResponses(page,state);
+    if (shown?.length) return;
+  }
   renderSceneDraft(page,key,error.generatedText);
   try {
     await db.config.put({key,value:{content:error.generatedText,createdAt:Date.now()}});
@@ -982,7 +1024,7 @@ async function buildGroupPrompt(chars, mode, scriptData, recentMessages, session
 
 function addMsg(page, role, text, scene) {
   var log = page.querySelector('#ens-log');
-  if (!log) return;
+  if (!log) return saveChatMsg(role,text,scene);
   var div = document.createElement('div');
   var chars = _state.current || [];
   var idx = log.querySelectorAll('.miss-entry').length;
@@ -1028,11 +1070,12 @@ function addMsg(page, role, text, scene) {
   }
 
   return saveChatMsg(role, text, scene).then(function(id) {
-    if (!log.isConnected) return;
+    if (!log.isConnected) return id;
     div.setAttribute('data-mid', id);
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
     bindMsgActions(page);
+    return id;
   });
 }
 
@@ -1439,7 +1482,7 @@ async function generateScript(page, uid, chars) {
     try { if (window._BUILTIN_PLOT_FIRST_LORE) sys += '\n\n' + window._BUILTIN_PLOT_FIRST_LORE; } catch(e) { /* ignore */ }
     if (cfg.wb && window._APOLLO_PROTOCOL) sys += '\n\n' + window._APOLLO_PROTOCOL;
 
-    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
+    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { narrativeStyle:true,responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
     var data = JSON.parse(reply.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
     await saveScriptHist(uid, data);
     showScriptPreview(page, uid, chars, cfg, data);
@@ -1619,7 +1662,10 @@ async function loadChatHistory(page) {
     if (draftState !== _state || String(window._wechatUid)!==String(draftState.uid)) return;
 
     if (!rows.length && draft?.value?.content) renderSceneDraft(page,draftKey,draft.value.content);
-    if (!rows.length) { state._historyLoaded = true; return; }
+    if (!rows.length) {
+      await renderSceneResponses(page,state);
+      state._historyLoaded = true; return;
+    }
 
     var userName = _state.userName || '\u6211';
     log.innerHTML = rows.map(function(m, i) {
@@ -1669,6 +1715,7 @@ async function loadChatHistory(page) {
     log.scrollTop = log.scrollHeight;
 
     if (draft?.value?.content) renderSceneDraft(page,draftKey,draft.value.content);
+    await renderSceneResponses(page,state);
     // Bind three-dot menu actions
     bindMsgActions(page);
 
@@ -1780,7 +1827,7 @@ function bindMsgActions(page) {
         closePopup();
         const state = _state;
         if (state.sending) return;
-        let returnedText='';
+        let returnedText='',returnedRecovery;
         state.sending = true;
         showTyping(page);
         try {
@@ -1790,17 +1837,21 @@ function bindMsgActions(page) {
               (row.sessionId && row.sessionId !== getSessionId())) throw Error('找不到这条群像回复');
           const result = await requestEnsembleTurn(page, '重新演出选中的这轮，承接它之前的剧情。', row);
           returnedText=result.content;
+          returnedRecovery=result.responseRecovery;
           const current = await db.offlineChats.get(row.id);
           if (state !== _state || String(window._wechatUid) !== String(state.uid) || current?.content !== row.content) {
             throw Error('原记录已变更，请重新打开后再试');
           }
-          await persistOfflineEdit(row.id, result);
+          const {responseRecovery,...savedResult}=result;
+          await persistOfflineEdit(row.id, savedResult);
+          await window.GenerationRecovery?.commit(db,result.responseRecovery);
           const body = article.querySelector('.ens-narr-body');
           if (body) body.innerHTML = renderEnsembleTurns(result.content, castForRow(row), result);
           article.querySelector('.ens-round-briefs')?.remove();
           body?.insertAdjacentHTML('afterend',renderEnsembleBriefs(result));
         } catch (error) {
           if (returnedText && !error.generatedText) error.generatedText=returnedText;
+          if (returnedRecovery?.keys?.length) error.responseBackupKey=returnedRecovery.keys.at(-1);
           await preserveSceneDraft(page,state,error);
           window.toast?.(error.message || '重新生成失败');
         } finally {
@@ -1851,6 +1902,7 @@ async function archiveEnsembleRecords(owner,rows) {
 
 async function deleteEnsembleRecords(owner,rows,archived) {
   const ids = new Set(rows.map(row=>row.id));
+  const session=_state.sessionId;
   await db.transaction('rw',db.offlineChats,db.memories,db.memoryRuns,db.config,async()=>{
     if (String(window._wechatUid) !== String(owner)) throw Error('群像账号已切换');
     const current = await db.offlineChats.bulkGet([...ids]);
@@ -1868,6 +1920,7 @@ async function deleteEnsembleRecords(owner,rows,archived) {
     await db.memoryRuns.bulkDelete([...runIds]);
     await window.MemoryJournal?.removeEnsembleSources(owner,ids,runIds,new Set(memories.map(memory=>memory.id)));
     await db.offlineChats.bulkDelete([...ids]);
+    if (!archived && session) await window.GenerationRecovery?.discard(db,owner,value=>value.kind==='ensemble' && value.sessionId===session);
   });
 }
 
