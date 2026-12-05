@@ -1108,8 +1108,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     menu.id = 'miss-entry-menu'
     menu.className = 'miss-entry-menu'
     menu.innerHTML = `
-      ${isUser ? '' : '<button type="button" data-action="regenerate"><i class="fa-solid fa-rotate"></i><span>重新生成</span></button><button type="button" data-action="redo"><i class="fa-solid fa-rotate-left"></i><span>重回</span></button>'}
-      <button type="button" data-action="edit"><i class="fa-solid fa-pen"></i><span>编辑</span></button>
+      ${isUser ? '' : '<button type="button" data-action="regenerate"><span class="story-action-icon story-action-icon--retry" aria-hidden="true"></span><span>重新生成</span></button><button type="button" data-action="redo"><span class="story-action-icon story-action-icon--rewind" aria-hidden="true"></span><span>重回</span></button>'}
+      <button type="button" data-action="edit"><span class="story-action-icon story-action-icon--edit" aria-hidden="true"></span><span>编辑</span></button>
+      <button type="button" data-action="delete"><span class="story-action-icon story-action-icon--delete" aria-hidden="true"></span><span>删除</span></button>
     `
     const host = page.querySelector('#miss-beauty-layer') || document.getElementById('app')
     host.appendChild(menu)
@@ -1122,6 +1123,12 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         if (action === 'regenerate') await regenerateMissEntry(page, msg)
         if (action === 'redo') await redoMissEntry(page, msg)
         if (action === 'edit') showMissEditSheet(page, msg)
+        if (action === 'delete' && confirm('删除这条见面记录？')) {
+          try {
+            await updateOpenMessage(page._missState,msg,null,true)
+            await refreshOfflineChat(page)
+          } catch (error) { window.toast?.(error.message || '无法删除记录') }
+        }
       })
     })
     setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 80)

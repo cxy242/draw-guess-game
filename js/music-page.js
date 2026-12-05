@@ -17,10 +17,18 @@
     page.style.cssText = 'position:fixed;inset:0;z-index:400;background:#fbeff4;overflow:hidden;';
     page.innerHTML =
       '<iframe id="music-iframe" src="' + MUSIC_URL + '" style="width:100%;height:100%;border:none;"></iframe>' +
-      '<div id="music-fab" style="position:absolute;bottom:80px;right:16px;z-index:500;width:44px;height:44px;border-radius:50%;background:rgba(210,110,136,0.85);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;box-shadow:0 4px 16px rgba(152,78,104,0.3);transition:transform 0.15s ease-out;"><i class="fa-solid fa-gear" style="color:#fff;font-size:16px;pointer-events:none;"></i></div>' +
-      '<div id="music-close-btn" style="position:absolute;top:40px;left:8px;z-index:500;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,0.3);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:pointer;"><i class="fa-solid fa-xmark" style="color:#fff;font-size:14px;"></i></div>';
+      '<div id="music-fab" style="position:absolute;bottom:80px;right:16px;z-index:500;width:44px;height:44px;border-radius:50%;background:rgba(210,110,136,0.85);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;box-shadow:0 4px 16px rgba(152,78,104,0.3);transition:transform 0.15s ease-out;"><span class="music-settings-icon" aria-hidden="true"></span></div>' +
+      '<div id="music-close-btn" style="position:absolute;top:40px;left:8px;z-index:500;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,0.3);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:pointer;"><span class="music-icon music-icon--close" aria-hidden="true"></span></div>';
     document.getElementById('app').appendChild(page);
 
+    page.querySelector('#music-close-btn').setAttribute('role','button');
+    page.querySelector('#music-close-btn').setAttribute('aria-label','返回上一个页面');
+    page.querySelector('#music-close-btn').tabIndex = 0;
+    page.querySelector('#music-fab').setAttribute('role','button');
+    page.querySelector('#music-fab').setAttribute('aria-label','音乐账号设置');
+    page.querySelector('#music-fab').tabIndex = 0;
+    page.querySelector('#music-close-btn').onkeydown = function(event) { if(event.key==='Enter'||event.key===' ') { event.preventDefault(); this.click(); } };
+    page.querySelector('#music-fab').onkeydown = function(event) { if(event.key==='Enter'||event.key===' ') { event.preventDefault(); showCookieSettings(page); } };
     // 关闭按钮
     page.querySelector('#music-close-btn').onclick = function() { page.classList.add('music-background'); page.setAttribute('aria-hidden','true'); };
     window.WanWanMusic?.attach(page.querySelector('#music-iframe'));

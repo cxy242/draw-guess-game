@@ -18,21 +18,56 @@
   }
   const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function row() {
-    return '<button type="button" class="literary-row" data-literary-open><span class="literary-icon">文</span><span><strong>文风选择</strong><small data-literary-name>'+esc(current()?.name || '跟随原有设定')+'</small></span><span aria-hidden="true">›</span></button>';
+    return '<button type="button" class="literary-row" data-literary-open><span class="literary-icon" aria-hidden="true"><span></span></span><span class="literary-row-label"><strong>文风选择</strong><small data-literary-name>'+esc(current()?.name || '跟随原有设定')+'</small></span><span class="literary-chevron" aria-hidden="true"></span></button>';
   }
+
+  function preview(page, animate = false) {
+    const profile = current();
+    const section = page.querySelector('.literary-preview');
+    const sample = page.querySelector('.literary-sample');
+    page.querySelector('[data-preview-name]').textContent = profile?.name || '跟随原有设定';
+    page.querySelector('[data-preview-description]').textContent = profile?.description || '沿用各功能中已有的人设、世界书与写作设定。选择上方文风后，这里会显示相应示例。';
+    sample.hidden = !profile;
+    sample.textContent = profile?.sample || '';
+    if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      section.animate([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});
+    }
+  }
+
   function open() {
     document.getElementById('literary-picker')?.remove();
-    const page=document.createElement('section');
-    page.id='literary-picker';page.className='full-page literary-picker';
-    page.innerHTML='<header><button type="button" aria-label="返回">‹</button><span>文风选择</span></header><div class="literary-scroll"><p class="literary-kicker">给故事一种声音</p><h1>文字的六种温度</h1><p class="literary-intro">用于想见你、群像与剧本、书城小说正文、任意门故事。同一账号的选择会在这些入口同步。</p><button class="literary-default" data-style="">跟随原有设定<span></span></button>'+profiles.map(p=>'<button class="literary-card" data-style="'+p.id+'" style="--literary-accent:'+p.color+'"><span class="literary-card-title">'+p.name+'<span class="literary-check"></span></span><span class="literary-tag">'+p.tag+'</span><span class="literary-desc">'+p.description+'</span><span class="literary-sample">'+esc(p.sample)+'</span></button>').join('')+'</div>';
-    page.querySelector('header button').onclick=()=>page.remove();
-    page.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{try{select(b.dataset.style);}catch(_){window.toast?.('文风未保存，请检查存储空间');}});
+    const page = document.createElement('section');
+    page.id = 'literary-picker';
+    page.className = 'full-page sub-page literary-picker';
+    page.innerHTML = '<header class="page-header"><button type="button" class="header-back" aria-label="返回"><span class="literary-back" aria-hidden="true"></span></button><span class="header-title">文风选择</span></header>' +
+      '<div class="settings-scroll literary-scroll"><p class="literary-intro">选择故事的表达方式。想见你、群像与剧本、书城小说正文和任意门共用当前账号的选择。</p>' +
+      '<div class="setting-section literary-options" role="group" aria-label="叙事文风">' +
+      '<button type="button" class="literary-option literary-default" data-style=""><span class="literary-option-copy"><strong>跟随原有设定</strong><small>使用各功能的现有写作设定</small></span><span class="literary-check" aria-hidden="true"></span></button>' +
+      profiles.map(p => '<button type="button" class="literary-option literary-card" data-style="'+p.id+'"><span class="literary-option-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(p.tag)+'</small></span><span class="literary-check" aria-hidden="true"></span></button>').join('') +
+      '</div><p class="literary-section-caption">文风特色与示例</p><section class="setting-section literary-preview" aria-live="polite"><h2 data-preview-name></h2><p data-preview-description></p><div class="literary-sample"></div></section><p class="literary-footnote">选择后立即生效，并同步到软件设置、见面设置和群像设置。</p></div>';
+    page.querySelector('header button').onclick = () => page.remove();
+    page.querySelectorAll('[data-style]').forEach(button => {
+      button.onclick = () => {
+        try {
+          select(button.dataset.style);
+          preview(page, true);
+        } catch (_) {
+          window.toast?.('文风未保存，请检查存储空间');
+        }
+      };
+    });
     document.getElementById('app').appendChild(page);
     sync();
+    preview(page);
   }
+
   function sync() {
-    document.querySelectorAll('[data-literary-name]').forEach(n=>n.textContent=current()?.name || '跟随原有设定');
-    document.querySelectorAll('#literary-picker [data-style]').forEach(n=>{const active=n.dataset.style===(current()?.id || '');n.setAttribute('aria-pressed',String(active));const mark=n.querySelector('.literary-check, .literary-default span');if(mark)mark.textContent=active?'已选':'选择';});
+    const profile = current();
+    document.querySelectorAll('[data-literary-name]').forEach(node => {node.textContent = profile?.name || '跟随原有设定';});
+    document.querySelectorAll('#literary-picker [data-style]').forEach(button => {
+      const active = button.dataset.style === (profile?.id || '');
+      button.setAttribute('aria-pressed', String(active));
+    });
   }
   document.addEventListener('click',e=>{if(e.target.closest('[data-literary-open]'))open();});
   window.addEventListener('narrative-style-change',sync);
