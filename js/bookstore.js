@@ -1839,7 +1839,7 @@
   }
 
   function buildChapterBodyPrompt(book, draft, chapterPlan, previousContext) {
-    return '<role>\n你是小说正文写作助手，需要严格按照指定文风进行创作。\n</role>\n\n<task>\n根据本章写作蓝图、角色档案、上一章结尾状态，以指定文风写出本章正文。\n</task>\n\n<rules>\n1. 严格套用{{writing_style}}标签中的文风规则（句式节奏、感官选择、潜台词处理、避免事项等），不得混用其他文风习惯。\n2. 字数需落在{{chapter_word_range_single}}范围内。\n3. 必须承接"上一章结尾状态"，不能与上一章内容矛盾或重复已写过的信息。\n4. 必须完成本章蓝图中规定的核心事件，并在结尾落到指定的钩子上；不得提前写出后续章节才该揭示的剧情。\n5. 角色言行必须符合角色档案中的人物设定与关系逻辑，不得擅自改变人物性格基调。\n6. 只输出正文本身，不要输出蓝图复述、不要输出说明性文字、不要加章节以外的旁注。\n</rules>\n\n<input>\n- 文风：' + writingStyleTag(selectedWritingStyle(draft.styleId)) + '\n- 本章蓝图：' + chapterPlan + '\n- 上一章结尾状态摘要：' + (previousContext || '无，当前为开篇。') + '\n- 角色档案（含出场角色的性别、身份、人物设定）：' + characterRelationText(book) + '\n- 角色关系：' + characterRelationText(book) + '\n- 单章字数范围：' + draft.wordMin + '-' + draft.wordMax + '字\n</input>\n\n<output_format>\n（直接输出本章正文，不加任何标题前缀或说明）\n</output_format>'
+    return '<role>\n你是小说正文写作助手，需要严格按照指定文风进行创作。\n</role>\n\n<task>\n根据本章写作蓝图、角色档案、上一章结尾状态，以指定文风写出本章正文。\n</task>\n\n<rules>\n1. 严格套用{{writing_style}}标签中的文风规则（句式节奏、感官选择、潜台词处理、避免事项等），不得混用其他文风习惯。\n2. 字数需落在{{chapter_word_range_single}}范围内。\n3. 必须承接"上一章结尾状态"，不能与上一章内容矛盾或重复已写过的信息。\n4. 必须完成本章蓝图中规定的核心事件，并在结尾落到指定的钩子上；不得提前写出后续章节才该揭示的剧情。\n5. 角色言行必须符合角色档案中的人物设定与关系逻辑，不得擅自改变人物性格基调。\n6. 只输出正文本身，不要输出蓝图复述、不要输出说明性文字、不要加章节以外的旁注。\n</rules>\n\n<input>\n- 文风：' + (window.NarrativeStyle?.current() ? window.NarrativeStyle.prompt() : writingStyleTag(selectedWritingStyle(draft.styleId))) + '\n- 本章蓝图：' + chapterPlan + '\n- 上一章结尾状态摘要：' + (previousContext || '无，当前为开篇。') + '\n- 角色档案（含出场角色的性别、身份、人物设定）：' + characterRelationText(book) + '\n- 角色关系：' + characterRelationText(book) + '\n- 单章字数范围：' + draft.wordMin + '-' + draft.wordMax + '字\n</input>\n\n<output_format>\n（直接输出本章正文，不加任何标题前缀或说明）\n</output_format>'
   }
 
   async function callBookstoreAI(prompt, options = {}) {
@@ -1995,7 +1995,7 @@
       window.toast('正在编写第 ' + (index + 1) + ' / ' + plans.length + ' 章')
       var nextChapterIndex = book.chapters.length
       var previousContext = await previousChapterContext(book, nextChapterIndex, draft.rawContextLimit || DEFAULT_RAW_CONTEXT_LIMIT)
-      var body = await callBookstoreAI(buildChapterBodyPrompt(book, draft, plans[index], previousContext))
+      var body = await callBookstoreAI(buildChapterBodyPrompt(book, draft, plans[index], previousContext),{narrativeStyle:true})
       book.chapters.push({
         title: chapterTitleFromPlan(plans[index], startLength + index),
         body: normalizeImportedParagraphs(body)

@@ -625,36 +625,24 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
   const parse = raw=>{
     assertScene();
     const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
-    if (data.turns?.some(turn=>turn.lines?.some(line=>typeof line.text === 'string' && line.text.trim().length>4000))) {
-      throw Error('单段正文过长，请重新生成');
-    }
-    const result = S.parse(raw,actors,false,{autonomous:Boolean(group && pending),pending});
+    const result = S.parse(raw,actors,false,{autonomous:Boolean(group && pending),pending,acceptProse:true});
     const turns = result.sceneTurns;
-    if (turns.some(turn=>turn.speakerId === null)) throw Error('每段动作或台词需要明确归属角色');
-    if (turns[0].speakerId !== firstId) throw Error('没有从指定角色的回应开始，请重新生成');
     const spoken = new Set(turns.filter(turn=>S.cueFor(turn,turn.speakerId)).map(turn=>turn.speakerId));
-    if ([...expected].some(id=>!spoken.has(id)) || group && spoken.size < 2) throw Error('本轮缺少应接话的角色，请重新生成');
-    const exchanged = turns.some((turn,index)=>Number.isInteger(turn.replyTo) &&
-      turns.slice(0,turn.replyTo).some(earlier=>earlier.speakerId === turn.speakerId) &&
-      Boolean(S.cueFor(turns[turn.replyTo],turn.speakerId)) && index>turn.replyTo);
-    if (group && requiredReplies.length < 2 && !exchanged) {
-      throw Error('角色还没有接续彼此的动作或台词，请重新生成');
-    }
-    const visibleUser = line=>line.toUser && !Array.isArray(line.privateTo);
-    if (requiredReplies.some(id=>!visibleUser(turns.find(turn=>turn.speakerId === id)?.lines[0] || {})) ||
-        (requiredReplies.length>1 && requiredReplies.some(id=>!turns.slice(0,requiredReplies.length).some(turn=>turn.speakerId === id &&
-          turn.lines.every(visibleUser)))) || floor === 'include' && !turns.some(turn=>turn.lines.some(visibleUser))) {
-      throw Error('角色尚未先接住用户的话，请重新生成');
-    }
     if (!shared) for (const turn of turns) for (const line of turn.lines) {
       if (line.kind !== 'thought') line.privateTo = [];
     }
-    S.checkWords(turns,limits);
+    // Length and conversational direction guide generation without discarding valid prose.
     const briefs = roster.filter(role=>spoken.has(role.id)).map(role=>{
       const brief = data.briefs?.find(item=>item.actorId === role.id);
-      return {actorId:role.id,name:role.name,...S.readBrief(brief,sourcesByActor.get(role.id)),
-        people:S.attitudes(brief?.people,role.id,roster)};
-    });
+      try {
+        return {actorId:role.id,name:role.name,...S.readBrief(brief,sourcesByActor.get(role.id)),
+          people:S.attitudes(brief?.people,role.id,roster)};
+      } catch (error) {
+        // Optional planning metadata cannot erase the visible scene.
+        console.warn('[群像提要]', error.message);
+        return null;
+      }
+    }).filter(Boolean);
     const updates = [];
     for (const [id,plan] of plansByActor) {
       if (!spoken.has(id)) continue;
@@ -664,15 +652,14 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
         update = A.ownOutcome(outcome,plan,turn,clock.timeZone,plan.clock === 'real' ? clock.real : clock.story);
         if (update) break;
       }
-      if (!update) throw Error('到期安排缺少可核对的处理结果，请重新生成');
-      updates.push(update);
+      if (update) updates.push(update);
     }
     return {...result,content:S.serialize(turns),sceneHandoff:S.openQuestion(turns),
       sceneAutonomous:!userLine && interaction.autonomous,storyPlanUpdates:updates,sceneBriefs:briefs};
   };
   assertScene();
   const raw = await window.callAI([{role:'user',content:'根据本轮现场与各角色能知道的资料，生成一轮完整的见面。'}],{
-    system,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
+    system,narrativeStyle:true,responseFormat:'json_object',ensembleTurnOutput:true,validateEnsembleTurn:parse,
     maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1000+350*actors.length),
     noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:roster.map(person=>person.id),
     relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
@@ -715,12 +702,10 @@ async function requestEnsembleTurn(page, text, replaceRow) {
   if (!text || replaceRow) history.push({role:'user',content:query});
   const limits=window.EnsembleScene.wordLimits(state.minWords,state.maxWords);
   const parseTurn = raw => {
-    const result=window.EnsembleScene.parse(raw,cast,false);
-    window.EnsembleScene.checkWords(result.sceneTurns,limits);
-    return result;
+    return window.EnsembleScene.parse(raw,cast,false);
   };
   const options = {
-    system, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
+    system, narrativeStyle:true, responseFormat:'json_object', ensembleTurnOutput:true, validateEnsembleTurn:parseTurn, maxTokens:Math.min(24000,Math.ceil(limits.max*2.5)+1800),
     charAntiDrift:true, relationshipScene:'ensemble', shiliOwnerUid:owner,
     shiliActorIds:cast.map(c => c.char.id), shiliPublicOnly:cast.length > 1,
     noRelationshipUpdates:true,noMemoryJournal:true
@@ -763,12 +748,38 @@ async function runEnsembleTurn(page, input) {
     const result = await requestEnsembleTurn(page, text);
     await addMsg(page, 'assistant', result.content, result);
   } catch (error) {
+    await preserveSceneDraft(page,state,error);
     console.error('[ensemble] generation:', error);
     window.toast?.((error.message || '群像生成失败') + '。可点「推进角色互动」再试。');
   } finally {
     state.sending = false;
     if (state === _state) hideTyping(page);
   }
+}
+
+function sceneDraftKey(state) {
+  return 'ensemble-returned-draft:' + state.uid + ':' + getSessionId();
+}
+
+async function preserveSceneDraft(page, state, error) {
+  if (!error.generatedText || state !== _state || String(window._wechatUid) !== String(state.uid)) return;
+  const key = sceneDraftKey(state);
+  await db.config.put({key,value:{content:error.generatedText,createdAt:Date.now()}});
+  if (state === _state && String(window._wechatUid) === String(state.uid)) {
+    renderSceneDraft(page,key,error.generatedText);
+  }
+}
+
+function renderSceneDraft(page, key, content) {
+  const log=page.querySelector('#ens-log');
+  if (!log) return;
+  log.querySelector('.ens-returned-draft')?.remove();
+  const card=document.createElement('details');
+  card.className='ens-returned-draft';card.open=true;
+  card.innerHTML='<summary>已保留的生成原文</summary><p>这次返回的格式需要调整，你可以先阅读或复制原文。</p><pre></pre><button type="button">移除这份原文</button>';
+  card.querySelector('pre').textContent=content;
+  card.querySelector('button').onclick=async()=>{await db.config.delete(key);card.remove();};
+  log.appendChild(card);log.scrollTop=log.scrollHeight;
 }
 
 function doAIGenerate(page) { return runEnsembleTurn(page); }
@@ -1473,8 +1484,13 @@ async function loadChatHistory(page) {
     var log = page.querySelector('#ens-log');
     if (!log) { _state._loading = false; return; }
 
+    const draftState=_state;
+    const draftKey=sceneDraftKey(draftState);
+    const draft=await db.config.get(draftKey);
     var rows = await queryMsgRows();
+    if (draftState !== _state || String(window._wechatUid)!==String(draftState.uid)) return;
 
+    if (!rows.length && draft?.value?.content) renderSceneDraft(page,draftKey,draft.value.content);
     if (!rows.length) { _state._loading = false; return; }
 
     var userName = _state.userName || '\u6211';
@@ -1522,6 +1538,7 @@ async function loadChatHistory(page) {
 
     log.scrollTop = log.scrollHeight;
 
+    if (draft?.value?.content) renderSceneDraft(page,draftKey,draft.value.content);
     // Bind three-dot menu actions
     bindMsgActions(page);
 
@@ -1641,6 +1658,7 @@ function bindMsgActions(page) {
           article.querySelector('.ens-round-briefs')?.remove();
           body?.insertAdjacentHTML('afterend',renderEnsembleBriefs(result));
         } catch (error) {
+          await preserveSceneDraft(page,state,error);
           window.toast?.(error.message || '重新生成失败');
         } finally {
           state.sending = false;
@@ -1814,6 +1832,7 @@ async function openEnsembleSettings(page, uid, chars) {
     '</div>';
 
   body.innerHTML = h;
+  if (window.NarrativeStyle) body.querySelector('.ens-settings-page').insertAdjacentHTML('afterbegin',window.NarrativeStyle.row());
 
   var saveBtn = body.querySelector('#ens-settings-save');
   if (saveBtn) {

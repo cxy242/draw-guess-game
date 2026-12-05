@@ -22,6 +22,7 @@ var SETTINGS_HTML =
     buildNotifSection() +
     buildApiSection() +
     buildAppearanceSection() +
+    (window.NarrativeStyle ? window.NarrativeStyle.row() : "") +
     buildOnlineSection() +
     buildDataSection() +
     '<div style="height:40px"></div>' +
@@ -350,6 +351,8 @@ function buildSettingsPage() {
   page.id = 'settings-page'
   page.className = 'full-page'
   page.innerHTML = SETTINGS_HTML
+  const styleLabel = page.querySelector('[data-literary-name]')
+  if (styleLabel && window.NarrativeStyle) styleLabel.textContent = window.NarrativeStyle.current()?.name || '跟随原有设定'
   return page
 }
 
@@ -3405,7 +3408,13 @@ async function fetchAI(cfg, messages, opts) {
     if (!requestedCalls.length || !toolsEnabled) {
       var responseText = readAIResponseText(json)
       if (opts.ensembleTurnOutput) responseText = responseText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')
-      if (opts.validateEnsembleTurn) opts.validateEnsembleTurn(responseText)
+      if (opts.validateEnsembleTurn) {
+        try { opts.validateEnsembleTurn(responseText) }
+        catch (error) {
+          if (responseText.trim()) error.generatedText = responseText
+          throw error
+        }
+      }
       if (window.MemoryJournal) responseText=await window.MemoryJournal.capture(responseText,opts)
       return window.RelationshipDynamics ? await window.RelationshipDynamics.capture(responseText, opts) : responseText
     }
@@ -3692,7 +3701,10 @@ function showApiTestModal(title, ok, message, detail) {
 
 // ===== 全局AI调用（主 API） =====
 window.callAI = async function(messages, opts) {
-  opts = opts || {}
+  opts = Object.assign({}, opts || {})
+  if (opts.narrativeStyle && window.NarrativeStyle) {
+    opts.system = (opts.system || '') + window.NarrativeStyle.prompt()
+  }
   if (window.ShiliIntegration && window.db) opts = await window.ShiliIntegration.enrichOptions(window.db, opts)
   if (window.RelationshipV4Bridge && window.db) opts = await window.RelationshipV4Bridge.enrichOptions(window.db, opts)
   if (!opts.noApollo && window._APOLLO_PROTOCOL && String(opts.system || '').indexOf('APOLLO PROTOCOL') === -1) {

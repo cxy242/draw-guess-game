@@ -303,7 +303,7 @@
       if (id !== null && !char) throw Error('群像回复包含无法确认的发言者');
       if (!Array.isArray(turn.lines) || !turn.lines.length || turn.lines.length > 24) throw Error('群像发言段落格式有误');
       const lines = turn.lines.map(line => {
-        const text = clean(line?.text, 4000);
+        const text = clean(line?.text, Infinity);
         // Prefix-free continuation lines cannot turn into a second speaker heading.
         if (!text || (id === null ? line.kind !== 'narration' : !Object.hasOwn(labels, line.kind))) {
           throw Error('群像发言类型有误');
@@ -332,7 +332,7 @@
       if (responds && (!interaction?.pending || turn.replyTo === 'previous')) hasExchange = true;
       if (!responds) delete turn.replyTo;
     }
-    if (interaction?.autonomous && !hasExchange) {
+    if (interaction?.autonomous && !interaction?.acceptProse && !hasExchange) {
       throw Error(interaction.pending ? '这轮没有接住上一段互动，请再点一次续写' : '这轮缺少角色之间的回应，请再点一次续写');
     }
     let premise = null;

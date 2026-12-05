@@ -4,6 +4,13 @@
   var COOKIE_API = '/api/music-cookie';
 
   window.showMusicPage = function() {
+    var existing = document.getElementById('music-page');
+    if (existing) {
+      existing.classList.remove('music-background');
+      existing.setAttribute('aria-hidden','false');
+      window.WanWanMusic?.closeTray();
+      return;
+    }
     var page = document.createElement('div');
     page.id = 'music-page';
     page.className = 'full-page';
@@ -15,7 +22,8 @@
     document.getElementById('app').appendChild(page);
 
     // 关闭按钮
-    page.querySelector('#music-close-btn').onclick = function() { page.remove(); };
+    page.querySelector('#music-close-btn').onclick = function() { page.classList.add('music-background'); page.setAttribute('aria-hidden','true'); };
+    window.WanWanMusic?.attach(page.querySelector('#music-iframe'));
 
     // 悬浮球点击 → 设置弹窗
     var fab = page.querySelector('#music-fab');

@@ -171,3 +171,9 @@ assert.equal(answerTurn.sceneTurns[0].lines[0].toUser,true);
 const innerTurn=scene.parse(encode({speakerId:1,lines:[{kind:'thought',text:'心里同意。',toUser:true}]}),meetingCast,false);
 assert.equal(innerTurn.sceneTurns[0].lines[0].toUser,undefined);
 console.log('PASS 群像辨别集体邀请、点名提问、场景说明与转述，心声不能当作对用户的回答');
+
+// Editorial requirements guide the prompt, but do not erase returned prose.
+const prose='他望向窗外，暂时没有开口。'.repeat(450);
+const preserved=scene.parse(JSON.stringify({turns:[{speakerId:1,lines:[{kind:'action',text:prose}]}]}),sameNameCast,false,{autonomous:true,acceptProse:true});
+assert.equal(preserved.sceneTurns[0].lines[0].text,prose);
+console.log('PASS 无接话的有效动作保留，长正文不在四千字处截断');
