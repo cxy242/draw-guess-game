@@ -77,16 +77,30 @@
     return facts;
   }
   function fitProfile(value,limit){
-    const entry={...value,sections:[...value.sections],knownFacts:[...value.knownFacts],unknowns:[...value.unknowns]};
+    if(!Number.isFinite(limit)||limit<=0)return null;
+    let entry={...value,sections:[...(value.sections||[])],knownFacts:[...(value.knownFacts||[])],unknowns:[...(value.unknowns||[])]};
     const size=()=>JSON.stringify(entry).length;
     if(size()<=limit)return entry;
     entry.contextTruncated=true;
-    // Trim the request copy only. The complete, actor-owned dossier stays in IndexedDB.
-    entry.sections=entry.sections.map(section=>({...section,content:sid(section.content).slice(0,Math.max(80,Math.floor(limit/Math.max(1,entry.sections.length)/3))),evidence:undefined,sourceIds:section.sourceIds}));
+    // Only the request copy is shortened. Evidence and full dossiers remain in storage.
+    entry.sections=entry.sections.map(section=>({title:section.title,content:sid(section.content).slice(0,Math.max(80,Math.floor(limit/Math.max(1,entry.sections.length)/3)))}));
     while(entry.knownFacts.length>1&&size()>limit)entry.knownFacts.pop();
     while(entry.unknowns.length>1&&size()>limit)entry.unknowns.pop();
-    if(size()>limit){const portrait=entry.portrait;let low=0,high=portrait.length;entry.portrait='';if(size()>limit)return null;
-      while(low<high){const mid=Math.ceil((low+high)/2);entry.portrait=portrait.slice(0,mid);if(size()<=limit)low=mid;else high=mid-1;}entry.portrait=portrait.slice(0,low);}
+    if(size()>limit){
+      let portrait=sid(entry.portrait);
+      entry.portrait='';
+      if(size()>limit){
+        // A single oversized fact or many section headings can exceed a small share.
+        const attitudes=(value.sections||[]).filter(section=>/态度|情感|关系|评价|信任|戒备|stance|attitude/i.test(sid(section.title)))
+          .map(section=>sid(section.content)).filter(Boolean);
+        portrait=[...attitudes,portrait||sid(value.knownFacts?.[0])].filter(Boolean).join('；');
+        entry={to:value.to,portrait:'',contextTruncated:true};
+        if(size()>limit)return null;
+      }
+      let low=0,high=portrait.length;
+      while(low<high){const mid=Math.ceil((low+high)/2);entry.portrait=portrait.slice(0,mid);if(size()<=limit)low=mid;else high=mid-1;}
+      entry.portrait=portrait.slice(0,low);
+    }
     return entry.portrait?entry:null;
   }
   async function prepare(db,messages,options={}){
@@ -120,14 +134,16 @@
       const candidates=(views.entries||[]).filter(v=>key(v.to)!==key(role.actor)&&state.people.some(p=>key(p)===key(v.to))).sort((a,b)=>Number(scene==='ensemble'&&(peers.has(key(b.to))||actors.some(p=>key(p)===key(b.to))))-
         Number(scene==='ensemble'&&(peers.has(key(a.to))||actors.some(p=>key(p)===key(a.to))))||
         Number(mentioned.has(key(b.to)))-Number(mentioned.has(key(a.to))));
-      // The named person receives their complete saved dossier. Remaining people get a bounded digest.
+      // Share the request budget across the selected dossiers, keeping named people first.
       let budget=profileBudget-2;
-      const namedCount=Math.max(1,candidates.filter(v=>mentioned.has(key(v.to))).length);
+      const selected=candidates.slice(0,24);
+      const namedCount=Math.max(1,selected.filter(v=>mentioned.has(key(v.to))).length);
       const namedShare=Math.floor((profileBudget-2)/namedCount);
-      for(const v of candidates.slice(0,24)){
+      for(const v of selected){
         const full=mentioned.has(key(v.to)), value={to:v.to,familiarity:v.familiarity,portrait:sid(v.portrait).slice(0,full?12000:1800),knownFacts:(v.knownFacts||[]).slice(0,full?30:8),unknowns:(v.unknowns||[]).slice(0,20),sections:full?(v.sections||[]):[],generatedAt:v.generatedAt};
         const separator=role.subjectiveProfiles.length?1:0;
-        const entry=fitProfile(value,Math.min(budget-separator,full?namedShare-separator:1800));if(!entry){if(full)throw Error('本次涉及的人物认识过多，无法完整保留各人的态度；请减少本轮在场角色或分段生成');continue;}
+        const entry=fitProfile(value,Math.min(budget-separator,full?namedShare-separator:1800));
+        if(!entry){role.subjectiveProfilesStatus='本轮部分人物认识未能放入上下文；仅依据已提供的关系资料行动，未提供的态度不可擅自补全。';continue;}
         budget-=JSON.stringify(entry).length+separator;role.subjectiveProfiles.push(entry);
       }
     }

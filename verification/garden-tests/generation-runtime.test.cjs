@@ -146,3 +146,47 @@ test('new evidence refreshes an existing impression, retaining older supported d
  const before=await K.perspectives('11',actor);before.entries[0].sections=[{title:'已知喜好',content:'喜欢钢琴',evidence:'林夏陪我练琴，我越来越信任她。'}];await f.db.config.put({key:K.viewsKey('11',actor),value:before});
  f.data.memories.push({id:21,ownerUid:'11',charId:2,sourceAt:200,content:'林夏陪我练琴，我越来越信任她。后来她也解释了争执。'});f.data.config.find(x=>x.key.startsWith('relmap:seed:')).value.updatedAt=Date.now()-3*864e5;f.root.callAI=async()=>JSON.stringify(output('我仍知道她喜欢钢琴，也听过她解释争执。'));await f.root.RelationshipGeneration.refreshDue('11');const after=await K.perspectives('11',actor);assert.ok(after.entries[0].portrait.includes('解释争执'));assert.equal(after.entries[0].sections[0].content,'喜欢钢琴');assert.equal(after.entries[0].previousImpressions.length,1);
 });
+
+test('dense ensemble dossiers compact per actor instead of blocking generation, and saved full profiles stay intact',async()=>{
+ const f=setup();
+ const actors=Array.from({length:6},(_,i)=>({kind:'character',id:100+i}));
+ const targets=Array.from({length:10},(_,i)=>({kind:'npc',id:'target-'+i}));
+ for(const a of actors)f.data.characters.push({id:a.id,type:'char',ownerUid:'11',name:'在场角色'+a.id});
+ for(const [i,to]of targets.entries())f.data.npcCharacters.push({id:to.id,ownerUid:'11',name:'认识对象'+i});
+ for(const a of actors){
+  const entries=targets.map((to,i)=>({to,portrait:('角色'+a.id+'对对象'+i+'保持戒备。').repeat(500),
+   knownFacts:['一条特别长的已知事实'.repeat(1000)],unknowns:['未确认的事情'.repeat(1000)],
+   sections:Array.from({length:12},(_,j)=>({title:j===0?'当前态度':'维度'+j,content:'角色'+a.id+'对对象'+i+'保持戒备。',sourceIds:Array.from({length:100},(_,k)=>'来源'+k)}))}));
+  f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',a),value:{entries}});
+ }
+ const saved=structuredClone(f.data.config);
+ const opts=await f.root.RelationshipContextRouter.prepare(f.db,[{role:'user',content:targets.map((_,i)=>'认识对象'+i).join('、')+'都在场。'}],{relationshipActorRefs:actors,relationshipScene:'ensemble'});
+ const facts=JSON.parse(opts.system.match(/\n(\{[^\n]+\})\n<\/relationship-context>/)[1]);
+ assert.equal(facts.roleKnowledge.length,actors.length);
+ for(const role of facts.roleKnowledge){
+  assert.equal(role.subjectiveProfiles.length,targets.length);
+  for(const entry of role.subjectiveProfiles){assert.ok(entry.contextTruncated);assert.ok(entry.portrait.includes('角色'+role.actor.id));assert.ok(entry.portrait.includes('戒备'));}
+ }
+ assert.ok(facts.roleKnowledge.reduce((sum,r)=>sum+JSON.stringify(r.subjectiveProfiles).length,0)<=32000);
+ assert.deepEqual(f.data.config,saved);
+});
+
+test('profile budget exhaustion still reaches the normal HTTP generation entry',async()=>{
+ const f=setup();
+ const actors=Array.from({length:24},(_,i)=>({kind:'character',id:100+i}));
+ const targets=Array.from({length:24},(_,i)=>({kind:'npc',id:'target-'+i}));
+ for(const a of actors)f.data.characters.push({id:a.id,type:'char',ownerUid:'11',name:'演员'+a.id});
+ for(const [i,to]of targets.entries())f.data.npcCharacters.push({id:to.id,ownerUid:'11',name:'对象'+i});
+ for(const a of actors)f.data.config.push({key:f.root.RelationshipKnowledge.viewsKey('11',a),value:{entries:targets.map(to=>({to,portrait:'已有自己的判断和戒备',knownFacts:[],unknowns:[],sections:[]}))}});
+ const source=fs.readFileSync('js/settings.js','utf8'),start=source.indexOf('async function fetchAI(cfg, messages, opts)'),end=source.indexOf('function readApiFormConfig',start);
+ let sent,calls=0;
+ f.root.runTrackedChatCompletion=async(_cfg,body)=>{sent=body;calls++;return{choices:[{message:{content:'角色继续当前剧情。'}}]}};
+ const ctx=vm.createContext({window:f.root,console,getToolSession:()=>({cache:{}}),getChatCompletionMessage:x=>x.choices[0].message,readAIResponseText:x=>x.choices[0].message.content});
+ vm.runInContext(source.slice(start,end),ctx);
+ const reply=await ctx.fetchAI({url:'https://mock.invalid',key:'test'},[{role:'user',content:targets.map((_,i)=>'对象'+i).join('、')+'都在场。'}],{relationshipActorRefs:actors,relationshipScene:'ensemble'});
+ assert.equal(calls,1);assert.equal(reply,'角色继续当前剧情。');
+ const facts=JSON.parse(sent.messages[0].content.match(/\n(\{[^\n]+\})\n<\/relationship-context>/)[1]);
+ assert.ok(facts.roleKnowledge.some(role=>role.subjectiveProfilesStatus));
+ assert.ok(!sent.messages[0].content.includes('请减少本轮在场角色'));
+ assert.equal(f.root.RelationshipContextRouter.fitProfile({to:actor,portrait:'态度',sections:[],knownFacts:[],unknowns:[]},1),null);
+});
