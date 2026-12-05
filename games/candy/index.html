@@ -1,4 +1,4 @@
-<!doctype html><html data-phone-game="candy" lang="zh"><head><script src="/games/game-runtime.js?v=7.1.0"></script><meta charset="utf-8">
+<!doctype html><html data-phone-game="candy" lang="zh"><head><script src="/games/game-runtime.js?v=7.1.1"></script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>因果律软糖罐 · Causality Candy Jar</title>
 <style>
@@ -1306,7 +1306,7 @@ let CATALOG=null, DEF=new Map();
 const MM_ID={'#7e5135':'mm_choco','#b43d22':'mm_red','#ffb10a':'mm_yellow','#709dff':'mm_blue','#f4efe6':'mm_white',
   '#d8a93e':'mm_gold','#cbb289':'mm_hourglass','#5a5450':'mm_swap'};   // 2026-09-01 新三颗(交换=深灰当双色近似)
 let SERVER=null;   // 后端真账本(罐内容/图鉴/勇气/药效);拿不到就退回本地样机数据
-fetch('/games/candy/assets/candyjar/candies.json?v=7.1.0').then(r=>r.json()).then(d=>{
+fetch('/games/candy/assets/candyjar/candies.json?v=7.1.1').then(r=>r.json()).then(d=>{
   CATALOG=d;
   for(const c of d.candies) DEF.set(c.scheme+'|'+c.shape, c);
   return fetch('/candyjar').then(r=>r.ok?r.json():null).catch(()=>null);

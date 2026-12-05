@@ -81,13 +81,7 @@ function showExitModal(page) {
   modal.querySelector('#exit-temp').onclick = function() {
     if (!ready()) return;
     try {
-      const saved = JSON.stringify({
-        uid:_state.uid,chars:(_state.chars || []).map(({char})=>({id:char.id,name:chName(char)})),
-        currentIds:(_state.current || []).map(({char})=>char.id),
-        mode:_state.mode || 'meet',sessionId:getSessionId(),scriptData:_state.scriptData || null
-      });
-      localStorage.setItem(ensembleResumeKey(_state.uid,_state.chars || []),saved);
-      localStorage.setItem('ensemble_active_session:'+_state.uid,saved);
+      rememberEnsembleSession(_state);
       close();
       window.closePage('ens-page');
     } catch (error) { window.toast?.(error.message || '无法保存当前进度'); }
@@ -235,12 +229,68 @@ function ensembleResumeKey(uid,cast) {
 }
 
 function savedEnsembleSession(uid,cast) {
-  try {
-    const byCast = cast && localStorage.getItem(ensembleResumeKey(uid,cast));
-    const saved = JSON.parse(byCast || localStorage.getItem('ensemble_active_session:'+uid) ||
-      localStorage.getItem('ensemble_active_session') || 'null');
-    return saved && String(saved.uid) === String(uid) ? saved : null;
-  } catch { return null; }
+  for (const key of [cast && ensembleResumeKey(uid,cast),'ensemble_active_session:'+uid,'ensemble_active_session'].filter(Boolean)) {
+    try {
+      const saved=JSON.parse(localStorage.getItem(key) || 'null');
+      if (saved && String(saved.uid)===String(uid) && (!cast ||
+          EnsembleScene.castKey(cast)===EnsembleScene.castKey((saved.chars || []).map(char=>({char}))))) return saved;
+    } catch {}
+  }
+  return null;
+}
+
+function ensembleSessionRecordKey(uid,session) {
+  return 'ensemble_session:'+uid+':'+session;
+}
+
+async function rememberEnsembleSession(state) {
+  if (!state.uid || !state.sessionId || String(window._wechatUid)!==String(state.uid)) return;
+  const value={uid:state.uid,sessionId:state.sessionId,mode:state.mode || 'meet',scriptData:state.scriptData || null,
+    chars:(state.chars || []).map(({char})=>({id:char.id,name:chName(char)})),
+    currentIds:(state.current || []).map(({char})=>char.id)};
+  if (state===_state) try {
+    const saved=JSON.stringify(value);
+    localStorage.setItem(ensembleResumeKey(state.uid,state.chars || []),saved);
+    localStorage.setItem('ensemble_active_session:'+state.uid,saved);
+  } catch(error) {console.warn('[群像继续入口]',error);}
+  try {await db.config.put({key:ensembleSessionRecordKey(state.uid,state.sessionId),value});}
+  catch(error) {console.warn('[群像会话信息]',error);}
+}
+
+async function recoverEnsembleSessions(uid,items) {
+  const owners=String(uid)===String(Number(uid))?[String(uid),Number(uid)]:[uid];
+  const rows=(await db.offlineChats.where('ownerUid').anyOf(owners).toArray())
+    .filter(row=>String(row.ownerUid)===String(uid) && row.mode==='ensemble' && !row.ended && !row.deleted && !row.isDeleted)
+    .sort((a,b)=>(Number(a.realCreatedAt)||Number(a.createdAt)||0)-(Number(b.realCreatedAt)||Number(b.createdAt)||0) || a.id-b.id);
+  const groups=new Map();
+  for (const row of rows) {
+    const ids=Array.isArray(row.participantIds) && row.participantIds.length?row.participantIds:
+      Array.isArray(row.presentCharIds) && row.presentCharIds.length?row.presentCharIds:[row.charId];
+    const cast=ids.filter(id=>id!=null).map(id=>({char:{id}}));
+    const key=row.sessionId || uid+'_legacy_ens_'+EnsembleScene.castKey(cast);
+    if (!groups.has(key)) groups.set(key,{sessionId:key,rows:[],ids:[]});
+    const group=groups.get(key);group.rows.push(row);
+    for (const id of ids) if (!group.ids.includes(id)) group.ids.push(id);
+  }
+  const sessions=[];
+  for (const group of groups.values()) {
+    const last=group.rows.at(-1);
+    const chars=group.ids.map(id=>items.find(item=>item.char.id===id));
+    if (!chars.length || !chars.every(Boolean)) continue;
+    let metadata=savedEnsembleSession(uid,chars);
+    if (metadata?.sessionId!==group.sessionId) metadata=null;
+    if (group.sessionId) {
+      const stored=await db.config.get(ensembleSessionRecordKey(uid,group.sessionId)).catch(()=>null);
+      if (String(stored?.value?.uid)===String(uid) && stored.value.sessionId===group.sessionId) metadata=stored.value;
+    }
+    sessions.push({...metadata,uid,sessionId:group.sessionId,
+      chars:chars.map(({char})=>({id:char.id,name:chName(char)})),
+      currentIds:Array.isArray(metadata?.currentIds)?metadata.currentIds:Array.isArray(last.presentCharIds)?last.presentCharIds:group.ids,
+      legacyRowIds:group.rows.filter(row=>!row.sessionId).map(row=>row.id),
+      preview:String(last.content || '').replace(/\s+/g,' ').slice(0,70),count:group.rows.length,
+      lastId:last.id,lastAt:Number(last.realCreatedAt)||Number(last.createdAt)||0});
+  }
+  return sessions.sort((a,b)=>b.lastAt-a.lastAt || b.lastId-a.lastId);
 }
 
 function clearSavedEnsembleSession(uid) {
@@ -284,7 +334,10 @@ async function renderChars(page, uid) {
     .filter(ch => !ch.deleted && !ch.isDeleted && (ch.ownerUid == null || ch.ownerUid === '' || String(ch.ownerUid) === String(uid)))
     .sort((a,b) => chName(a).localeCompare(chName(b),'zh-CN'))
     .map(char => ({char}));
-  const saved = savedEnsembleSession(uid);
+  let recoveryError;
+  const sessions=await recoverEnsembleSessions(uid,items).catch(error=>{recoveryError=error;console.error('[群像会话读取]',error);return [];});
+  if (!page.isConnected || _state!==view || String(window._wechatUid)!==String(uid)) return;
+  const saved = sessions[0] || savedEnsembleSession(uid);
   const resumeCast = Array.isArray(saved?.chars) && saved.sessionId
     ? saved.chars.map(record => items.find(item => item.char.id === record.id)) : [];
   const canResume = resumeCast.length > 0 && resumeCast.every(Boolean);
@@ -307,7 +360,13 @@ async function renderChars(page, uid) {
       '<div class="ens-page-title">选择角色</div>' +
       '<div class="ens-page-desc">以 ' + esc(_state.userName) + ' 的身份见面，可多选</div>' +
     '</div>' +
+    (recoveryError ? '<div class="ens-returned-draft"><p>未能读取已有群像，记录未删除。</p><button type="button" id="ens-retry-sessions">重新读取</button></div>' : '')+
     (canResume ? '<div class="ens-confirm-bar"><button class="btn-ghost" type="button" id="ens-resume">继续上次群像</button></div>' : '') +
+    (sessions.length ? '<div class="ens-confirm-bar"><div class="ens-section-label">未结束的群像</div>'+
+      sessions.map((session,index)=>'<button class="miss-row" type="button" data-session-index="'+index+'">'+
+        '<div class="miss-row-main"><div class="miss-row-title">'+esc(session.chars.map(char=>char.name).join('、'))+'</div>'+
+        '<div class="miss-row-sub">'+session.count+' 条消息 · '+esc(session.preview)+'</div></div>'+
+        '<i class="ens-icon ens-icon--next" aria-hidden="true"></i></button>').join('')+'</div>' : '')+
     '<div class="miss-list">';
   items.forEach(function(it,index) {
     h +=
@@ -326,6 +385,8 @@ async function renderChars(page, uid) {
   body.innerHTML = h;
 
   const confirmBtn = body.querySelector('#ens-confirm');
+  const retrySessions=body.querySelector('#ens-retry-sessions');
+  if (retrySessions) retrySessions.onclick=()=>{if(_state===view)renderChars(page,uid);};
   body.querySelectorAll('.ens-char-row').forEach(function(row) {
     row.onclick = function() {
       const item = items[Number(row.dataset.charIndex)];
@@ -342,7 +403,7 @@ async function renderChars(page, uid) {
   confirmBtn.onclick = () => {
     if (!selected.size || _state !== view) return;
     const cast = [...selected];
-    const matching = savedEnsembleSession(uid,cast);
+    const matching = sessions.find(session=>EnsembleScene.castKey(cast)===EnsembleScene.castKey(session.chars.map(char=>({char})))) || savedEnsembleSession(uid,cast);
     const matchingCast = (matching?.chars || []).map(record=>({char:{id:record.id}}));
     if (matching?.sessionId && EnsembleScene.castKey(cast) === EnsembleScene.castKey(matchingCast)) {
       enterMeet(page,uid,cast,matching.sessionId,matching);
@@ -352,6 +413,13 @@ async function renderChars(page, uid) {
   if (resume) resume.onclick = () => {
     if (_state === view) enterMeet(page,uid,resumeCast,saved.sessionId,saved);
   };
+  body.querySelectorAll('[data-session-index]').forEach(button=>{
+    button.onclick=()=>{
+      if (_state!==view) return;
+      const session=sessions[Number(button.dataset.sessionIndex)];
+      enterMeet(page,uid,session.chars.map(record=>items.find(item=>item.char.id===record.id)),session.sessionId,session);
+    };
+  });
 }
 
 // ===== 模式选择 =====
@@ -400,13 +468,14 @@ async function renderModes(page, uid, chars) {
 // ===== 见面模式 =====
 function enterMeet(page, uid, chars, sessionId, saved, scriptData = saved?.scriptData || null) {
   // sessionId按"参与者组合"稳定生成：同一群人=同一会话，历史不丢
-  setState(page, { view:'chat',mode:scriptData ? 'script' : 'meet',scriptData,uid:uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
+  setState(page, { view:'chat',mode:scriptData ? 'script' : 'meet',scriptData,uid:uid, chars: chars, current: chars.slice(), sessionId: sessionId || uid + '_ens_' + chars.map(function(c){return c.char.id}).sort(function(a,b){return a-b}).join('-'), legacyRowIds:saved?.legacyRowIds || [],participants: chars.map(function(c){return c.char.id}), pendingWrites: [], saveError:null, sending:false });
   if (saved?.sessionId === sessionId && Array.isArray(saved?.currentIds)) {
     const current = chars.filter(({char})=>saved.currentIds.includes(char.id));
     if (current.length) _state.current = current;
   }
   setTitle(page, '群像 · ' + chars.length + '人在线');
   renderChat(page);
+  rememberEnsembleSession(_state);
 }
 
 // ===== 聊天渲染 =====
@@ -987,14 +1056,14 @@ function renderEnsembleFocus(row) {
 }
 
 function renderEnsembleBriefs(row) {
-  if (!row?.sceneBriefs?.length) return '';
+  if (!Array.isArray(row?.sceneBriefs) || !row.sceneBriefs.length) return '';
   return '<details class="ens-round-details ens-round-briefs"><summary>本轮角色思路</summary>' +
-    row.sceneBriefs.map(brief => '<section><strong>' + esc(brief.name) + '</strong>' +
+    row.sceneBriefs.filter(brief=>brief && typeof brief==='object').map(brief => '<section><strong>' + esc(brief.name) + '</strong>' +
       '<dl><dt>重点</dt><dd>' + esc(brief.focus) + '</dd><dt>态度</dt><dd>' + esc(brief.stance) +
       '</dd><dt>打算</dt><dd>' + esc(brief.next) + '</dd></dl>' +
-      (brief.people?.length ? '<ul>' + brief.people.map(person => '<li><span>对' +
+      (Array.isArray(brief.people) && brief.people.length ? '<ul>' + brief.people.filter(Boolean).map(person => '<li><span>对' +
         esc(person.targetId === null ? '你' : person.name) + '</span><p>' + esc(person.feeling) + '</p></li>').join('') + '</ul>' : '') +
-      (brief.evidence?.length ? '<ul>' + brief.evidence.map(source => '<li><span>' + esc(source.label) +
+      (Array.isArray(brief.evidence) && brief.evidence.length ? '<ul>' + brief.evidence.filter(Boolean).map(source => '<li><span>' + esc(source.label) +
         (source.recordedAt ? ' · 记录于 ' + esc(source.recordedAt) : '') + '</span><p>' + esc(source.text) + '</p></li>').join('') +
         '</ul>' : '') + '</section>').join('') + '</details>';
 }
@@ -1233,6 +1302,7 @@ function showCastModal(page) {
       const ch = cur[Number(b.dataset.index)];
       _state.current = (_state.current || []).filter(item => item !== ch);
       if (ch) addSysMsg(page, chName(ch.char) + ' 离开了聊天');
+      rememberEnsembleSession(_state);
       close();
       refreshHeaderCast();
       setTitle(page, '群像 · ' + _state.current.length + '人在线');
@@ -1245,6 +1315,7 @@ function showCastModal(page) {
       if (ch && !(_state.current || []).includes(ch)) {
         _state.current.push(ch);
         addSysMsg(page, chName(ch.char) + ' 加入了聊天');
+        rememberEnsembleSession(_state);
       }
       close();
       refreshHeaderCast();
@@ -1464,16 +1535,18 @@ function getSessionId() {
   return (_state.uid || 0) + '_ens_' + ids.join('-');
 }
 
-function queryMsgRows() {
-  // 按会话ID匹配；旧数据没有sessionId时回退到"charId在本会话角色表内"
-  var sid = getSessionId();
-  var sessCharIds = (_state.chars || _state.current || []).map(function(c) { return c.char.id; });
-  const uid = _state.uid;
+function queryMsgRows(state=_state) {
+  // 恢复出的旧记录按具体ID读取，避免同一个角色的不同场次混入。
+  var sid = state.sessionId || state.uid+'_ens_'+(state.chars || state.current || []).map(({char})=>char.id).sort((a,b)=>a-b).join('-');
+  var sessCharIds = (state.chars || state.current || []).map(function(c) { return c.char.id; });
+  const legacyRowIds=state.legacyRowIds;
+  const uid = state.uid;
   const owners = String(uid) === String(Number(uid)) ? [String(uid),Number(uid)] : [uid];
   return db.offlineChats.where('ownerUid').anyOf(owners).toArray().then(function(all) {
     return all.filter(function(m) {
       if (String(m.ownerUid) !== String(uid) || m.mode !== 'ensemble' || m.ended || m.deleted || m.isDeleted) return false;
       if (m.sessionId) return m.sessionId === sid;
+      if (Array.isArray(legacyRowIds)) return legacyRowIds.includes(m.id);
       return sessCharIds.indexOf(m.charId) !== -1;
     }).sort(function(a, b) { return (a.createdAt||0) - (b.createdAt||0) || a.id-b.id; });
   });
@@ -1499,7 +1572,7 @@ async function persistOfflineEdit(id,patch){var result=await db.offlineChats.upd
 async function saveChatMsgInternal(role, text, scene) {
   try {
     if (!_state.uid || String(window._wechatUid) !== String(_state.uid) || !db.offlineChats || _state._loading) throw new Error('微信账号已切换，记录未保存');
-    const ownerUid = _state.uid;
+    const state=_state,ownerUid = state.uid;
     var id = await db.offlineChats.add({
       ownerUid,
       chatId: 0,
@@ -1518,16 +1591,17 @@ async function saveChatMsgInternal(role, text, scene) {
       realCreatedAt: Date.now(),
       timeMode: window.TimeWorld?.isEnabled?.()?'virtual':'real',
     });
+    await rememberEnsembleSession(state);
     return id;
   } catch(e) { console.error('[ensemble] save:', e); throw e; }
 }
 
 async function loadChatHistory(page) {
+  const state=_state;
   try {
     if (!_state.uid || !db.offlineChats) return;
     if (_state._historyLoaded) return;
     _state._loading = true;
-    _state._historyLoaded = true;
 
     var log = page.querySelector('#ens-log');
     if (!log) { _state._loading = false; return; }
@@ -1535,11 +1609,11 @@ async function loadChatHistory(page) {
     const draftState=_state;
     const draftKey=sceneDraftKey(draftState);
     const draft=await db.config.get(draftKey).catch(error=>{console.warn('[群像原文读取]',error);return null;});
-    var rows = await queryMsgRows();
+    var rows = await queryMsgRows(state);
     if (draftState !== _state || String(window._wechatUid)!==String(draftState.uid)) return;
 
     if (!rows.length && draft?.value?.content) renderSceneDraft(page,draftKey,draft.value.content);
-    if (!rows.length) { _state._loading = false; return; }
+    if (!rows.length) { state._historyLoaded = true; return; }
 
     var userName = _state.userName || '\u6211';
     log.innerHTML = rows.map(function(m, i) {
@@ -1550,7 +1624,9 @@ async function loadChatHistory(page) {
       var rank = '#' + (i + 1);
 
       if (!isUser) {
-        var charsHTML = renderEnsembleTurns(m.content || '', castForRow(m), m);
+        var charsHTML;
+        try {charsHTML=renderEnsembleTurns(m.content || '', castForRow(m), m);}
+        catch(error) {console.warn('[群像旧消息格式]',error);charsHTML='<div class="ens-text-env">'+esc(m.content || '')+'</div>';}
         return '<article class="miss-entry is-char" data-msg-idx="' + i + '" data-mid="' + (m.id || '') + '">' +
           '<div class="miss-entry-card">' +
             '<div class="ens-narr-body">' + charsHTML + '</div>' + renderEnsembleBriefs(m) +
@@ -1590,10 +1666,20 @@ async function loadChatHistory(page) {
     // Bind three-dot menu actions
     bindMsgActions(page);
 
-    _state._loading = false;
+    state._historyLoaded = true;
   } catch(e) {
-    _state._loading = false;
     console.error('[ensemble] load:', e);
+    if (state===_state && String(window._wechatUid)===String(state.uid)) {
+      state._historyLoaded=false;
+      const log=page.querySelector('#ens-log');
+      if (log) {
+        log.innerHTML='<div class="ens-returned-draft"><p>历史消息暂时读取失败，记录未删除。</p><button type="button" data-history-retry>重新读取</button></div>';
+        log.querySelector('[data-history-retry]').onclick=()=>{if(state===_state)state.historyReady=loadChatHistory(page);};
+      }
+      window.toast?.('群像历史读取失败，请点重新读取');
+    }
+  } finally {
+    state._loading=false;
   }
 }
 
