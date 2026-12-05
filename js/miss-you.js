@@ -854,6 +854,12 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       assertOwner(state.ownerUid);await validateOfflineSession(state.ownerUid,state.chat)
       const live=await getOfflineMessages(state.ownerUid,state.chat.id,state.chat.charId,state.mode)
       if(rowSnapshot(live)!==rowSnapshot(options._sourceRows || []))throw new Error('生成期间见面记录已变更，原文已保留，请重新生成')
+      if (options.replaceMessage) {
+        const target=live.find(m=>sameId(m.id,options.replaceMessage.id))
+        if (!target || target.content!==options.replaceMessage.content) throw new Error('原记录已变更，请重新打开后再试')
+        await db.offlineChats.update(target.id,{content:reply,statusFormat:row.statusFormat,statusRegex:row.statusRegex,statusFields:row.statusFields})
+        return target.id
+      }
       const replace=options.replaceRows || []
       if(replace.length){
         const tail=live.slice(live.findIndex(m=>sameId(m.id,replace[0].id)))
@@ -1102,8 +1108,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     menu.id = 'miss-entry-menu'
     menu.className = 'miss-entry-menu'
     menu.innerHTML = `
-      ${isUser ? '' : '<button type="button" data-action="redo"><i class="fa-solid fa-rotate-left"></i><span>重回</span></button>'}
-      <button type="button" data-action="edit"><i class="fa-solid fa-pen"></i><span>编辑</span></button>
+      ${isUser ? '' : '<button type="button" data-action="regenerate"><span class="story-action-icon story-action-icon--retry" aria-hidden="true"></span><span>重新生成</span></button><button type="button" data-action="redo"><span class="story-action-icon story-action-icon--rewind" aria-hidden="true"></span><span>重回</span></button>'}
+      <button type="button" data-action="edit"><span class="story-action-icon story-action-icon--edit" aria-hidden="true"></span><span>编辑</span></button>
+      <button type="button" data-action="delete"><span class="story-action-icon story-action-icon--delete" aria-hidden="true"></span><span>删除</span></button>
     `
     const host = page.querySelector('#miss-beauty-layer') || document.getElementById('app')
     host.appendChild(menu)
@@ -1113,8 +1120,15 @@ ${MISS_BEAUTY_CLASS_TEXT}`
         e.stopPropagation()
         const action = btn.dataset.action
         menu.remove()
+        if (action === 'regenerate') await regenerateMissEntry(page, msg)
         if (action === 'redo') await redoMissEntry(page, msg)
         if (action === 'edit') showMissEditSheet(page, msg)
+        if (action === 'delete' && confirm('删除这条见面记录？')) {
+          try {
+            await updateOpenMessage(page._missState,msg,null,true)
+            await refreshOfflineChat(page)
+          } catch (error) { window.toast?.(error.message || '无法删除记录') }
+        }
       })
     })
     setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 80)
@@ -1134,6 +1148,15 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       : Math.min(topBelow, Math.max(edge, window.innerHeight - menuRect.height - edge))
     menu.style.left = left + 'px'
     menu.style.top = top + 'px'
+  }
+
+  async function regenerateMissEntry(page, msg) {
+    const state = page._missState
+    if (!state || isBusy(state.ownerUid,state.chat.id,state.mode)) return
+    const rows = await getOfflineMessages(state.ownerUid,state.chat.id,state.chat.charId,state.mode)
+    const targetIndex = rows.findIndex(row => row.id === msg.id)
+    if (targetIndex < 0) return
+    return startOfflineAIReply(page,{replaceMessage:rows[targetIndex],contextCutoff:targetIndex})
   }
 
   async function redoMissEntry(page, msg) {
@@ -1332,9 +1355,9 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const sourceRows=await getOfflineMessages(ownerUid,chat.id,chat.charId,mode)
     options._sourceRows=sourceRows
     const excluded=new Set((options.replaceRows || []).map(m=>String(m.id)))
-    const offlineAll=sourceRows.filter(m=>!excluded.has(String(m.id)))
+    const offlineAll=(options.replaceMessage ? sourceRows.slice(0, options.contextCutoff) : sourceRows).filter(m=>!excluded.has(String(m.id)))
     const timelineContext = await window._wechatCallHelpers.buildUnifiedChatTimeline(chat.id, chat.charId, historyLimit, ownerUid, {
-      includeMultimodal: false, excludeOfflineIds:[...excluded],injectTimeAnchors:true
+      includeMultimodal: false, excludeOfflineIds:[...excluded,...(options.replaceMessage ? sourceRows.slice(options.contextCutoff).map(m=>String(m.id)) : [])],injectTimeAnchors:true
     })
     const recentForLore = (timelineContext.loreMessages || []).map(m => ({
       role: m.role,
@@ -1350,7 +1373,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const isContinuation = !!(options.preferContinue && lastOffline && lastOffline.role !== 'user')
     const system = await buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings)
     const timeline = buildOfflineTimeline(timelineContext.textHistory || [], { isContinuation })
-    const raw = await window.callAI(timeline, { system, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
+    const raw = await window.callAI(timeline, { system, narrativeStyle:true, temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
     await validateOfflineSession(ownerUid, chat)
     const reply = cleanOfflineReply(raw)
     if (!reply) throw new Error('AI 返回了空响应，请检查 API 配置或稍后重试')
@@ -1444,7 +1467,7 @@ ${settings.statusFormat}
 - 只输出${charName}这一轮回应，不替${userName}说话或新增${userName}动作。
 - ${settings.minWords}-${settings.maxWords}个中文字符；每次都推进动作、情绪、话题或关系张力。
 - ${narrativeRule}
-- 必须同时包含动作描写、神态描写和心理活动；动作与对白分段换行，不要堆成一行。
+- 依据所选文风自然安排动作、神态、心理活动与留白；动作与对白分段换行，不要堆成一行。
 - 允许符合人设和关系的自然肢体互动，不能突兀升级，也不能无条件讨好${userName}。
 
 ## 禁止
@@ -1572,6 +1595,7 @@ ${memoryCtx}`
         <span class="header-title">见面设置</span>
       </div>
       <div class="miss-settings-scroll">
+        ${window.NarrativeStyle?.row() || ''}
         <div class="miss-settings-target">
           <div class="miss-avatar">${avatarHTML(display.avatar, display.name)}</div>
           <div>

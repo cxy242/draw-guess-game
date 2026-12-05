@@ -12,7 +12,7 @@ const window={db,toast:t=>notices.push(t),getCharacter:async id=>db.characters.g
 let lastTimelineOptions;Object.defineProperty(window,'_wechatUid',{get:()=>uid});
 const context=vm.createContext({window,db,document,console,Date,Set,Map,WeakMap,Math,confirm:()=>true});
 let script=fs.readFileSync('js/miss-you.js','utf8'),end=script.lastIndexOf('})()');
-script=script.slice(0,end)+`\nwindow.testMissDeep={getOfflineMessages,addOfflineMessage,buildMeetingSummaryMessages,parseMissStatus,generateStatusRegex,generateOfflineReply,saveGeneratedReply,redoMissEntry,startOfflineAIReply,endCurrentMeet,getMeetRecords,markMeetSummary,updateOpenMessage,archiveMeetRows,isBusy,buildRelatedNpcBlock};\nrefreshOfflineChat=async()=>{};applyMissPending=()=>{};buildOfflineSystemPrompt=async()=> '线下见面';getChatHistoryLimit=async()=>10;showMeetEndModal=async()=>choose();\n`+script.slice(end);
+script=script.slice(0,end)+`\nwindow.testMissDeep={getOfflineMessages,addOfflineMessage,buildMeetingSummaryMessages,parseMissStatus,generateStatusRegex,generateOfflineReply,saveGeneratedReply,regenerateMissEntry,redoMissEntry,startOfflineAIReply,endCurrentMeet,getMeetRecords,markMeetSummary,updateOpenMessage,archiveMeetRows,isBusy,buildRelatedNpcBlock};\nrefreshOfflineChat=async()=>{};applyMissPending=()=>{};buildOfflineSystemPrompt=async()=> '线下见面';getChatHistoryLimit=async()=>10;showMeetEndModal=async()=>choose();\n`+script.slice(end);
 context.choose=()=>typeof choice==='function'?choice():choice;
 vm.runInContext(script,context);const api=window.testMissDeep;const chat=data.chats[0],state={view:'chat',ownerUid:11,chat,mode:'meet'},page={_missState:state};
 window.callAI=async()=>{apiCalls++;return '新的角色回复'};
@@ -48,3 +48,15 @@ console.log('PASS 想见你全面流程：原消息时间/面具署名/自定义
 
 reset();seed('问题');window.callAI=async()=>'<status>[Location|窗边][Mood|76][Mind|等她开口]</status>';await api.startOfflineAIReply(page);assert.equal(data.offlineChats.length,1);assert.ok(notices.some(t=>t.includes('没有正文')));
 console.log('PASS R4：仅状态栏、无正文的模型返回不落成空白消息');
+
+// Rewriting one message preserves later messages and excludes them from the rewrite context.
+reset();seed('先前问题');const rewriteTarget=seed('旧消息','assistant');seed('后续问题');
+window.callAI=async()=> '重新生成的正文';
+await api.regenerateMissEntry(page,rewriteTarget);
+assert.deepEqual(data.offlineChats.map(m=>m.content),['先前问题','重新生成的正文','后续问题']);
+assert.equal(data.offlineChats[1].id,rewriteTarget.id);
+assert.deepEqual(Array.from(lastTimelineOptions.excludeOfflineIds),['2','3']);
+reset();seed('问题');const failedTarget=seed('原文','assistant');seed('后续');
+window.callAI=async()=>{throw Error('断线')};await api.regenerateMissEntry(page,failedTarget);
+assert.deepEqual(data.offlineChats.map(m=>m.content),['问题','原文','后续']);
+console.log('PASS 单条重新生成保留后续记录，排除未来上下文，失败保留原文');

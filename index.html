@@ -2,17 +2,66 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#000000">
   <link rel="apple-touch-icon" id="app-apple-touch-icon" href="img/wanwan.png">
   <link rel="icon" id="app-favicon" type="image/png" href="img/wanwan.png">
   <link rel="manifest" id="app-manifest" href="manifest.json">
   <title>月月机</title>
 
+  <link rel="preload" as="script" fetchpriority="high" href="assets/opening/v16/scene.js?v=7.1.0&amp;atlas=10">
+  <style>
+    html{background:#000}
+    #loading{position:fixed;inset:0;z-index:9999;overflow:hidden;isolation:isolate;background:#000;transition:opacity .55s ease}
+    #loading.hidden{opacity:0;pointer-events:none}
+    #loading::before{content:"";position:absolute;inset:0;background:#0c0d14;animation:opening-dark .55s ease-in-out both}
+    #opening-seed{position:absolute;left:50%;top:53.95%;width:min(7.5vw,3.49vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 24%,#e0e8ff,#617cea 39%,#273994 68%,#131d63);box-shadow:0 0 24px 2px #536bd455;animation:opening-seed 3.70s linear both;pointer-events:none}
+    #opening-canvas,#opening-movie{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .14s linear}
+    #opening-movie{object-fit:contain}
+    #loading.opening-live #opening-canvas,#loading.opening-video #opening-movie{opacity:1}
+    #loading.opening-live #opening-movie{opacity:0}
+    #opening-enter{appearance:none;position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;touch-action:manipulation}
+    #opening-enter:disabled{cursor:wait}
+    #opening-enter:focus-visible{outline:2px solid #5973ff;outline-offset:-4px}
+    #opening-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    @keyframes opening-dark{from{opacity:0}to{opacity:1}}
+    #opening-sound,#loading.opening-waiting #opening-status{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));width:max-content;height:auto;max-width:85vw;transform:translateX(-50%);padding:10px 15px;margin:0;z-index:3;color:#edede9;background:#17192ce8;border:1px solid #8393bd66;border-radius:18px;font:13px/1.35 system-ui,sans-serif;clip-path:none}
+    #opening-sound{min-height:44px;cursor:pointer}
+    #loading.opening-waiting #opening-sound{bottom:calc(78px + env(safe-area-inset-bottom))}
+    #loading.opening-waiting #opening-status{pointer-events:none}
+    @keyframes opening-seed{
+      0%,9%{transform:translate(-50%,calc(-50% - 21.5vh));opacity:0;animation-timing-function:cubic-bezier(.42,0,1,1)}
+      22%{opacity:1}
+      40%{transform:translate(-50%,-50%) scale(1.37,.75);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      58%{transform:translate(-50%,calc(-50% - 14.4vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
+      77.3%{transform:translate(-50%,-50%) scale(1.20,.85);animation-timing-function:cubic-bezier(0,.65,.22,1)}
+      89%{transform:translate(-50%,calc(-50% - 5.7vh));animation-timing-function:cubic-bezier(.42,0,1,1)}
+      100%{transform:translate(-50%,-50%);opacity:1}
+    }
+    @media(prefers-reduced-motion:reduce){
+      #loading,#opening-canvas,#opening-movie{transition:none}
+      #loading::before,#opening-seed{animation:none}
+      #opening-seed{opacity:.5;transform:translate(-50%,-50%)}
+    }
+  </style>
+</head>
+<body>
+  <!-- 月相罗盘开屏。轻触画面即可进入。 -->
+  <div id="loading" aria-label="月月小手机开屏">
+    <div id="opening-seed" aria-hidden="true"></div>
+    <video id="opening-movie" playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+    <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
+    <button id="opening-enter" type="button" aria-label="轻触进入小手机" onclick="if(!window._enterApp)this.dataset.pending='true'"></button>
+    <button id="opening-sound" type="button" hidden>开启声音</button>
+    <p id="opening-status" role="status"></p>
+  </div>
+  <script async fetchpriority="high" src="js/opening-code.js?v=7.1.0&amp;atlas=10"></script>
+
+  <!-- 应用样式位于开屏之后，首帧可独立绘制。 -->
+  <link href="vendor/fonts/eb-garamond.css" rel="stylesheet">
   <!-- Font Awesome 7.2.0 -->
   <link rel="stylesheet" href="vendor/css/fontawesome.min.css">
 
@@ -22,88 +71,79 @@
   <link rel="stylesheet" href="vendor/css/uicons-thin-straight.css">
   <link rel="stylesheet" href="vendor/css/uicons-regular-rounded.css">
 
-  <script defer src="js/dexie.min.js?v=6.13.10"></script>
+  <script defer src="js/dexie.min.js?v=7.1.0"></script>
 
   <!-- JSZip -->
-  <script defer src="js/jszip.min.js?v=6.13.10"></script>
+  <script defer src="js/jszip.min.js?v=7.1.0"></script>
 
   <!-- CSS 引用顺序 -->
-  <link rel="stylesheet" href="css/base.css?v=6.13.10">
-  <link rel="stylesheet" href="css/opening-code.css?v=6.13.10&amp;atlas=3">
-  <link rel="stylesheet" href="css/home.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-base.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-components.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-pages.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-anim.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-ext.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-decor.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-motion.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-paper.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-modal.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-states.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-compose2.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-fan2.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-activate.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-compose3.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-detail.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-envelope.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-inbox.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-letter.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-lined.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-parchment.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-search.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-selfwrite.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-settings.css?v=6.13.10">
-  <link rel="stylesheet" href="css/xinge-fix.css?v=6.13.10">
-  <link rel="stylesheet" href="css/settings.css?v=6.13.10">
-  <link rel="stylesheet" href="css/tutorial.css?v=6.13.10">
-  <link rel="stylesheet" href="css/tutorial-chatgenerator.css?v=6.13.10">
-  <link rel="stylesheet" href="css/character.css?v=6.13.10">
-  <link rel="stylesheet" href="css/lorebook.css?v=6.13.10">
-  <link rel="stylesheet" href="css/wechat.css?v=6.13.10">
-  <link rel="stylesheet" href="css/chill-thought.css?v=6.13.10">
-  <link rel="stylesheet" href="css/pet-ball.css?v=6.13.10">
-  <link rel="stylesheet" href="css/memory.css?v=6.13.10">
-  <link rel="stylesheet" href="css/miss-you.css?v=6.13.10">
-    <link rel="stylesheet" href="css/relmap.css?v=6.13.10">
-  <link rel="stylesheet" href="css/relmap-v4.css?v=6.13.10">
-  <link rel="stylesheet" href="css/ensemble.css?v=6.13.10">
-  <link rel="stylesheet" href="css/phone.css?v=6.13.10">
-  <link rel="stylesheet" href="css/music-page.css?v=6.13.10">
-  <link rel="stylesheet" href="css/wallet.css?v=6.13.10">
-  <link rel="stylesheet" href="css/work.css?v=6.13.10">
-  <link rel="stylesheet" href="css/x-page.css?v=6.13.10">
-  <link rel="stylesheet" href="css/ig-page.css?v=6.13.10">
-  <link rel="stylesheet" href="css/ins-page.css?v=6.13.10">
-  <link rel="stylesheet" href="css/icity.css?v=6.13.10">
-  <link rel="stylesheet" href="css/imessage.css?v=6.13.10">
-  <link rel="stylesheet" href="css/memory-panel.css?v=6.13.10">
-  <link rel="stylesheet" href="css/bank.css?v=6.13.10">
-  <link rel="stylesheet" href="css/taobao.css?v=6.13.10">
-  <link rel="stylesheet" href="css/bookstore.css?v=6.13.10">
-  <link rel="stylesheet" href="css/yumyum.css?v=6.13.10">
-  <link rel="stylesheet" href="css/wechat-login-modal.css?v=6.13.10">
-  <link rel="stylesheet" href="css/anywhere-door.css?v=6.13.10">
-  <link rel="stylesheet" href="css/game-hall.css?v=6.13.10">
-  <link rel="stylesheet" href="css/imitator-td.css?v=6.13.10">
-  <link rel="stylesheet" href="css/tiaoxiang.css?v=6.13.10">
-  <link rel="stylesheet" href="css/rainholm-fish.css?v=6.13.10">
-  <link rel="stylesheet" href="css/game-hall-addon.css?v=6.13.10">
-  <link rel="stylesheet" href="css/pilulier.css?v=6.13.10">
-  <link rel="stylesheet" href="css/tarot-page.css?v=6.13.10">
-  <link rel="stylesheet" href="css/werewolf-game.css?v=6.13.10">
-  <link rel="stylesheet" href="css/spicy-monopoly.css?v=6.13.10">
-  <link rel="stylesheet" href="css/avg.css?v=6.13.10">
-  <link rel="stylesheet" href="css/terminal.css?v=6.13.10">
-</head>
-<body>
-  <!-- 月相罗盘开屏。轻触画面即可进入。 -->
-  <div id="loading" aria-label="月月小手机开屏">
-    <canvas id="opening-canvas" aria-hidden="true" hidden></canvas>
-    <button id="opening-enter" type="button" aria-label="轻触进入小手机"></button>
-    <p id="opening-status" role="status"></p>
-  </div>
-  <script src="js/opening-code.js?v=6.13.10&amp;atlas=3"></script>
+  <link rel="stylesheet" href="css/base.css?v=7.1.0&amp;atlas=6">
+  <link rel="stylesheet" href="css/home.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-base.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-components.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-pages.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-anim.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-ext.css?v=7.1.0&amp;atlas=6">
+  <link rel="stylesheet" href="css/xinge-decor.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-motion.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-paper.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-modal.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-states.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-compose2.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-fan2.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-activate.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-compose3.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-detail.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-envelope.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-inbox.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-letter.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-lined.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-parchment.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-search.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-selfwrite.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-settings.css?v=7.1.0">
+  <link rel="stylesheet" href="css/xinge-fix.css?v=7.1.0&amp;atlas=6">
+  <link rel="stylesheet" href="css/settings.css?v=7.1.0">
+  <link rel="stylesheet" href="css/tutorial.css?v=7.1.0">
+  <link rel="stylesheet" href="css/tutorial-chatgenerator.css?v=7.1.0">
+  <link rel="stylesheet" href="css/character.css?v=7.1.0">
+  <link rel="stylesheet" href="css/lorebook.css?v=7.1.0">
+  <link rel="stylesheet" href="css/wechat.css?v=7.1.0">
+  <link rel="stylesheet" href="css/chill-thought.css?v=7.1.0">
+  <link rel="stylesheet" href="css/pet-ball.css?v=7.1.0">
+  <link rel="stylesheet" href="css/memory.css?v=7.1.0">
+  <link rel="stylesheet" href="css/miss-you.css?v=7.1.0">
+    <link rel="stylesheet" href="css/relmap.css?v=7.1.0">
+  <link rel="stylesheet" href="css/relmap-v4.css?v=7.1.0">
+  <link rel="stylesheet" href="css/ensemble.css?v=7.1.0">
+  <link rel="stylesheet" href="css/phone.css?v=7.1.0">
+  <link rel="stylesheet" href="css/music-page.css?v=7.1.0">
+  <link rel="stylesheet" href="css/wallet.css?v=7.1.0">
+  <link rel="stylesheet" href="css/work.css?v=7.1.0">
+  <link rel="stylesheet" href="css/x-page.css?v=7.1.0">
+  <link rel="stylesheet" href="css/ig-page.css?v=7.1.0">
+  <link rel="stylesheet" href="css/ins-page.css?v=7.1.0">
+  <link rel="stylesheet" href="css/icity.css?v=7.1.0">
+  <link rel="stylesheet" href="css/imessage.css?v=7.1.0">
+  <link rel="stylesheet" href="css/memory-panel.css?v=7.1.0">
+  <link rel="stylesheet" href="css/bank.css?v=7.1.0">
+  <link rel="stylesheet" href="css/taobao.css?v=7.1.0">
+  <link rel="stylesheet" href="css/bookstore.css?v=7.1.0">
+  <link rel="stylesheet" href="css/yumyum.css?v=7.1.0">
+  <link rel="stylesheet" href="css/wechat-login-modal.css?v=7.1.0">
+  <link rel="stylesheet" href="css/anywhere-door.css?v=7.1.0">
+  <link rel="stylesheet" href="css/game-hall.css?v=7.1.0">
+  <link rel="stylesheet" href="css/imitator-td.css?v=7.1.0">
+  <link rel="stylesheet" href="css/tiaoxiang.css?v=7.1.0">
+  <link rel="stylesheet" href="css/rainholm-fish.css?v=7.1.0">
+  <link rel="stylesheet" href="css/game-hall-addon.css?v=7.1.0">
+  <link rel="stylesheet" href="css/pilulier.css?v=7.1.0">
+  <link rel="stylesheet" href="css/tarot-page.css?v=7.1.0">
+  <link rel="stylesheet" href="css/werewolf-game.css?v=7.1.0">
+  <link rel="stylesheet" href="css/spicy-monopoly.css?v=7.1.0">
+  <link rel="stylesheet" href="css/avg.css?v=7.1.0">
+  <link rel="stylesheet" href="css/terminal.css?v=7.1.0">
+
 
   <!-- 主容器 -->
   <div id="app"></div>
@@ -114,132 +154,138 @@
   </audio>
 
   <!-- JS 加载顺序 -->
-  <script defer src="js/db.js?v=6.13.10"></script>
-  <script defer src="js/runtime-core.js?v=6.13.10"></script>
-  <link rel="stylesheet" href="css/phone-app-gate.css?v=6.13.10">
-  <script defer src="js/phone-app-gate.js?v=6.13.10"></script>
-  <script defer src="js/auto-moments.js?v=6.13.10"></script>
-  <link rel="stylesheet" href="css/auto-moments.css?v=6.13.10">
-  <script defer src="js/pet-ball.js?v=6.13.10"></script>
-  <script defer src="js/main.js?v=6.13.10"></script>
-  <script defer src="js/home.js?v=6.13.10"></script>
-  <link rel="stylesheet" href="css/shili.css?v=6.13.10">
-  <script defer src="js/shili-repository.js?v=6.13.10"></script>
-  <script defer src="js/shili-core.js?v=6.13.10"></script>
-  <script defer src="js/shili-owner.js?v=6.13.10"></script>
-  <script defer src="js/shili-persona.js?v=6.13.10"></script>
-  <script defer src="js/shili-assets.js?v=6.13.10"></script>
-    <script defer src="js/shili-page.js?v=6.13.10"></script>
-  <script defer src="js/shili-bridge.js?v=6.13.10"></script>
-  <script defer src="js/shili-image.js?v=6.13.10"></script>
-  <script defer src="js/shili-planner.js?v=6.13.10"></script>
-  <script defer src="js/shili-integration.js?v=6.13.10"></script>
-  <script defer src="js/shili-service.js?v=6.13.10"></script>
-    <script defer src="js/shili-portable.js?v=6.13.10"></script>
-  <script defer src="js/xinge.js?v=6.13.10"></script>
-  <script defer src="js/xinge-effects.js?v=6.13.10"></script>
-  <script defer src="js/xinge-ui.js?v=6.13.10"></script>
-  <script defer src="js/xinge-tab.js?v=6.13.10"></script>
-  <script defer src="js/settings.js?v=6.13.10"></script>
-  <script defer src="js/about.js?v=6.13.10"></script>
-  <script defer src="js/data.js?v=6.13.10"></script>
-  <script defer src="js/export-stream.js?v=6.13.10"></script>
-  <script defer src="js/data-stream.js?v=6.13.10"></script>
-  <script defer src="js/sync.js?v=6.13.10"></script>
-  <script defer src="js/tutorial.js?v=6.13.10"></script>
-  <script defer src="js/character.js?v=6.13.10"></script>
-  <script defer src="js/lorebook.js?v=6.13.10"></script>
-  <script defer src="js/memory-chronology.js?v=6.13.10"></script>
-  <script defer src="js/actor-story.js?v=6.13.10"></script>
-  <script defer src="js/ensemble-life-lore.js?v=6.13.10"></script>
-  <script defer src="js/ensemble-scene.js?v=6.13.10"></script>
-  <script defer src="js/memory.js?v=6.13.10"></script>
-  <script defer src="js/memory-journal.js?v=6.13.10"></script>
-  <script defer src="js/apollo-lore.js?v=6.13.10"></script>
-  <script defer src="js/memory-maintenance.js?v=6.13.10"></script>
-  <script defer src="js/chill-thought.js?v=6.13.10"></script>
-  <script defer src="js/wechat.js?v=6.13.10"></script>
-  <script defer src="js/tutorial-chatgenerator.js?v=6.13.10"></script>
-  <script defer src="js/online.js?v=6.13.10"></script>
-  <script defer src="js/miss-you.js?v=6.13.10"></script>
-  <script defer src="js/ensemble.js?v=6.13.10"></script>
-  <script defer src="js/icity.js?v=6.13.10"></script>
-  <script defer src="js/phone.js?v=6.13.10"></script>
-  <script defer src="js/phone-wechat.js?v=6.13.10"></script>
-  <script defer src="js/phone-apps.js?v=6.13.10"></script>
-  <script defer src="js/music-page.js?v=6.13.10"></script>
-  <script defer src="js/music-invite.js?v=6.13.10"></script>
-  <script defer src="js/tarot-page.js?v=6.13.10"></script>
-  <link rel="stylesheet" href="css/bar-game.css?v=6.13.10">
-  <link rel="stylesheet" href="css/candy-jar.css?v=6.13.10">
-  <link rel="stylesheet" href="css/orig-games.css?v=6.13.10">
-  <link rel="stylesheet" href="css/spicy-lock.css?v=6.13.10">
+  <script defer src="js/db.js?v=7.1.0"></script>
+  <script defer src="js/runtime-core.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/phone-app-gate.css?v=7.1.0">
+  <script defer src="js/phone-app-gate.js?v=7.1.0"></script>
+  <script defer src="js/auto-moments.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/auto-moments.css?v=7.1.0">
+  <script defer src="js/pet-ball.js?v=7.1.0"></script>
+  <script defer src="js/main.js?v=7.1.0&amp;atlas=6"></script>
+  <script defer src="js/home.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/shili.css?v=7.1.0">
+  <script defer src="js/shili-repository.js?v=7.1.0"></script>
+  <script defer src="js/shili-core.js?v=7.1.0"></script>
+  <script defer src="js/shili-owner.js?v=7.1.0"></script>
+  <script defer src="js/shili-persona.js?v=7.1.0"></script>
+  <script defer src="js/shili-assets.js?v=7.1.0"></script>
+    <script defer src="js/shili-page.js?v=7.1.0"></script>
+  <script defer src="js/shili-bridge.js?v=7.1.0"></script>
+  <script defer src="js/shili-image.js?v=7.1.0"></script>
+  <script defer src="js/shili-planner.js?v=7.1.0"></script>
+  <script defer src="js/shili-integration.js?v=7.1.0"></script>
+  <script defer src="js/shili-service.js?v=7.1.0"></script>
+    <script defer src="js/shili-portable.js?v=7.1.0"></script>
+  <script defer src="js/xinge.js?v=7.1.0"></script>
+  <script defer src="js/xinge-effects.js?v=7.1.0"></script>
+  <script defer src="js/xinge-ui.js?v=7.1.0"></script>
+  <script defer src="js/xinge-tab.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/narrative-style.css?v=7.1.0&story=2">
+  <script defer src="js/narrative-style.js?v=7.1.0&story=2"></script>
+  <script defer src="js/settings.js?v=7.1.0&story=1"></script>
+  <script defer src="js/about.js?v=7.1.0"></script>
+  <script defer src="js/data.js?v=7.1.0"></script>
+  <script defer src="js/export-stream.js?v=7.1.0"></script>
+  <script defer src="js/data-stream.js?v=7.1.0"></script>
+  <script defer src="js/sync.js?v=7.1.0"></script>
+  <script defer src="js/tutorial.js?v=7.1.0"></script>
+  <script defer src="js/character.js?v=7.1.0"></script>
+  <script defer src="js/lorebook.js?v=7.1.0"></script>
+  <script defer src="js/memory-chronology.js?v=7.1.0"></script>
+  <script defer src="js/actor-story.js?v=7.1.0"></script>
+  <script defer src="js/ensemble-life-lore.js?v=7.1.0"></script>
+  <script defer src="js/ensemble-scene.js?v=7.1.0&story=1"></script>
+  <script defer src="js/memory.js?v=7.1.0"></script>
+  <script defer src="js/memory-journal.js?v=7.1.0"></script>
+  <script defer src="js/apollo-lore.js?v=7.1.0"></script>
+  <script defer src="js/memory-maintenance.js?v=7.1.0"></script>
+  <script defer src="js/chill-thought.js?v=7.1.0"></script>
+  <script defer src="js/wechat.js?v=7.1.0"></script>
+  <script defer src="js/tutorial-chatgenerator.js?v=7.1.0"></script>
+  <script defer src="js/online.js?v=7.1.0"></script>
+  <script defer src="js/miss-you.js?v=7.1.0&story=2"></script>
+  <script defer src="js/ensemble.js?v=7.1.0&story=1"></script>
+  <script defer src="js/icity.js?v=7.1.0"></script>
+  <script defer src="js/phone.js?v=7.1.0"></script>
+  <script defer src="js/phone-wechat.js?v=7.1.0"></script>
+  <script defer src="js/phone-apps.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/music-tray.css?v=7.1.0&story=3">
+  <script defer src="js/music-tray.js?v=7.1.0&story=3"></script>
+  <script defer src="js/music-page.js?v=7.1.0&story=2"></script>
+  <script defer src="js/music-invite.js?v=7.1.0"></script>
+  <script defer src="js/tarot-page.js?v=7.1.0"></script>
+  <link rel="stylesheet" href="css/bar-game.css?v=7.1.0">
+  <link rel="stylesheet" href="css/candy-jar.css?v=7.1.0">
+  <link rel="stylesheet" href="css/orig-games.css?v=7.1.0">
+  <link rel="stylesheet" href="css/spicy-lock.css?v=7.1.0">
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Ma+Shan+Zheng&amp;display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.font.im/css2?family=Ma+Shan+Zheng&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="preconnect" href="https://fonts.gstatic.cn">
   <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
-  <link href="https://fonts.googleapis.cn/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
-  <script defer src="js/bar-core.js?v=6.13.10"></script>
-  <script defer src="js/bar-ai.js?v=6.13.10"></script>
-  <script defer src="js/bar-pages.js?v=6.13.10"></script>
-  <script defer src="js/bar-games.js?v=6.13.10"></script>
-  <script defer src="js/bar-flight.js?v=6.13.10"></script>
-  <script defer src="js/candy-core.js?v=6.13.10"></script>
-  <script defer src="js/candy-ai.js?v=6.13.10"></script>
-  <script defer src="js/candy-pages.js?v=6.13.10"></script>
-  <script defer src="js/orig-games.js?v=6.13.10"></script>
-  <script defer src="js/wallet.js?v=6.13.10"></script>
-  <script defer src="js/x-post-composition.js?v=6.13.10"></script>
-  <script defer src="js/x-page.js?v=6.13.10"></script>
-  <script defer src="js/ig-page.js?v=6.13.10"></script>
-  <script defer src="js/ins-page.js?v=6.13.10"></script>
-  <script defer src="js/work.js?v=6.13.10"></script>
-  <script defer src="js/bank.js?v=6.13.10"></script>
-  <script defer src="js/imessage.js?v=6.13.10"></script>
-    <script defer src="js/relmap.js?v=6.13.10"></script>
-  <script defer src="js/relmap-v4-contract.js?v=6.13.10"></script>
-  <script defer src="js/relmap-v4-engine.js?v=6.13.10"></script>
-  <script defer src="js/relmap-v4-full-adapter.js?v=6.13.10"></script>
-<script defer src="relmap-v4-full/core.js?v=6.13.10"></script>
-<script defer src="js/relationship-garden-host.js?v=6.13.10"></script>
-<script defer src="js/relationship-context-router.js?v=6.13.10"></script>
-<script defer src="js/relationship-knowledge.js?v=6.13.10"></script>
-<script defer src="js/relationship-dynamics.js?v=6.13.10"></script>
-<script defer src="js/relationship-generation.js?v=6.13.10"></script>
-  <script defer src="js/relmap-v4-entry.js?v=6.13.10"></script>
-  <script defer src="js/force-graph.min.js?v=6.13.10"></script>
-  <script defer src="js/anime.min.js?v=6.13.10"></script>
-  <script defer src="js/memory-panel.js?v=6.13.10"></script>
-  <script defer src="js/wechat-login-modal.js?v=6.13.10"></script>
-  <script defer src="js/taobao.js?v=6.13.10"></script>
-  <script defer src="js/bookstore.js?v=6.13.10"></script>
-  <script defer src="js/yumyum.js?v=6.13.10"></script>
-  <script defer src="js/anywhere-door.js?v=6.13.10"></script>
-  <script defer src="js/game-hall.js?v=6.13.10"></script>
-  <script defer src="js/minigame-ai-bridge.js?v=6.13.10"></script>
-  <script defer src="js/imitator-td.js?v=6.13.10"></script>
-  <script defer src="js/tiaoxiang.js?v=6.13.10"></script>
-  <script defer src="js/rainholm-fish.js?v=6.13.10"></script>
-  <script defer src="js/game-hall-addon.js?v=6.13.10"></script>
-  <script defer src="js/pilulier.js?v=6.13.10"></script>
-  <script defer src="js/werewolf-game.js?v=6.13.10"></script>
-  <script defer src="js/spicy-ai-thinking.js?v=6.13.10"></script>
-  <script defer src="js/spicy-modals.js?v=6.13.10"></script>
-  <script defer src="js/spicy-invite.js?v=6.13.10"></script>
-  <script defer src="js/spicy-loading.js?v=6.13.10"></script>
-  <script defer src="js/spicy-assets.js?v=6.13.10"></script>
-  <script defer src="js/spicy-settlement.js?v=6.13.10"></script>
-  <script defer src="js/spicy-memory.js?v=6.13.10"></script>
-  <script defer src="js/spicy-task.js?v=6.13.10"></script>
-  <script defer src="js/spicy-data.js?v=6.13.10"></script>
-  <script defer src="js/spicy-offline.js?v=6.13.10"></script>
-  <script defer src="js/spicy-monopoly.js?v=6.13.10"></script>
-  <script defer src="js/spicy-lock.js?v=6.13.10"></script>
-  <script defer src="js/avg.js?v=6.13.10"></script>
-  <script defer src="js/terminal.js?v=6.13.10"></script>
-<link rel="stylesheet" href="css/time-page.css?v=6.13.10">
-<link rel="stylesheet" href="css/time-book.css?v=6.13.10">
-<script defer src="js/time.js?v=6.13.10"></script>
-<script defer src="js/time-page.js?v=6.13.10"></script>
-<script defer src="js/time-book.js?v=6.13.10"></script>
+  <link href="https://fonts.googleapis.cn/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <script defer src="js/bar-core.js?v=7.1.0"></script>
+  <script defer src="js/bar-ai.js?v=7.1.0"></script>
+  <script defer src="js/bar-pages.js?v=7.1.0"></script>
+  <script defer src="js/bar-games.js?v=7.1.0"></script>
+  <script defer src="js/bar-flight.js?v=7.1.0"></script>
+  <script defer src="js/candy-core.js?v=7.1.0"></script>
+  <script defer src="js/candy-ai.js?v=7.1.0"></script>
+  <script defer src="js/candy-pages.js?v=7.1.0"></script>
+  <script defer src="js/orig-games.js?v=7.1.0"></script>
+  <script defer src="js/wallet.js?v=7.1.0"></script>
+  <script defer src="js/x-post-composition.js?v=7.1.0"></script>
+  <script defer src="js/x-page.js?v=7.1.0"></script>
+  <script defer src="js/ig-page.js?v=7.1.0"></script>
+  <script defer src="js/ins-page.js?v=7.1.0"></script>
+  <script defer src="js/work.js?v=7.1.0"></script>
+  <script defer src="js/bank.js?v=7.1.0"></script>
+  <script defer src="js/imessage.js?v=7.1.0"></script>
+    <script defer src="js/relmap.js?v=7.1.0"></script>
+  <script defer src="js/relmap-v4-contract.js?v=7.1.0"></script>
+  <script defer src="js/relmap-v4-engine.js?v=7.1.0"></script>
+  <script defer src="js/relmap-v4-full-adapter.js?v=7.1.0"></script>
+<script defer src="relmap-v4-full/core.js?v=7.1.0"></script>
+<script defer src="js/relationship-garden-host.js?v=7.1.0"></script>
+<script defer src="js/relationship-context-router.js?v=7.1.0"></script>
+<script defer src="js/relationship-knowledge.js?v=7.1.0"></script>
+<script defer src="js/relationship-dynamics.js?v=7.1.0"></script>
+<script defer src="js/relationship-generation.js?v=7.1.0"></script>
+  <script defer src="js/relmap-v4-entry.js?v=7.1.0"></script>
+  <script defer src="js/force-graph.min.js?v=7.1.0"></script>
+  <script defer src="js/anime.min.js?v=7.1.0"></script>
+  <script defer src="js/memory-panel.js?v=7.1.0"></script>
+  <script defer src="js/wechat-login-modal.js?v=7.1.0"></script>
+  <script defer src="js/taobao.js?v=7.1.0"></script>
+  <script defer src="js/bookstore.js?v=7.1.0&story=1"></script>
+  <script defer src="js/yumyum.js?v=7.1.0"></script>
+  <script defer src="js/anywhere-door.js?v=7.1.0&story=1"></script>
+  <script defer src="js/game-hall.js?v=7.1.0"></script>
+  <script defer src="js/minigame-ai-bridge.js?v=7.1.0"></script>
+  <script defer src="js/imitator-td.js?v=7.1.0"></script>
+  <script defer src="js/tiaoxiang.js?v=7.1.0"></script>
+  <script defer src="js/rainholm-fish.js?v=7.1.0"></script>
+  <script defer src="js/game-hall-addon.js?v=7.1.0"></script>
+  <script defer src="js/pilulier.js?v=7.1.0"></script>
+  <script defer src="js/werewolf-game.js?v=7.1.0"></script>
+  <script defer src="js/spicy-ai-thinking.js?v=7.1.0"></script>
+  <script defer src="js/spicy-modals.js?v=7.1.0"></script>
+  <script defer src="js/spicy-invite.js?v=7.1.0"></script>
+  <script defer src="js/spicy-loading.js?v=7.1.0"></script>
+  <script defer src="js/spicy-assets.js?v=7.1.0"></script>
+  <script defer src="js/spicy-settlement.js?v=7.1.0"></script>
+  <script defer src="js/spicy-memory.js?v=7.1.0"></script>
+  <script defer src="js/spicy-task.js?v=7.1.0"></script>
+  <script defer src="js/spicy-data.js?v=7.1.0"></script>
+  <script defer src="js/spicy-offline.js?v=7.1.0"></script>
+  <script defer src="js/spicy-monopoly.js?v=7.1.0"></script>
+  <script defer src="js/spicy-lock.js?v=7.1.0"></script>
+  <script defer src="js/avg.js?v=7.1.0"></script>
+  <script defer src="js/terminal.js?v=7.1.0"></script>
+<link rel="stylesheet" href="css/time-page.css?v=7.1.0">
+<link rel="stylesheet" href="css/time-book.css?v=7.1.0">
+<script defer src="js/time.js?v=7.1.0"></script>
+<script defer src="js/time-page.js?v=7.1.0"></script>
+<script defer src="js/time-book.js?v=7.1.0"></script>
 
 </body>
 </html>
