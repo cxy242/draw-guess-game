@@ -5,5 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node scripts/check-project.cjs"
+  },
+  "optionalDependencies": {
+    "wanwan-app": "github:cxy242/draw-guess-game#1c38c93934d7914cc1edcd05a9d2b5d27334b9bc"
   }
 }
