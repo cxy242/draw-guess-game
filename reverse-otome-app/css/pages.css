@@ -676,3 +676,450 @@ dialog > p {
   object-fit: contain;
   animation: none;
 }
+
+/* Mood and the shared date journal */
+.feelBar,
+.feelEdit,
+.bookLink,
+.letterRow,
+.bond,
+.photoTitle,
+.feelButtons {
+  display: flex;
+  align-items: center;
+}
+.feelBar {
+  gap: 7px;
+  margin: 0 0 14px;
+  flex: none;
+}
+.feelEdit,
+.bookLink,
+.daily {
+  background: #fffaf5;
+  border: 1px solid #ead8d1;
+  color: #623e43;
+  border-radius: 15px;
+}
+.feelEdit {
+  padding: 3px 10px 3px 5px;
+  flex: 1;
+  gap: 7px;
+  text-align: left;
+}
+.feelEdit span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.feelEdit small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feelEdit svg {
+  width: 15px;
+  height: 15px;
+}
+.feelFace {
+  overflow: hidden;
+  position: relative;
+  height: 44px;
+  width: 46px;
+  display: block;
+  margin: auto;
+  flex: none;
+}
+.feelFace canvas {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  transform: translateX(-50%);
+}
+.bookLink {
+  position: relative;
+  font-size: 12px;
+  gap: 4px;
+  padding: 3px 10px 3px 6px;
+  height: 52px;
+  background: #f7e5e6;
+  font-weight: bold;
+}
+.bookLink i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: #bc4b57;
+}
+.feelList,
+.relicGrid,
+.cardTable {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.feelList button,
+.relicGrid button {
+  padding: 6px 0;
+  background: #faf6f1;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.feelList .chosenMood {
+  border-color: #b46d74;
+  background: #ffe6e4;
+}
+.feelForm label {
+  margin-top: 8px;
+}
+.feelForm textarea {
+  width: 100%;
+  resize: vertical;
+  background: #fffdf9;
+  font-size: 15px;
+}
+.feelForm small {
+  line-height: 1.7;
+}
+.feelButtons {
+  margin-top: 16px;
+  justify-content: space-between;
+  gap: 4px;
+}
+.feelButtons button,
+.responses button {
+  font-size: 13px;
+  min-height: 42px;
+  background: #f7eee8;
+  color: #613f4b;
+  font-weight: bold;
+  padding: 7px;
+}
+.feelButtons button:first-child {
+  background: none;
+  font-weight: 400;
+}
+button.rose,
+button.wide.rose,
+.responses button.rose,
+.feelButtons button.rose {
+  background: #843f53;
+  color: white;
+}
+.feelButtons .rose {
+  flex: 1;
+}
+.offerDate {
+  width: min(224px, 100%);
+  padding: 0 0 8px;
+  text-align: left;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #e9ddd6;
+  margin: -7px 0 12px;
+  color: #704353;
+  animation: openCard 0.4s both;
+}
+.offerDate span {
+  display: block;
+  padding: 7px 8px 0;
+  font-weight: 600;
+  font-size: 12px;
+}
+.offerDate canvas {
+  width: 100%;
+  height: 73px;
+  object-fit: cover;
+}
+.bond {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #9d4a61;
+  gap: 6px;
+}
+.bond + .tabs {
+  overflow: auto;
+  background: #f6efeb;
+}
+.bond + .tabs .active {
+  background: #814357;
+}
+.inviting,
+.scriptLine {
+  background: #fff5f1;
+  border-left: 3px solid #cf8b8f;
+  color: #64424a;
+  border-radius: 3px 10px 10px 3px;
+  padding: 11px 13px;
+  line-height: 1.7;
+  font-size: 13px;
+}
+.locations,
+.responses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 12px 0;
+}
+.locations button {
+  text-align: left;
+  padding: 0 0 10px;
+  border-radius: 12px;
+  border: 1px solid #ebdfdb;
+  position: relative;
+  overflow: hidden;
+}
+.locations canvas,
+.vignette canvas[data-scene] {
+  width: 100%;
+}
+.locations b,
+.locations small {
+  display: block;
+  padding: 0 7px;
+}
+.locations b {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.locations em,
+.photoTitle em {
+  background: #fbe4d0;
+  color: #853944;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-style: normal;
+}
+.locations em {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+}
+.vignette {
+  position: relative;
+  isolation: isolate;
+  border-radius: 12px;
+  overflow: hidden;
+  animation: openCard 0.45s both;
+}
+.vignette canvas[data-actor] {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 35.4% !important;
+  height: auto !important;
+  filter: drop-shadow(0 3px #502f493d);
+}
+.scriptLine {
+  margin-top: 12px;
+  animation: openCard 0.4s both;
+}
+.scriptLine p {
+  margin: 3px 0 0;
+}
+.scriptLine b {
+  color: #8b4257;
+}
+.relicGrid {
+  margin-bottom: 12px;
+}
+.relicGrid canvas,
+.letterRow canvas,
+.photoTitle canvas,
+.cardTable canvas {
+  width: 50px;
+  max-width: 100%;
+  margin: auto;
+}
+.relicGrid small {
+  font-size: 11px;
+}
+.sealed canvas {
+  filter: brightness(0) opacity(0.14);
+}
+.letterRow,
+.photoTitle {
+  gap: 10px;
+  font-size: 13px;
+  text-align: left;
+  color: #683848;
+  width: 100%;
+  padding: 6px 10px;
+}
+.letterRow span,
+.photoTitle span {
+  flex: 1;
+}
+.letterRow:disabled,
+.rose:disabled {
+  opacity: 0.52;
+}
+.letterRow:not(.daily) {
+  border-top: 1px dashed #efddd9;
+}
+.letterRow.daily {
+  margin: 12px 0;
+}
+.stationery {
+  background: repeating-linear-gradient(transparent 0 29px, #efdfce 29px 30px), #fff9ed;
+  color: #634644;
+  padding: 30px 20px;
+  font: 16px/30px var(--serif);
+  animation: unfold 0.48s both;
+  transform-origin: 50% 0;
+}
+.stationery p {
+  margin: 0;
+  min-height: 150px;
+}
+.stationery div {
+  text-align: right;
+}
+.stationery canvas {
+  width: 60px;
+  float: right;
+  animation: stamp 0.6s both;
+}
+.photoPaper {
+  background: #fffdfa;
+  box-shadow: 0 3px 15px #6739441e;
+  padding: 9px 9px 0;
+  border: 1px solid #eee3d7;
+  animation: openCard 0.4s both;
+}
+.photoPaper .vignette {
+  border-radius: 0;
+}
+.photoTitle {
+  padding: 6px 0;
+}
+.photoTitle canvas {
+  animation: stamp 0.7s both;
+}
+.matchIntro {
+  text-align: center;
+  padding: 22px 0;
+}
+.matchIntro canvas[data-art] {
+  width: 108px;
+}
+.matchIntro button {
+  margin-top: 20px;
+}
+.cardTable button {
+  aspect-ratio: 3/4;
+  background: repeating-linear-gradient(45deg, #984e69 0 5px, #9e5873 5px 10px);
+  border: 4px double #f3ccc0;
+  border-radius: 12px;
+  box-shadow: 0 3px #633749;
+  padding: 3px;
+}
+.cardTable i {
+  font: 26px Georgia;
+  color: #ffe5cf;
+}
+.cardTable button.turned {
+  animation: turnOver 0.3s both;
+  background: #fff6ea;
+}
+.cardTable button.hit {
+  background: #e7f3df;
+  border-color: #96b390;
+  box-shadow: 0 3px #759488;
+}
+.cardTable .hit canvas {
+  animation: stamp 0.36s both;
+}
+.cardTable + .wide {
+  margin-top: 20px;
+}
+.bonus {
+  color: #944660;
+  text-align: center;
+  font-weight: bold;
+}
+@keyframes openCard {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.65) rotate(-16deg);
+  }
+  65% {
+    transform: scale(0.9) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0.1;
+    transform: perspective(600px) rotateX(-55deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes turnOver {
+  from {
+    transform: perspective(300px) rotateY(85deg);
+  }
+  to {
+    transform: perspective(300px) rotateY(0);
+  }
+}
+@media (max-width: 360px) {
+  .feelBar {
+    gap: 4px;
+  }
+  .feelEdit {
+    gap: 3px;
+  }
+  .bookLink {
+    padding-inline: 4px;
+  }
+  .bookLink canvas {
+    width: 30px;
+  }
+  .feelButtons button {
+    font-size: 12px;
+  }
+  .cardTable {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .cardTable button {
+    aspect-ratio: 1;
+  }
+}
+.photoPaper {
+  position: relative;
+}
+.photoPose {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  min-height: 32px;
+  color: #fffaf4;
+  background: #301927bf;
+  border: 1px solid #ffe9d699;
+  font-size: 11px;
+}
+.photoPose:active {
+  background: #442238;
+}

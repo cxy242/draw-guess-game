@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import * as S from '../reverse-otome-app/js/store.js'
-import { parseReply, ask, snapshot } from '../reverse-otome-app/js/aiBridge.js'
+import { parseReply, ask, snapshot, prelude, suggestedDate } from '../reverse-otome-app/js/aiBridge.js'
 import { normalizeGrid, derivePixelRamp } from '../reverse-otome-app/js/pixelEngine.js'
 import { hairs, baseBodyNude, baseUnderwear, expressions } from '../reverse-otome-app/js/baseAssets.js'
 import { outfits } from '../reverse-otome-app/js/outfitsData.js'
 
 import {
   art,
+  dates,
+  souvenirs,
   pets,
   decorations,
   faceNames,
@@ -73,6 +75,9 @@ globalThis.window = {
 // Old V2 saves retain user placements and purchased clothing when the new collection is added.
 const old = S.defaults('旧存档')
 delete old.room.heldPet
+delete old.story
+delete old.character.mood
+delete old.character.moodNew
 old.room.placedItems = [{ key: 'cat', x: 28, y: 85, flip: true }]
 old.room.unlockedItems = ['cat']
 old.character.action = '撸猫'
@@ -86,6 +91,63 @@ assert([...pets, ...decorations].every((k) => upgraded.room.unlockedItems.includ
 assert(S.owned(upgraded, outfits[1].id))
 assert(outfits.slice(13).every((o) => S.owned(upgraded, o.id) && o.rarity === '赠礼'))
 assert(!S.owned(upgraded, outfits[11].id))
+assert.equal(upgraded.character.mood, '')
+assert.equal(S.affection(upgraded), 0)
+const journal = S.createStore('journal', '甲', () => true)
+journal.update((x) => {
+  S.setMood(x, '  今天挺累的  ')
+  assert.equal(x.character.mood, '今天挺累的')
+  assert.equal(suggestedDate(x), 2)
+  assert.throws(() => S.setMood(x, '啊'.repeat(161)))
+  assert.equal(S.checkIn(x, 'mail'), true)
+  assert.equal(S.checkIn(x, 'mail'), false)
+  assert.equal(S.checkIn(x, 'pairs', 9), true)
+  assert.equal(S.checkIn(x, 'pairs', 7), false)
+  assert.equal(x.story.best, 7)
+  assert.equal(S.affection(x), 3)
+  assert.equal(dates.length, 4)
+  assert.equal(souvenirs.length, 16)
+  for (let i = 0; i < 16; i++) {
+    const key = 'token' + i
+    assert(!x.room.unlockedItems.includes(key))
+    assert.equal(art[key].length, 36)
+    assert(art[key].every((row) => row.length === 36 && [...row].every((k) => k === '.' || paletteRoom[k])))
+    assert.equal(furniture[key][0], souvenirs[i].name)
+    for (let j = 0; j < 2; j++) {
+      S.startDate(x, Math.floor(i / 4))
+      assert.equal(S.chooseDate(x, Math.floor(i / 2) % 2), null)
+      assert.deepEqual(S.chooseDate(x, i % 2), { index: i, fresh: j === 0 })
+      assert.throws(() => S.chooseDate(x, 0))
+    }
+    S.place(x, key)
+  }
+  assert.equal(x.story.album.length, 16)
+  assert.equal(x.memory.entries.length, 16)
+  assert.equal(S.affection(x), 83)
+  S.startDate(x, 1)
+  S.chooseDate(x, 0)
+})
+const restored = S.createStore('journal', '甲', () => true).get()
+assert.equal(restored.story.route, 1)
+assert.equal(restored.story.branch, 0)
+assert.equal(restored.character.mood, '今天挺累的')
+assert.equal(restored.story.album.length, 16)
+assert.equal(S.affection(upgraded), 0)
+const invalid = structuredClone(restored)
+invalid.story.album[0].index = 99
+assert.throws(() => journal.restore(JSON.stringify(invalid)))
+const blank = S.defaults()
+blank.memory.enabled = false
+S.startDate(blank, 0)
+S.chooseDate(blank, 0)
+S.chooseDate(blank, 0)
+assert.equal(blank.memory.entries.length, 0)
+S.setMood(blank, '我想安静一会儿')
+assert.match((await ask(blank, '', '', undefined, true)).text, /安静/)
+S.setMood(blank, '')
+assert(!prelude(blank, '', []).includes('我想安静'))
+assert(!prelude(blank, '', []).includes(souvenirs[0].name))
+
 const store = S.createStore('a', '甲', () => live)
 store.update((s) => {
   S.visit(s)
@@ -127,6 +189,35 @@ globalThis.fetch = async (url, opts) => {
     json: async () => ({ choices: [{ message: { content: '好的[PAY|68|温柔灰荷叶|给你]' } }] }),
   }
 }
+const captured = structuredClone(s)
+S.setMood(captured, '很想念凌晨的星星')
+const original = globalThis.fetch
+for (const mode of ['api', 'phone']) {
+  captured.gm.apiConfig = {
+    ...captured.gm.apiConfig,
+    mode,
+    baseUrl: 'https://example.invalid/v1',
+    model: 'test',
+  }
+  globalThis.fetch = async (url, opts) => {
+    const { messages } = JSON.parse(opts.body)
+    assert.equal(messages[0].role, 'system')
+    assert.match(messages[0].content, /^这是反转乙游/)
+    assert.match(messages[0].content, /用户是乙游中的可攻略角色/)
+    assert.match(messages[0].content, /很想念凌晨的星星/)
+    assert.match(messages.at(-1).content, /没有操作卡/)
+    assert.doesNotMatch(messages.at(-1).content, /PAY/)
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: '我在。[PAY|68|温柔灰荷叶|误触]' } }] }),
+    }
+  }
+  const reaction = await ask(captured, '玩家档案信息', 'test', undefined, true)
+  assert.equal(reaction.text, '我在。')
+  assert.equal(reaction.value, null)
+}
+globalThis.fetch = original
+
 const answer = await ask(s, '玩家档案信息', '')
 assert.equal(answer.value, '给你')
 assert(S.settle(s, 'one', answer.value))
@@ -154,4 +245,6 @@ assert.equal(JSON.stringify(s), rolled)
 assert.equal(s.player.totalSpent, 504)
 s.memory.entries.forEach((e) => (e.status = 'archived'))
 assert.equal(S.recall(s.memory, '薄荷糖').length, 0)
-console.log('PASS 反转乙游素材、独立存档、记忆召回、单轮指令、重复确认、保底与账单')
+console.log(
+  'PASS 反转乙游心情与身份、约会收藏、每日奖励、素材、独立存档、记忆召回、单轮指令、重复确认、保底与账单',
+)

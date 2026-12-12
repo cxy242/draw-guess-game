@@ -245,6 +245,7 @@ function hand(ctx, [x, y], side, pose, beat) {
   ctx.restore()
 }
 const twoHands = [
+  '纪念物',
   '行礼',
   '托腮',
   '比心',
@@ -417,6 +418,10 @@ export function actorRenderer(
         case '收礼':
           hold(44, 55 - 5 * lift, 10)
           prop = ['present', 44, 49 - 5 * lift, 23]
+          break
+        case '纪念物':
+          hold(44, 56 - 6 * lift, 9)
+          prop = [toy, 44, 50 - 6 * lift, 25]
           break
         case '抱玩偶':
           hold(44, 54 - lift * 2, 8)
@@ -730,5 +735,231 @@ export function machineRenderer(canvas, rarity) {
           4,
         )
       }
+  }
+}
+
+// Pixel postcard backgrounds use a fixed 192 × 120 canvas, independent of the paper frame.
+export function scenery(canvas, scene) {
+  canvas.width = 192
+  canvas.height = 120
+  const ctx = canvas.getContext('2d')
+  const rect = (x, y, w, h, ink) => {
+    ctx.fillStyle = ink
+    ctx.fillRect(Math.round(x), Math.round(y), w, h)
+  }
+  const dot = (x, y, r, color) => {
+    for (let j = -r; j <= r; j++) {
+      const n = Math.round(Math.sqrt(r * r - j * j))
+      rect(x - n, y + j, n * 2 + 1, 1, color)
+    }
+  }
+  const ray = (x, y, u, v, color, width = 1) => {
+    const steps = Math.max(1, Math.abs(x - u), Math.abs(y - v))
+    for (let i = 0; i <= steps; i++)
+      rect(x + ((u - x) * i) / steps, y + ((v - y) * i) / steps, width, width, color)
+  }
+  const shade = (y, h, a, b) => {
+    const g = ctx.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, a)
+    g.addColorStop(1, b)
+    rect(0, y, 192, h, g)
+  }
+  const fraction = (i) => ((i * 2363 + 91) % 997) / 997
+  const ink = ['#51394a', '#6f3c55', '#302c53', '#272143'][scene],
+    light = '#fff6c6'
+  const sky = [
+    ['#6389a3', '#ffcfad'],
+    ['#9d78bb', '#ffbb88'],
+    ['#534788', '#ffa9ae'],
+    ['#25204e', '#9674ce'],
+  ][scene]
+  shade(0, 85, ...sky)
+  function sparkle(x, y, c) {
+    rect(x - 1, y, 3, 1, c)
+    rect(x, y - 2, 1, 5, c)
+  }
+  function railing(y) {
+    rect(0, y, 192, 3, ink)
+    rect(0, y, 192, 1, '#ffd8a0')
+    for (let i = 5; i < 192; i += 14) {
+      rect(i, y - 1, 3, 90 - y, ink)
+      rect(i, y - 2, 2, 1, light)
+    }
+  }
+  if (scene > 1) {
+    for (let i = 0; i < 86; i++)
+      rect(fraction(i) * 192, fraction(i * i + 7) * 59, 1, 1, i % 3 ? '#e8d5ff' : '#fff78a')
+    dot(148, 24, 12, light)
+    dot(143, 20, 11, scene === 2 ? '#855d92' : '#463777')
+    for (let i = 0; i < 6; i++) sparkle(12 + i * 31, 12 + fraction(i) * 23, light)
+  } else {
+    for (let i = 0; i < 17; i++) {
+      let x = fraction(i + 4) * 180,
+        y = 9 + fraction(i * 7) * 39
+      rect(x, y, 17, 2, '#ffdec487')
+      rect(x + 6, y - 2, 15, 2, '#ffedd781')
+    }
+  }
+  if (scene === 0) {
+    for (let x = 0; x < 192; x += 11) {
+      const y = 34 + fraction(x) * 34
+      rect(x, y, 12, 86, '#5f6780')
+      rect(x, y - 2, 9, 2, '#524b6a')
+      for (let i = 0; i < 5; i++) rect(x + 3, y + 4 + i * 5, 3, 2, i % 2 ? '#ffcf93' : '#ffc397')
+    }
+    rect(0, 74, 192, 46, '#874e51')
+    for (let y = 75; y < 120; y += 8) {
+      rect(0, y, 192, 1, '#dc8f70')
+      rect(0, y + 1, 192, 1, ink)
+    }
+    for (const x of [0, 37, 76, 115, 154, 188]) {
+      rect(x, 0, 5, 76, ink)
+      rect(x, 0, 1, 76, '#c07763')
+    }
+    rect(0, 20, 192, 4, ink)
+    for (let i = 0; i < 15; i++) {
+      rect(i * 14, 0, 14, 8, i % 2 ? '#c85865' : '#ffe1ae')
+      dot(i * 14 + 6, 7, 6, i % 2 ? '#de7676' : '#fff0cb')
+    }
+    rect(0, 71, 192, 4, ink)
+    rect(0, 71, 192, 1, '#ffcd87')
+    for (let i = 0; i < 7; i++) {
+      const x = i * 5 + 4,
+        h = 11 + Math.floor(fraction(i) * 14)
+      rect(x, 71 - h, 5, h, ['#935459', '#425966', '#d4ae78'][i % 3])
+      rect(x + 1, 74 - h, 3, 2, '#fdd497')
+    }
+    rect(160, 54, 21, 16, '#cc6957')
+    rect(158, 53, 25, 4, '#ffe3a1')
+    for (let i = 0; i < 10; i++) {
+      const x = 158 + fraction(i) * 23,
+        y = 36 + fraction(i * i) * 16
+      ray(170, 55, x, y, '#3e6b62')
+      dot(x, y, 4, i % 2 ? '#508175' : '#9fbd83')
+    }
+    for (const x of [53, 138]) {
+      rect(x, 0, 1, 32, ink)
+      dot(x, 32, 4, '#ffeba0')
+      for (let i = 0; i < 7; i++) rect(x - i, 23 + i, i * 2 + 1, 2, '#593a49')
+      rect(x - 8, 30, 17, 2, '#ffbe79')
+    }
+  } else if (scene === 1) {
+    dot(55, 51, 18, '#ffc58d')
+    dot(55, 51, 14, light)
+    for (let i = 0; i < 5; i++) rect(30 + i * 3, 45 + i * 4, 38, 1, '#ffd2a1')
+    shade(61, 30, '#c27199', '#694f89')
+    for (let i = 0; i < 55; i++) rect(fraction(i) * 192, 62 + fraction(i * i) * 24, 3 + (i % 8), 1, '#f39697')
+    for (let y = 62; y < 86; y += 2) rect(42 + fraction(y) * 10, y, 12 + (y % 9), 1, '#ffdd96')
+    for (let i = 0; i < 6; i++) dot(150 + i * 8, 66, 7 + (i % 3), ink)
+    for (let j = 0; j < 31; j++)
+      rect(
+        160 - Math.floor(j / 10),
+        31 + j,
+        8 + Math.floor(j / 10) * 2,
+        1,
+        Math.floor(j / 7) % 2 ? '#b74b61' : '#fff1d9',
+      )
+    rect(159, 25, 10, 7, ink)
+    rect(161, 26, 6, 5, light)
+    for (let i = 0; i < 7; i++) rect(164 - i, 18 + i, i * 2 + 1, 1, '#974057')
+    rect(0, 90, 192, 31, '#ad6064')
+    railing(72)
+    for (let i = 0; i < 5; i++) {
+      rect(0, 90 + i * 7, 192, 1, ink)
+      rect(0, 91 + i * 7, 192, 1, '#f5b080')
+    }
+    ray(0, 8, 192, 26, ink)
+    rect(19, 0, 4, 90, ink)
+    rect(10, 13, 20, 3, ink)
+    rect(11, 33, 20, 14, '#773553')
+    rect(13, 35, 16, 10, '#ffdfad')
+    ray(16, 40, 27, 40, ink)
+    ray(24, 37, 27, 40, ink)
+    ray(24, 43, 27, 40, ink)
+  } else {
+    for (let i = 0; i < 192; i++)
+      rect(i, 62 + Math.sin(i / 18) * 6 + Math.cos(i / 8) * 4, 1, 55, scene === 2 ? '#51447d' : '#655090')
+    for (let i = 0; i < 192; i++) rect(i, 76 + Math.sin(i / 14) * 5, 1, 48, ink)
+    if (scene === 2) {
+      for (let i = 0; i < 70; i++)
+        dot(fraction(i) * 192, 82 + fraction(i * 7) * 32, 7, i % 2 ? '#316568' : '#284561')
+      for (let y = 77; y < 120; y++) {
+        let w = Math.floor((y - 70) * 1.2)
+        rect(96 - w, y, 2 * w, 1, y % 7 ? '#856a93' : '#c392a7')
+      }
+      for (const x of [27, 163]) {
+        rect(x, 17, 4, 75, ink)
+        rect(x - 3, 86, 10, 6, ink)
+        rect(x - 6, 41, 16, 19, '#482a55')
+        rect(x - 4, 43, 12, 13, '#ffbe68')
+        rect(x - 1, 45, 6, 9, light)
+        for (let i = 0; i < 10; i++) rect(x + 2 - i, 32 + i, i * 2 + 1, 1, ink)
+      }
+      for (let i = 0; i < 52; i++) {
+        let x = fraction(i) * 192,
+          h = 12 + Math.floor(fraction(i * 5) * 16)
+        dot(x, 2, 9, '#313d65')
+        for (let j = 8; j < h; j += 3)
+          dot(x + Math.sin(j), j, j > h - 5 ? 1 : 2, ['#8f64ae', '#da86b6', '#ae74b6'][i % 3])
+      }
+      for (let i = 0; i < 61; i++) {
+        let x = fraction(i) * 192,
+          y = 84 + fraction(i * 3) * 33
+        if (Math.abs(x - 96) > 48) {
+          dot(x, y, 2, i % 2 ? '#fc91ae' : '#bf8fcc')
+          rect(x, y, 1, 1, light)
+        }
+      }
+    } else {
+      for (let i = 0; i < 50; i++) rect(fraction(i) * 192, 70 + fraction(i * 5) * 14, 2, 1, light)
+      rect(0, 86, 192, 34, '#605381')
+      railing(71)
+      for (let j = 0; j < 6; j++) rect(0, 86 + j * 6, 192, 1, '#443760')
+      for (let i = -1; i < 2; i++) ray(44, 61, 44 + i * 12, 92, ink, 3)
+      ray(26, 62, 54, 45, ink, 11)
+      ray(27, 63, 55, 46, '#baa4cc', 7)
+      ray(53, 44, 61, 55, ink, 4)
+      ray(22, 67, 29, 63, ink, 4)
+      ray(31, 58, 36, 65, '#e6a978', 3)
+      const stars = [
+        [11, 15],
+        [24, 27],
+        [34, 21],
+        [52, 28],
+        [67, 11],
+      ]
+      stars.forEach(([x, y], i) => {
+        if (i) ray(...stars[i - 1], x, y, '#a69ccb')
+        sparkle(x, y, light)
+      })
+    }
+  }
+  const bg = ctx.getImageData(0, 0, 192, 120)
+  return (ms) => {
+    ctx.putImageData(bg, 0, 0)
+    if (scene === 0) {
+      for (let i = 0; i < 48; i++) {
+        const y = 15 + Math.floor((fraction(i) * 59 + ms / 29) % 51),
+          x = 4 + Math.floor(fraction(i * 17) * 179)
+        if (x % 39 > 7) ray(x, y, x - 1, y + 4, '#ebfbff88')
+      }
+    } else if (scene === 1) {
+      for (let i = 0; i < 4; i++) {
+        const x = 200 - ((i * 15 + ms / 99) % 220),
+          y = 26 + 4 * Math.sin(ms / 600 + i)
+        ray(x, y, x + 3, y + 1, ink)
+        ray(x + 3, y + 1, x + 6, y, ink)
+      }
+    } else if (scene === 2) {
+      for (let i = 0; i < 22; i++) {
+        const x = fraction(i) * 192 + Math.cos(ms / 930 + i) * 6,
+          y = fraction(i * 8) * 52 + 36 + Math.sin(ms / 811 + i) * 6
+        dot(x, y, 2, '#ffdc6644')
+        rect(x, y, 1, 1, light)
+      }
+    } else {
+      const x = 175 - (ms % 4300) / 11
+      if (x > 74) ray(x, 60 - x / 3, x + 14, 55 - x / 3, light)
+    }
   }
 }

@@ -9,18 +9,24 @@ import {
   foods,
   toys,
   poolCosts,
+  dates,
+  souvenirs,
+  moods,
+  dailyMail,
+  loveLetters,
 } from './roomData.js'
 import {
   paint,
   drawDoll,
   actorRenderer,
   machineRenderer,
+  scenery,
   derivePixelRamp,
   toHSL,
   hexColor,
   normalizeGrid,
 } from './pixelEngine.js'
-import { ask, night } from './aiBridge.js'
+import { ask, night, moodIndex, suggestedDate } from './aiBridge.js'
 
 const $ = (sel) => document.querySelector(sel)
 const esc = (x) =>
@@ -332,7 +338,15 @@ async function startSession() {
   }
   store = next
   buddy = match
-  persona = buddy.persona + '\n屏幕里的用户：' + account.name + '\n' + account.persona
+  persona =
+    '屏幕外玩家（匹配的角色档案）：' +
+    buddy.name +
+    ' ' +
+    buddy.persona +
+    '\n乙游内可攻略角色（用户档案）：' +
+    account.name +
+    '\n' +
+    account.persona
   secret = ''
   draft = ''
   craft = []
@@ -489,19 +503,35 @@ function feedback(task) {
   draw(el)
   setTimeout(() => el.remove(), 2100)
 }
+const scenePreviews = new Map()
 function draw(root) {
+  root.querySelectorAll('[data-scene]').forEach((el) => {
+    const index = +el.dataset.scene
+    if (el.closest('.vignette')) return play(el, scenery(el, index), 14)
+    if (!scenePreviews.has(index)) {
+      const preview = document.createElement('canvas')
+      scenery(preview, index)(1200)
+      scenePreviews.set(index, preview)
+    }
+    const preview = scenePreviews.get(index)
+    el.width = preview.width
+    el.height = preview.height
+    el.getContext('2d').drawImage(preview, 0, 0)
+  })
+
   root
     .querySelectorAll('[data-machine]')
     .forEach((el) => play(el, machineRenderer(el, rolling ? bestResult().rarity : null), rolling ? 60 : 12))
   root.querySelectorAll('[data-actor]').forEach((el) => {
     const action = el.dataset.actor
-    const suit = el.dataset.look === 'plain' ? null : find(all, el.dataset.look || c.currentOutfitId)
-    const paintFrame = actorRenderer(el, c, find(hairList, c.currentHairId), suit, {
+    const look = el.dataset.photo ? s.story.album.find((card) => card.index === +el.dataset.photo) : c
+    const suit = el.dataset.look === 'plain' ? null : find(all, el.dataset.look || look.currentOutfitId)
+    const paintFrame = actorRenderer(el, look, find(hairList, look.currentHairId), suit, {
       action,
       scale: +el.dataset.size,
       pet: r.heldPet,
       food: r.tableSnack?.id,
-      toy: r.heldToy,
+      toy: el.dataset.token || r.heldToy,
       enter: root !== dialog || el.closest('.zoom'),
     })
     play(
@@ -731,12 +761,435 @@ function ticket(m) {
     '</article>'
   )
 }
+function moodStrip() {
+  const mood = moods[moodIndex(c.mood)]
+  const face = mood?.[1] || 'default'
+  const unread = !s.story.mail.includes(S.day(now()))
+  return (
+    '<div class="feelBar">' +
+    btn(
+      'mood',
+      '<span class="feelFace"><canvas data-face="' +
+        face +
+        '" data-scale="2.3"></canvas></span><span><b>我的心情</b><small>' +
+        esc(c.mood || '写下此刻的感受') +
+        '</small></span>' +
+        icon('edit'),
+      'feelEdit',
+    ) +
+    btn('journal', pic('token1') + '心动手账' + (unread ? '<i></i>' : ''), 'bookLink') +
+    '</div>'
+  )
+}
+function editMood() {
+  modal(
+    '我的心情',
+    '<div class="feelList">' +
+      moods
+        .map(([title, face], i) =>
+          btn(
+            'feel:' + i,
+            '<span class="feelFace"><canvas data-face="' +
+              face +
+              '" data-scale="2.5"></canvas></span>' +
+              title,
+            c.mood === title ? 'chosenMood' : '',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      '<form data-f="mood" class="feelForm"><label for="moodText">此刻的我 <small id="moodCount">' +
+      c.mood.length +
+      ' / 160</small></label><textarea maxlength="160" rows="3" name="feeling" id="moodText" placeholder="也可以自己写，比如今天很累，只想安静地被陪着。">' +
+      esc(c.mood) +
+      '</textarea>' +
+      '<small>保存后，' +
+      esc(p.nickname) +
+      ' 会在下次回复时看到。心情会保留到你修改或清空，只在这段关系里生效。</small>' +
+      '<div class="feelButtons">' +
+      btn('clearMood', '清空') +
+      '<button type="submit">仅保存</button><button class="rose" type="submit" value="react" ' +
+      (busy ? 'disabled' : '') +
+      '>让他现在回应</button></div></form>',
+  )
+}
+function saveMood(value, react) {
+  if (react && (!value || busy)) throw Error(busy ? '请等他回复后再试' : '先写下你的心情吧')
+  update((x) => S.setMood(x, value))
+  dialog.close()
+  if (react) {
+    if (page !== 'chat') go('chat')
+    return send('', null, true)
+  }
+  toast(value ? '心情已保存，他下次回复时会看到' : '心情已清空')
+}
+function sceneArt(index) {
+  return '<canvas data-scene="' + index + '"></canvas>'
+}
+function journal(tab = '约会') {
+  const a = s.story,
+    level = S.affection(s),
+    next = loveLetters.find(([n]) => n > level)
+  const tabs = ['约会', '收藏', '信箱', '翻牌']
+  const status =
+    '<div class="bond"><b>♡ 心动值 ' +
+    level +
+    '</b><small>' +
+    (next ? '再攒 ' + (next[0] - level) + ' 点解锁来信' : '已解锁全部来信') +
+    '</small></div>'
+  let content = ''
+  if (tab === '约会') {
+    const rec = suggestedDate(s)
+    const current =
+      a.route >= 0 ? btn('resume', '继续上次的约会 · ' + dates[a.route].name + ' ›', 'wide rose') : ''
+    content =
+      current +
+      '<p class="inviting">' +
+      esc(p.nickname) +
+      '　“' +
+      dates[rec].invite +
+      '”</p><div class="locations">' +
+      dates
+        .map((date, i) =>
+          btn(
+            'outing:' + i,
+            sceneArt(i) +
+              '<b>' +
+              date.name +
+              '</b><small>' +
+              date.place +
+              '　' +
+              a.album.filter((x) => Math.floor(x.index / 4) === i).length +
+              ' / 4</small>' +
+              (i === rec ? '<em>为你推荐</em>' : ''),
+          ),
+        )
+        .join('') +
+      '</div><small>选一个地点，和屏幕外的他赴约。每个新结局解锁一张纪念照、一个摆件和 5 点心动值。</small>'
+  } else if (tab === '收藏') {
+    content =
+      '<p class="inviting">约会纪念物　' +
+      a.album.length +
+      ' / 16</p><div class="relicGrid">' +
+      souvenirs
+        .map((item, i) => {
+          const seen = a.album.some((card) => card.index === i)
+          return btn(
+            seen ? 'postcard:' + i : 'outing:' + item.scene,
+            pic('token' + i) + '<small>' + (seen ? item.name : dates[item.scene].place) + '</small>',
+            seen ? '' : 'sealed',
+          )
+        })
+        .join('') +
+      '</div><small>点亮的纪念物可回看、保存图片或摆进小窝。点击剪影可前往对应地点。</small>'
+  } else if (tab === '信箱') {
+    const today = S.day(now()),
+      opened = a.mail.includes(today)
+    content =
+      btn(
+        'mail:' + today,
+        pic('token1') +
+          '<span><b>今日来信</b><small>' +
+          (opened ? '今天已拆开 · 再读一次' : '拆信获得 1 点心动值') +
+          '</small></span>›',
+        'letterRow daily',
+      ) +
+      '<h3>写给你的信</h3>' +
+      loveLetters
+        .map(([n, title], i) =>
+          btn(
+            'letter:' + i,
+            pic('token' + [0, 10, 12, 15][i]) +
+              '<span>' +
+              title +
+              '</span><small>' +
+              (n > level ? '♡ ' + n + ' 解锁' : '阅读 ›') +
+              '</small>',
+            'letterRow',
+            n > level ? 'disabled' : '',
+          ),
+        )
+        .join('') +
+      (a.mail.some((d) => d !== today)
+        ? '<h3>往日信件</h3>' +
+          a.mail
+            .filter((d) => d !== today)
+            .slice()
+            .reverse()
+            .map((d) =>
+              btn(
+                'mail:' + d,
+                '第 ' +
+                  (a.mail.indexOf(d) + 1) +
+                  ' 封 · ' +
+                  new Date(d * 86400000).toISOString().slice(0, 10) +
+                  ' ›',
+                'wide',
+              ),
+            )
+            .join('')
+        : '')
+  } else {
+    content =
+      '<div class="matchIntro">' +
+      pic('token15') +
+      '<h2>心有灵犀</h2><p>翻开两张相同的纪念物，找齐六对。</p><small>最佳纪录　' +
+      (a.best ? a.best + ' 步' : '等待挑战') +
+      '　·　' +
+      (a.pairs.includes(S.day(now())) ? '今日奖励已领' : '每天首次完成 +2 心动值') +
+      '</small>' +
+      btn('pairs', '开始翻牌', 'wide rose') +
+      '</div>'
+  }
+  modal('心动手账', status + choices(tabs, tabs, tab, 'journal') + content)
+}
+function mailbox(n, special) {
+  const a = s.story
+  if (special && (!loveLetters[n] || S.affection(s) < loveLetters[n][0])) return
+  let gained = false
+  if (!special && !a.mail.includes(n)) {
+    if (n !== S.day(now())) return journal('信箱')
+    update((x) => {
+      gained = S.checkIn(x, 'mail')
+    })
+  }
+  const [, title, body] = special
+    ? loveLetters[n]
+    : [0, '写给屏幕里的你', dailyMail[((n % dailyMail.length) + dailyMail.length) % dailyMail.length]]
+  modal(
+    title,
+    '<div class="stationery">' +
+      pic('token1') +
+      '<b>给 ' +
+      esc(account.name) +
+      '</b><p>' +
+      body +
+      '</p><div>—— ' +
+      esc(p.nickname) +
+      '</div></div>' +
+      (gained ? '<p class="bonus">心动值 +1</p>' : '') +
+      btn('journal:信箱', '回到信箱', 'wide'),
+  )
+}
+function goDate(route, override = false) {
+  const a = s.story
+  if (a.route === route) return dateView()
+  if (a.route >= 0 && !override)
+    return modal(
+      '还有一场未结束的约会',
+      '<p>去新的地点会放弃「' +
+        dates[a.route].name +
+        '」的进度。</p>' +
+        row(btn('resume', '继续上次'), btn('restart:' + route, '开始新约会', 'rose')),
+    )
+  update((x) => S.startDate(x, route))
+  dateView()
+}
+function vignette(scene, action, card, token = '') {
+  return (
+    '<div class="vignette">' +
+    sceneArt(scene) +
+    '<canvas data-actor="' +
+    action +
+    '" data-size="3" data-token="' +
+    token +
+    '" ' +
+    (card ? 'data-photo="' + card.index + '"' : '') +
+    '></canvas></div>'
+  )
+}
+function dateView() {
+  const { route, branch } = s.story,
+    date = dates[route]
+  if (!date) return journal()
+  const path = date.paths[branch]
+  const list = path ? path.slice(2) : date.paths
+  modal(
+    date.name,
+    vignette(route, path ? ['托腮', '害羞'][branch] : date.action) +
+      '<div class="scriptLine"><b>' +
+      esc(p.nickname) +
+      '</b><p>' +
+      (path ? path[1] : date.intro) +
+      '</p></div>' +
+      '<div class="responses">' +
+      list.map(([name], i) => btn('answer:' + i, name + ' ›')).join('') +
+      '</div>' +
+      btn('journal', '稍后继续', 'wide'),
+  )
+}
+function chooseAnswer(i) {
+  let result
+  update((x) => {
+    result = S.chooseDate(x, i)
+  })
+  if (result) postcard(result.index, result.fresh, true)
+  else dateView()
+}
+function postcard(i, fresh = false, live = false, hold = false) {
+  const card = s.story.album.find((x) => x.index === i)
+  if (!card) return journal('收藏')
+  const item = souvenirs[i],
+    date = dates[item.scene]
+  modal(
+    date.name,
+    '<div class="photoPaper">' +
+      vignette(item.scene, hold ? '纪念物' : item.action, live ? null : card, hold ? 'token' + i : '') +
+      btn(
+        'photoPose:' + i + '-' + Number(fresh) + '-' + Number(live) + '-' + Number(!hold),
+        hold ? '原动作' : '捧起纪念物',
+        'photoPose',
+      ) +
+      '<div class="photoTitle">' +
+      pic('token' + i) +
+      '<span><b>' +
+      item.name +
+      '</b><small>' +
+      (live ? '这次约会' : '初次收集') +
+      '　' +
+      fmt(live ? now() : card.ts) +
+      '</small></span>' +
+      (fresh ? '<em>♡ +5</em>' : '') +
+      '</div></div>' +
+      '<div class="scriptLine"><small>' +
+      item.first +
+      '　›　' +
+      item.choice +
+      '</small><p>' +
+      esc(p.nickname) +
+      '　“' +
+      item.line +
+      '”</p></div>' +
+      '<div class="responses">' +
+      btn('display:' + i, '摆进小窝') +
+      btn('savePhoto:' + i, '保存图片') +
+      btn('journal:收藏', '回到收藏') +
+      btn('shareDate:' + i, '和他聊聊', 'rose', busy ? 'disabled' : '') +
+      '</div>',
+  )
+}
+function savePhoto(index) {
+  const item = souvenirs[index]
+  const photo = document.createElement('canvas')
+  photo.width = 960
+  photo.height = 726
+  const ctx = photo.getContext('2d')
+  ctx.imageSmoothingEnabled = false
+  ctx.fillStyle = '#fff8ec'
+  ctx.fillRect(0, 0, 960, 726)
+  const box = $('.photoPaper .vignette')
+  const bg = box.querySelector('[data-scene]'),
+    person = box.querySelector('[data-actor]')
+  ctx.drawImage(bg, 0, 0, 960, 600)
+  ctx.drawImage(person, 310, 42, 340, 525)
+  ctx.drawImage($('.photoTitle canvas'), 26, 610, 100, 100)
+  ctx.fillStyle = '#54424d'
+  ctx.font = 'bold 36px sans-serif'
+  ctx.fillText(dates[item.scene].name, 146, 660)
+  ctx.font = '24px sans-serif'
+  ctx.fillText($('.photoTitle small').textContent, 146, 699)
+  ctx.textAlign = 'right'
+  ctx.fillText(item.name, 920, 682)
+  const link = document.createElement('a')
+  link.download = item.name + '.png'
+  link.href = photo.toDataURL()
+  link.click()
+}
+let game
+function shuffled(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const n = Math.floor(Math.random() * (i + 1))
+    ;[list[i], list[n]] = [list[n], list[i]]
+  }
+  return list
+}
+function startPairs() {
+  const deck = shuffled(Array.from(souvenirs.keys()))
+  const cards = shuffled(deck.slice(0, 6).flatMap((x) => [x, x]))
+  game = { cards, first: null, moves: 0, hits: 0, locked: false }
+  modal(
+    '心有灵犀',
+    row('<span class="steps">0 步 · 0 / 6 对</span>', btn('pairs', '重新洗牌')) +
+      '<div class="cardTable">' +
+      cards
+        .map((_, i) => btn('flipPair:' + i, '<i>♡</i>', '', 'aria-label="翻开第 ' + (i + 1) + ' 张"'))
+        .join('') +
+      '</div>' +
+      btn('journal:翻牌', '退出游戏', 'wide'),
+  )
+}
+function flipCard(i) {
+  const g = game,
+    el = dialog.querySelector('[data-a="flipPair:' + i + '"]')
+  if (g.locked || el.disabled) return
+  el.innerHTML = pic('token' + g.cards[i])
+  draw(el)
+  el.disabled = true
+  el.className = 'turned'
+  el.setAttribute('aria-label', souvenirs[g.cards[i]].name)
+  if (g.first === null) {
+    g.first = i
+    return
+  }
+  const j = g.first,
+    first = dialog.querySelector('[data-a="flipPair:' + j + '"]')
+  g.first = null
+  g.moves++
+  const hit = g.cards[i] === g.cards[j]
+  if (hit) {
+    g.hits++
+    el.classList.add('hit')
+    first.classList.add('hit')
+  }
+  $('.steps').textContent = g.moves + ' 步 · ' + g.hits + ' / 6 对'
+  if (g.hits === 6) {
+    let gained
+    update((x) => {
+      gained = S.checkIn(x, 'pairs', g.moves)
+    })
+    modal(
+      '全部配对成功',
+      '<div class="matchIntro">' +
+        actor('比心', 3) +
+        '<h2>' +
+        g.moves +
+        ' 步 · 最佳 ' +
+        s.story.best +
+        ' 步</h2><p class="bonus">' +
+        (gained ? '心动值 +2' : '今日奖励已领取') +
+        '</p>' +
+        btn('pairs', '再来一局', 'wide rose') +
+        btn('journal', '心动手账', 'wide') +
+        '</div>',
+    )
+  } else if (!hit) {
+    g.locked = true
+    setTimeout(
+      () => {
+        if (g !== game || !el.isConnected) return
+        for (const [button, n] of [
+          [el, i],
+          [first, j],
+        ]) {
+          button.innerHTML = '<i>♡</i>'
+          button.className = ''
+          button.disabled = false
+          button.setAttribute('aria-label', '翻开第 ' + (n + 1) + ' 张')
+        }
+        g.locked = false
+      },
+      reduced.matches ? 900 : 760,
+    )
+  }
+}
+
 function chat() {
   return (
     row(
       btn('settings', avatar(buddy) + '<b>' + esc(p.nickname) + '</b>', 'mini'),
       busy ? '正在输入…' : g.apiConfig.mode === 'mock' ? '本地模拟' : '在线对话',
     ) +
+    moodStrip() +
     '<div class="messages">' +
     s.chat.messages
       .map((m) => {
@@ -752,6 +1205,13 @@ function chat() {
           fmt(m.ts) +
           '</small>' +
           (t ? ticket(m) : '<p>' + esc(m.text) + '</p>') +
+          (Number.isInteger(m.outing) && dates[m.outing]
+            ? btn(
+                'outing:' + m.outing,
+                sceneArt(m.outing) + '<span>约会提案 · ' + dates[m.outing].name + ' ›</span>',
+                'offerDate',
+              )
+            : '') +
           '</div></div>'
         )
       })
@@ -772,37 +1232,46 @@ function toolbox(type) {
         ? Object.keys(foods)
             .map((k) => row(pic(k), btn('gift:' + k, foods[k])))
             .join('') + form('note', input('memo', '便条主题或想听的话'), '递便签')
-        : row(btn('tools:pay', '发订单 · 求买单'), btn('tools:food', '求投喂 · 递便签')) +
+        : row(btn('mood', '我的心情'), btn('journal', '心动手账'), btn('journal:翻牌', '心有灵犀')) +
+          row(btn('tools:pay', '发订单 · 求买单'), btn('tools:food', '求投喂 · 递便签')) +
           row(btn('order:touch', '亲密付费墙', 'danger'), btn('invite:10', '拉他十连 ¥198')) +
           btn('invite:1', '邀请单抽 ¥20'),
   )
 }
-async function send(text, task) {
+async function send(text, task, react = false) {
   if (busy) return toast('等他回复后再发吧')
-  const mid = S.id()
+  const mid = S.id(),
+    feeling = c.mood,
+    noticed = !task && !!feeling && (react || c.moodNew),
+    outing = noticed ? suggestedDate(s) : undefined
   busy = true
   dialog.close()
-  draft = ''
+  if (!react) draft = ''
   if (task && task.kind !== 'GACHA') page = 'chat'
   const controller = new AbortController(),
     deadline = setTimeout(() => controller.abort(), 90000)
   pending = controller
   try {
-    update((x) => {
-      x.chat.messages.push({ id: mid, text, task, role: 'user', ts: now() })
-      x.chat.pendingTask = task ? mid : null
-    })
-    const result = await ask(s, persona, secret, controller.signal)
+    if (react) render(s)
+    else
+      update((x) => {
+        x.chat.messages.push({ id: mid, text, task, role: 'user', ts: now() })
+        x.chat.pendingTask = task ? mid : null
+      })
+    const result = await ask(s, persona, secret, controller.signal, react)
     if (!active()) return
     if (controller.signal.aborted) throw Error('请求已取消')
     let completed = false
     busy = false
     update((x) => {
-      if (!find(x.chat.messages, mid)) return
-      if (result.value && S.settle(x, mid, result.value)) completed = true
+      if (react && feeling !== x.character.mood) return
+      if (!react && !find(x.chat.messages, mid)) return
+      if (noticed && x.character.mood === feeling) x.character.moodNew = false
+      if (task && result.value && S.settle(x, mid, result.value)) completed = true
       x.chat.messages.push({
         id: S.id(),
         role: 'assistant',
+        outing: x.character.mood === feeling ? outing : undefined,
         text: result.text || (result.value ? '好啦。' : '我再想想。'),
         ts: now(),
       })
@@ -823,7 +1292,7 @@ async function send(text, task) {
     busy = false
     if (task?.kind === 'GACHA') page = 'chat'
     render(store.get())
-    toast('发送未完成 · ' + e.message)
+    toast((react ? '心情已保存，回应未完成 · ' : '发送未完成 · ') + e.message)
   } finally {
     pending = null
     clearTimeout(deadline)
@@ -1113,6 +1582,11 @@ function profile() {
   const a = p.gachaStats
   return (
     personRow(buddy, 'player', buddy.label || '重新匹配角色') +
+    btn(
+      'journal',
+      pic('token1') + '<span>心动手账 · ' + s.story.album.length + ' / 16</span>♡ ' + S.affection(s),
+      'letterRow daily',
+    ) +
     card(
       esc(p.nickname) + ' · VIP ' + p.vipLevel,
       '<small>UID ' +
@@ -1370,6 +1844,63 @@ function calibrate() {
 }
 function click(a, k) {
   switch (a) {
+    case 'mood':
+      return editMood()
+    case 'feel': {
+      const field = $('#moodText')
+      field.value = moods[k][0]
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      return
+    }
+    case 'clearMood':
+      return saveMood('', false)
+    case 'journal':
+      return journal(k)
+    case 'outing':
+      return goDate(+k)
+    case 'restart':
+      return goDate(+k, true)
+    case 'resume':
+      return dateView()
+    case 'answer':
+      return chooseAnswer(+k)
+    case 'postcard':
+      return postcard(+k)
+    case 'photoPose': {
+      const [index, fresh, live, hold] = k.split('-').map(Number)
+      return postcard(index, !!fresh, !!live, !!hold)
+    }
+    case 'savePhoto':
+      return savePhoto(+k)
+    case 'display':
+      update((x) => {
+        S.place(x, 'token' + k)
+        x.character.action = souvenirs[k].action
+      })
+      return go('room')
+    case 'shareDate': {
+      if (busy) return
+      const item = souvenirs[k]
+      go('chat')
+      return send(
+        '还记得「' +
+          dates[item.scene].name +
+          '」那次约会吗？我选了「' +
+          item.choice +
+          '」，收下了' +
+          item.name +
+          '。',
+      )
+    }
+    case 'letter':
+      return mailbox(+k, true)
+    case 'mail':
+      return mailbox(+k, false)
+    case 'pairs':
+      return startPairs()
+    case 'flipPair':
+      return flipCard(+k)
+
     case 'back':
       return page === 'room' || !store ? exit() : go('room')
     case 'go':
@@ -1483,6 +2014,10 @@ function click(a, k) {
           x.room.heldToy = k
           x.character.action = '抱玩偶'
         })
+      if (k.startsWith('token')) {
+        action(furniture[k][3])
+        return toast(souvenirs[+k.slice(5)].line)
+      }
       if (k === 'lamp') return update((x) => (x.room.isNight = !night(r)))
       if (k === 'desk')
         return modal('书桌', row(btn('act:学习', '开始学习'), btn('diary', '私人日记')) + notes())
@@ -1687,6 +2222,8 @@ function submit(f, d) {
   if (Object.values(d).some((v) => /[|｜【】\[\]]/.test(v)) && f === 'order')
     throw Error('订单中不能含指令分隔符')
   switch (f) {
+    case 'mood':
+      return saveMood(d.feeling, d.react)
     case 'send':
       if (text) return send(text)
       return
@@ -1748,6 +2285,7 @@ document.addEventListener('submit', (e) => {
   try {
     const d = Object.fromEntries(new FormData(e.target))
     for (const k in d) d[k] = d[k].trim()
+    if (e.target.dataset.f === 'mood') d.react = e.submitter?.value === 'react'
     submit(e.target.dataset.f, d)
   } catch (err) {
     showError(err)
@@ -1774,6 +2312,13 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('input', (e) => {
   const el = e.target
+  if (el.id === 'moodText') {
+    $('#moodCount').textContent = el.value.length + ' / 160'
+    dialog
+      .querySelectorAll('.feelList button')
+      .forEach((b, i) => b.classList.toggle('chosenMood', el.value.trim() === moods[i][0]))
+    return
+  }
   if (el.name === 'text' && el.form?.dataset.f === 'send') draft = el.value
   if (!['range', 'color'].includes(el.type)) return
   const sliders = [...document.querySelectorAll('[data-hsl]')]

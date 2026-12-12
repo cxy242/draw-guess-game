@@ -1,6 +1,17 @@
 import { hairs } from './baseAssets.js'
 import { outfits } from './outfitsData.js'
-import { furniture, foods, toys, stock, poolCosts, pets, decorations, faceNames } from './roomData.js'
+import {
+  furniture,
+  foods,
+  toys,
+  stock,
+  poolCosts,
+  pets,
+  decorations,
+  faceNames,
+  dates,
+  souvenirs,
+} from './roomData.js'
 
 export const now = () => window.parent.TimeWorld?.getNow?.() ?? Date.now()
 export const id = () => crypto.getRandomValues(new Uint32Array(3)).join('-')
@@ -33,7 +44,10 @@ export function defaults(name = '迟屿') {
       interactionStats: { gifts: 0, notes: 0, pokes: 0 },
       offlineLogs: [],
     },
+    story: emptyStory(),
     character: {
+      mood: '',
+      moodNew: false,
       currentHairId: hairs[0].id,
       hairColorMode: 'original',
       hairColorHex: hairs[0].original,
@@ -75,7 +89,12 @@ export function defaults(name = '迟屿') {
     },
     chat: {
       messages: [
-        { id: id(), ts: now(), role: 'assistant', text: '终于等到你了。今天想穿哪一套？挑好了发给我。' },
+        {
+          id: id(),
+          ts: now(),
+          role: 'assistant',
+          text: '我刚打开游戏，就看见你在小窝里了。今天过得怎么样？',
+        },
       ],
       pendingTask: null,
     },
@@ -223,7 +242,7 @@ export function unlock(s, all) {
   const hadPass = owned(s, 'pass')
   c.unlockedPerms = []
   c.unlockedOutfits = [outfits[0].id, ...gifts]
-  r.unlockedItems = [...essentials]
+  r.unlockedItems = [...essentials, ...s.story.album.map((x) => 'token' + x.index)]
   r.toyboxItems = []
   if (c.action === '抱玩偶') c.action = '发呆'
   delete r.heldToy
@@ -234,7 +253,7 @@ export function unlock(s, all) {
       else grant(s, k)
   } else {
     c.currentOutfitId = outfits[0].id
-    r.placedItems = r.placedItems.filter((x) => essentials.includes(x.key))
+    r.placedItems = r.placedItems.filter((x) => r.unlockedItems.includes(x.key))
     r.wallpaper = 0
     delete s.player.passEnd
     s.results = []
@@ -303,6 +322,102 @@ export function settle(s, mid, value) {
   if (s.chat.pendingTask === mid) s.chat.pendingTask = null
   return true
 }
+function emptyStory() {
+  return { route: -1, branch: -1, album: [], mail: [], pairs: [], best: 0 }
+}
+export function setMood(s, text) {
+  const value = text.trim()
+  if (value.length > 160) throw Error('心情最多 160 字')
+  s.character.mood = value
+  s.character.moodNew = !!value
+}
+export function affection(s) {
+  const { album, mail, pairs } = s.story
+  return album.length * 5 + mail.length + pairs.length * 2
+}
+export function checkIn(s, kind, moves = 0) {
+  const a = s.story,
+    today = day(now())
+  if (kind === 'pairs') {
+    if (!Number.isInteger(moves) || moves < 6) throw Error('配对还没有完成')
+    a.best = a.best ? Math.min(a.best, moves) : moves
+  } else if (kind !== 'mail') throw Error('未知奖励')
+  if (a[kind].includes(today)) return false
+  a[kind].push(today)
+  return true
+}
+export function startDate(s, scene) {
+  if (!Number.isInteger(scene) || !dates[scene]) throw Error('约会地点无效')
+  s.story.route = scene
+  s.story.branch = -1
+}
+export function chooseDate(s, choice) {
+  const a = s.story
+  if (a.route === -1 || ![0, 1].includes(choice)) throw Error('请重新选择约会')
+  if (a.branch === -1) {
+    a.branch = choice
+    return null
+  }
+  const index = a.route * 4 + a.branch * 2 + choice
+  const item = souvenirs[index],
+    c = s.character
+  const fresh = !a.album.some((card) => card.index === index)
+  if (fresh) {
+    const { currentHairId, currentOutfitId, hairColorHex, eyeColorHex, expression } = c
+    a.album.unshift({
+      index,
+      ts: now(),
+      currentHairId,
+      currentOutfitId,
+      hairColorHex,
+      eyeColorHex,
+      expression,
+    })
+    add(s.room.unlockedItems, 'token' + index)
+    remember(
+      s,
+      '在「' +
+        dates[a.route].name +
+        '」的约会里，她选择了「' +
+        item.first +
+        '」和「' +
+        item.choice +
+        '」，收下了' +
+        item.name +
+        '。',
+      2,
+      '约会',
+    )
+  }
+  c.action = item.action
+  a.route = a.branch = -1
+  return { index, fresh }
+}
+function validStory(s) {
+  const { route, branch, album, mail, pairs, best } = s.story
+  return (
+    Number.isInteger(route) &&
+    route >= -1 &&
+    route < dates.length &&
+    [-1, 0, 1].includes(branch) &&
+    (route !== -1 || branch === -1) &&
+    Number.isSafeInteger(best) &&
+    best >= 0 &&
+    [mail, pairs].every((list) => list.every(Number.isSafeInteger) && new Set(list).size === list.length) &&
+    new Set(album.map((x) => x.index)).size === album.length &&
+    album.every(
+      (x) =>
+        Number.isInteger(x.index) &&
+        souvenirs[x.index] &&
+        Number.isFinite(x.ts) &&
+        find(styles(s), x.currentHairId) &&
+        find(suits(s), x.currentOutfitId) &&
+        Object.hasOwn(faceNames, x.expression) &&
+        [x.hairColorHex, x.eyeColorHex].every((hex) => /^#[0-9a-f]{6}$/i.test(hex)),
+    )
+  )
+}
+
 function validate(s) {
   if (s?.schemaVersion !== 2) throw Error('请选择小窝 V2 存档')
   function shape(v, sample) {
@@ -321,6 +436,11 @@ function validate(s) {
     if (typeof sample === 'object') for (const k of Object.keys(sample)) shape(v[k], sample[k])
   }
   if (s?.room && s.room.heldPet == null) s.room.heldPet = 'cat'
+  if (s.story === undefined) s.story = emptyStory()
+  if (s.character) {
+    s.character.mood ??= ''
+    s.character.moodNew ??= !!s.character.mood
+  }
   shape(s, defaults())
   const c = s.character,
     g = s.gm,
@@ -363,6 +483,8 @@ function validate(s) {
       /^#[a-f\d]{6}$/i.test(x),
     ) ||
     !Object.hasOwn(faceNames, c.expression) ||
+    c.mood.length > 160 ||
+    !validStory(s) ||
     !r.placedItems.every(
       (i) => Object.hasOwn(furniture, i.key) && Number.isFinite(i.x) && Number.isFinite(i.y),
     ) ||
@@ -372,6 +494,7 @@ function validate(s) {
     !['mock', 'phone', 'api'].includes(g.apiConfig.mode)
   )
     throw Error('存档内容有误')
+  for (const card of s.story.album) add(r.unlockedItems, 'token' + card.index)
   for (const k of essentials) add(r.unlockedItems, k)
   for (const k of gifts) add(c.unlockedOutfits, k)
   if (!pets.includes(r.heldPet)) r.heldPet = 'cat'
