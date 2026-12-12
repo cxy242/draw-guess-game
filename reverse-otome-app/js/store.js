@@ -1,5 +1,5 @@
-import { hairs } from './baseAssets.js'
-import { outfits } from './outfitsData.js'
+import { hairs } from './baseAssets.js?v=2'
+import { outfits } from './outfitsData.js?v=2'
 import {
   furniture,
   foods,
@@ -11,7 +11,7 @@ import {
   faceNames,
   dates,
   souvenirs,
-} from './roomData.js'
+} from './roomData.js?v=2'
 
 export const now = () => window.parent.TimeWorld?.getNow?.() ?? Date.now()
 export const id = () => crypto.getRandomValues(new Uint32Array(3)).join('-')

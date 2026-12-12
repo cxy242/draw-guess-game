@@ -1,4 +1,4 @@
-import * as S from './store.js'
+import * as S from './store.js?v=2'
 import {
   art,
   paletteRoom,
@@ -14,7 +14,7 @@ import {
   moods,
   dailyMail,
   loveLetters,
-} from './roomData.js'
+} from './roomData.js?v=2'
 import {
   paint,
   drawDoll,
@@ -25,8 +25,8 @@ import {
   toHSL,
   hexColor,
   normalizeGrid,
-} from './pixelEngine.js'
-import { ask, night, moodIndex, suggestedDate } from './aiBridge.js'
+} from './pixelEngine.js?v=2'
+import { ask, night, moodIndex, suggestedDate } from './aiBridge.js?v=2'
 
 const $ = (sel) => document.querySelector(sel)
 const esc = (x) =>
@@ -66,14 +66,14 @@ const choices = (keys, labels, key, action) =>
   '<div class="tabs">' +
   keys.map((k, i) => btn(action + ':' + k, labels[i], k === key ? 'active' : '')).join('') +
   '</div>'
-const fmt = (t) =>
-  new Date(t).toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+const timeFormat = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+const fmt = (t) => timeFormat.format(t)
 const select = (name, items, value) =>
   `<select aria-label="${name}" name="${name}">${items.map(([v, label]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`
 const input = (name, label, val = '', type = 'text', extra = '') =>
@@ -153,11 +153,34 @@ let profiles = [],
 const typedKey = (v) => typeof v + ':' + String(v)
 const recordKey = (user, char) => 'otome:v2:' + JSON.stringify([typedKey(user.id), typedKey(char.id)])
 // Only character cards are used. Never use the mini-game context bridge, chats or phone memories.
-async function readProfiles() {
+async function readProfiles(chosen) {
+  let timeout
+  try {
+    return await Promise.race([
+      fetchProfiles(chosen),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(Error('读取角色档案超时，请重试')), 10000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+async function fetchProfiles(chosen) {
   await host.waitForDB?.()
   let records = []
-  if (host.db?.characters) records = await host.db.characters.toArray()
-  else if (!frame) {
+  const table = host.db?.characters
+  if (chosen && table?.where && table.get) {
+    // Revalidate ownership, including ambiguous string/number USER ids,
+    // without loading every other character's full card and avatar again.
+    const [users, selected] = await Promise.all([
+      table.where('type').equals('user').toArray(),
+      table.get(chosen.id),
+    ])
+    records = selected?.type === 'char' ? [...users, selected] : users
+  } else if (table) records = await table.toArray()
+  else if (frame) throw Error('角色档案暂时不可用')
+  else {
     records = await new Promise((resolve, reject) => {
       const req = indexedDB.open('WanWanDB')
       req.onupgradeneeded = () => req.transaction.abort()
@@ -190,15 +213,15 @@ async function readProfiles() {
         .slice(0, 24000),
     }))
 }
-function linked(user, char) {
+function linked(user, char, cards = profiles) {
   if (!user || !char || user.type !== 'user' || char.type !== 'char') return false
   if (char.ownerUid == null || char.ownerUid === user.id) return true
   return (
     String(char.ownerUid) === String(user.id) &&
-    !profiles.some((u) => u.type === 'user' && u.id === char.ownerUid)
+    !cards.some((u) => u.type === 'user' && u.id === char.ownerUid)
   )
 }
-function avatar(person) {
+function avatar(person, chatRole) {
   const uri = person.avatar
   const valid = /^(?:https?:\/\/|blob:|data:image\/(?:png|jpe?g|webp|gif|avif);base64,)/i.test(uri)
   return (
@@ -207,7 +230,11 @@ function avatar(person) {
     '">' +
     esc(Array.from(person.name)[0]) +
     (valid
-      ? '<img referrerpolicy="no-referrer" src="' + esc(uri) + '" alt="' + esc(person.name) + '">'
+      ? '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" ' +
+        (chatRole ? 'data-avatar="' + chatRole + '"' : 'src="' + esc(uri) + '"') +
+        ' alt="' +
+        esc(person.name) +
+        '">'
       : '') +
     '</span>'
   )
@@ -259,11 +286,7 @@ function showGate(step) {
         ? person.label
           ? '@' + person.label
           : 'USER · ' + person.id
-        : [
-            person.label,
-            'CHAR · ' + person.id,
-            localStorage.getItem(recordKey(account, person)) ? '已有存档' : '',
-          ]
+        : [person.label, 'CHAR · ' + person.id, recordKey(account, person) in localStorage ? '已有存档' : '']
             .filter(Boolean)
             .join(' · ')
       return personRow(person, (login ? 'login:' : 'match:') + key, sub, !login && match === person)
@@ -288,8 +311,7 @@ function showGate(step) {
  ${btn('profiles', frame ? '管理角色档案 ↗' : '打开小手机', 'manage')}</div>`
   const d = S.defaults()
   drawDoll(gate.querySelector('canvas'), d.character, S.styles(d)[0], S.suits(d)[0], 3)
-  if (!login && match) gate.querySelector('.primary')?.scrollIntoView({ block: 'nearest' })
-  else $('main').scrollTop = 0
+  $('main').scrollTop = 0
 }
 let previousAccount
 async function selectProfiles(step) {
@@ -311,13 +333,12 @@ function cancelGate() {
 async function startSession() {
   const who = account,
     chosen = match
-  const fresh = await readProfiles()
+  const fresh = await readProfiles(chosen)
   if (!active() || who !== account || chosen !== match || gateStep !== 'match') return
-  profiles = fresh
   const user = fresh.find((v) => v.type === 'user' && v.id === who.id),
     char = fresh.find((v) => v.type === 'char' && v.id === chosen?.id)
-  if (!linked(user, char)) {
-    showGate('login')
+  if (!linked(user, char, fresh)) {
+    await selectProfiles('login')
     throw Error('角色档案已变动，请重新选择')
   }
   account = user
@@ -337,6 +358,7 @@ async function startSession() {
     throw error
   }
   store = next
+  profiles = []
   buddy = match
   persona =
     '屏幕外玩家（匹配的角色档案）：' +
@@ -367,9 +389,8 @@ async function startSession() {
   render(store.get())
   $('main').scrollTop = 0
 }
-async function init() {
-  await host.TimeWorld?.init?.()
-  await selectProfiles('login')
+export async function init() {
+  await Promise.all([host.TimeWorld?.init?.(), selectProfiles('login')])
   setInterval(() => {
     if (!store || gateStep || !active() || !p) return
     if ($('time')) $('time').textContent = fmt(now())
@@ -505,6 +526,10 @@ function feedback(task) {
 }
 const scenePreviews = new Map()
 function draw(root) {
+  // Assign shared avatar URLs directly, keeping large data URLs out of message HTML.
+  root.querySelectorAll('img[data-avatar]').forEach((el) => {
+    el.src = (el.dataset.avatar === 'user' ? account : buddy).avatar
+  })
   root.querySelectorAll('[data-scene]').forEach((el) => {
     const index = +el.dataset.scene
     if (el.closest('.vignette')) return play(el, scenery(el, index), 14)
@@ -579,7 +604,7 @@ function draw(root) {
     drawDoll(el, d.face ? { ...c, expression: d.face } : appearance(), hair, suit, +d.scale)
   })
 }
-function go(k) {
+function go(k, preview = '') {
   dialog.close()
   if (k !== 'gacha') {
     rolling = false
@@ -590,7 +615,7 @@ function go(k) {
   page = k
   diy = false
   selected = ''
-  tryOn = ''
+  tryOn = preview
   plain = false
   $('main').scrollTop = 0
   render(s)
@@ -1183,22 +1208,21 @@ function flipCard(i) {
   }
 }
 
-function chat() {
+// Initial render stays bounded regardless of the length of this pair's history.
+function chatBatch(end) {
+  const messages = s.chat.messages
+  const first = Math.max(0, end - 40)
   return (
-    row(
-      btn('settings', avatar(buddy) + '<b>' + esc(p.nickname) + '</b>', 'mini'),
-      busy ? '正在输入…' : g.apiConfig.mode === 'mock' ? '本地模拟' : '在线对话',
-    ) +
-    moodStrip() +
-    '<div class="messages">' +
-    s.chat.messages
+    (first ? btn('older:' + first, '查看更早的消息', 'wide') : '') +
+    messages
+      .slice(first, end)
       .map((m) => {
         const t = m.task
         return (
           '<div class="' +
           (m.role === 'user' ? 'me' : 'him') +
           '">' +
-          avatar(m.role === 'user' ? account : buddy) +
+          avatar(m.role === 'user' ? account : buddy, m.role === 'user' ? 'user' : 'char') +
           '<div><small>' +
           esc(m.role === 'user' ? account.name : buddy.name) +
           '　' +
@@ -1215,7 +1239,28 @@ function chat() {
           '</div></div>'
         )
       })
-      .join('') +
+      .join('')
+  )
+}
+function olderMessages(end) {
+  const list = $('.messages')
+  const button = list.querySelector('[data-a^="older:"]')
+  const anchor = button.nextElementSibling
+  const top = anchor.getBoundingClientRect().top
+  const fragment = document.createRange().createContextualFragment(chatBatch(end))
+  draw(fragment)
+  button.replaceWith(fragment)
+  list.scrollTop += anchor.getBoundingClientRect().top - top
+}
+function chat() {
+  return (
+    row(
+      btn('settings', avatar(buddy) + '<b>' + esc(p.nickname) + '</b>', 'mini'),
+      busy ? '正在输入…' : g.apiConfig.mode === 'mock' ? '本地模拟' : '在线对话',
+    ) +
+    moodStrip() +
+    '<div class="messages">' +
+    chatBatch(s.chat.messages.length) +
     '</div>' +
     compose()
   )
@@ -1844,6 +1889,8 @@ function calibrate() {
 }
 function click(a, k) {
   switch (a) {
+    case 'older':
+      return olderMessages(+k)
     case 'mood':
       return editMood()
     case 'feel': {
@@ -1928,11 +1975,31 @@ function click(a, k) {
       account = profiles[+k]
       match = null
       return showGate('match')
-    case 'match':
+    case 'match': {
       match = profiles[+k]
-      return showGate('match')
-    case 'enter':
-      return startSession().catch(showError)
+      const gate = $('#gate')
+      for (const row of gate.querySelectorAll('.person')) {
+        const selected = row.dataset.a === 'match:' + k
+        row.classList.toggle('marked', selected)
+        row.setAttribute('aria-pressed', String(selected))
+        row.querySelector('em').textContent = selected ? '✓' : '›'
+      }
+      const enter = gate.querySelector('[data-a=enter]')
+      enter.disabled = false
+      enter.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    case 'enter': {
+      const enter = $('#gate [data-a=enter]')
+      if (!enter || enter.disabled) return
+      enter.disabled = true
+      enter.textContent = '正在进入…'
+      return startSession().catch((error) => {
+        enter.disabled = false
+        enter.textContent = '进入小窝 →'
+        showError(error)
+      })
+    }
     case 'memory':
       return memory()
     case 'summary':
@@ -2135,10 +2202,8 @@ function click(a, k) {
         if (c.hairColorMode === 'original') x.character.hairColorHex = find(hairList, k).original
       })
     case 'fitting':
-      go('wardrobe')
       tab = 'outfit'
-      tryOn = k
-      break
+      return go('wardrobe', k)
     case 'try':
       plain = false
       tryOn = k
@@ -2403,8 +2468,4 @@ document.addEventListener('pointercancel', () => {
     drag = null
     render(s)
   }
-})
-init().catch((e) => {
-  $('main').textContent = '小窝未载入，保留了原存档。' + e.message
-  $('header').innerHTML = ib('back', 'back', '返回')
 })

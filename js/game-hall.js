@@ -318,22 +318,69 @@
     bindGameApiForm(page)
   }
 
+  var otomeURL = 'reverse-otome-app/index.html?v=2'
+
+  function warmOtome() {
+    var network = navigator.connection
+    if (network && (network.saveData || /2g/.test(network.effectiveType))) return
+    if (document.getElementById('otome-prefetch')) return
+    // Fetch public files only. No iframe, account reads or game session until a tap.
+    var urls = [otomeURL, 'reverse-otome-app/js/outfitsData.js?v=2', 'reverse-otome-app/js/app.js?v=2']
+    urls.forEach(function(url, index) {
+      var link = document.createElement('link')
+      if (index === 0) link.id = 'otome-prefetch'
+      link.rel = 'prefetch'
+      link.href = url
+      document.head.appendChild(link)
+    })
+  }
+
   function openOtome(card) {
     if (document.getElementById('otome-frame')) return
     var frame = document.createElement('iframe')
     frame.id = 'otome-frame'
     frame.title = '反转乙游 · 像素小窝'
-    frame.src = 'reverse-otome-app/index.html'
+    frame.src = otomeURL
+    frame.hidden = true
     frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100000;background:#f8f7f3'
+    // The document itself can stall, be missing, or return an HTTP error page.
+    // Keep an exit outside the iframe until its own loader takes over.
+    var status = document.createElement('div')
+    status.className = 'otome-opening'
+    status.innerHTML = '<strong>像素小窝</strong><span role="status">正在打开小窝…</span>' +
+      '<div><button type="button">返回大厅</button><button type="button" hidden>重新打开</button></div>'
+    status.querySelector('button').onclick = close
+    status.querySelector('button[hidden]').onclick = reopen
+    function reopen() {
+      close()
+      openOtome(card)
+    }
+    var slow = setTimeout(failed, 6500)
+    function failed() {
+      if (!status.isConnected) return
+      status.querySelector('span').textContent = '小窝还没有打开，请检查网络或重试。'
+      status.querySelector('button[hidden]')?.removeAttribute('hidden')
+    }
+    function ready() {
+      clearTimeout(slow)
+      status.remove()
+      frame.hidden = false
+      frame.focus()
+    }
     function close() {
+      clearTimeout(slow)
+      status.remove()
       document.removeEventListener('wanwan-wechat-identity-changed', close)
       frame.remove()
       card.focus()
     }
     frame.addEventListener('otome-close', close)
+    frame.addEventListener('otome-boot', ready, { once: true })
+    frame.addEventListener('otome-retry', reopen)
+    frame.addEventListener('load', failed)
+    frame.addEventListener('error', failed)
     document.addEventListener('wanwan-wechat-identity-changed', close)
-    document.body.appendChild(frame)
-    frame.focus()
+    document.body.append(status, frame)
   }
 
   function bindGameHallEvents(page) {
@@ -410,5 +457,6 @@
       ;(document.getElementById('app') || document.body).appendChild(page)
     }
     bindGameHallEvents(page)
+    warmOtome()
   }
 })()

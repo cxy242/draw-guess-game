@@ -13,6 +13,8 @@ async function handleBackgroundFetch(data,client){
 }
 function cacheKind(req,url){
  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('authorization')||req.headers.has('range'))return'';
+ // Only the versioned public game shell is reusable. Never cache profile data.
+ if(/^\/reverse-otome-app\/(?:index\.html|js\/(?:aiBridge|app|baseAssets|grid|outfitsData|pixelEngine|roomData|store)\.js|css\/(?:theme|room|pages)\.css)$/.test(url.pathname)&&/^\?v=\d+$/.test(url.search))return'otome';
  if(!/^\/(?:css|js|vendor|img|assets|_assets|games|relmap-v4-full)\//.test(url.pathname)||/^\/(?:api|bar-api|candy-api)\//.test(url.pathname))return'';
  if(/\.(?:js|css)$/.test(url.pathname))return'static';
  if(/\.(?:png|jpe?g|webp|gif|svg|avif|woff2?|ttf|otf|mp3|wav|ogg)$/.test(url.pathname))return'media';return'';
@@ -20,8 +22,36 @@ function cacheKind(req,url){
 async function store(cache,req,response,limit){if(!response.ok||response.status!==200||response.type==='opaque'||/no-store|private/i.test(response.headers.get('cache-control')||'')||response.headers.has('set-cookie'))return;try{await cache.put(req,response);var keys=await cache.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-limit)).map(function(k){return cache.delete(k);}));}catch{}}
 self.addEventListener('fetch',function(event){
  var req=event.request,url;try{url=new URL(req.url);}catch{return;}var kind=cacheKind(req,url);if(!kind)return;
+ if(kind==='otome'){
+  event.respondWith(otomeFile(event,req,url));
+  return;
+ }
  event.respondWith((async function(){var cache;try{cache=await caches.open(kind==='static'?STATIC_CACHE:IMAGE_CACHE);}catch{return fetch(req);}var cached=await cache.match(req),versioned=url.searchParams.has('v');
   if(cached&&(kind==='media'||versioned))return cached;
   try{var response=await fetch(req);event.waitUntil(store(cache,req,response.clone(),kind==='static'?160:200));return response;}catch(error){if(cached)return cached;throw error;}
  })());
 });
+
+// A missing module on some static hosts returns the phone HTML with status 200.
+// Check the type before keeping anything for offline use.
+async function otomeFile(event,req,url){
+ var cache;
+ try{
+  cache=await caches.open(STATIC_CACHE);
+  var hit=await cache.match(req);
+  if(hit)return hit;
+ }catch{}
+ var response=await fetch(req);
+ if(cache&&response.ok&&!response.redirected){
+  var mime=response.headers.get('content-type')||'';
+  var expected=url.pathname.endsWith('.js')?/javascript/:url.pathname.endsWith('.css')?/text\/css/:/text\/html/;
+  if(expected.test(mime)){
+   var copy=response.clone();
+   event.waitUntil((async function(){
+    if(url.pathname.endsWith('.html')&&!(await copy.clone().text()).includes('id="view-room"'))return;
+    await store(cache,req,copy,160);
+   })().catch(function(){}));
+  }
+ }
+ return response;
+}

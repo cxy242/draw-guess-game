@@ -1,5 +1,5 @@
-import { basePalette, baseBodyNude, baseUnderwear, expressions } from './baseAssets.js'
-import { art, paletteRoom } from './roomData.js'
+import { basePalette, baseBodyNude, baseUnderwear, expressions } from './baseAssets.js?v=2'
+import { art, paletteRoom } from './roomData.js?v=2'
 
 export function normalizeGrid(rows = [], width = 44, height = 68) {
   return Array.from({ length: height }, (_, i) =>
@@ -50,29 +50,41 @@ export function derivePixelRamp(hex, kind) {
       }
     : { E: tone(-6, -30), e: hex, i: tone(10, 24), w: '#ffffff' }
 }
-// Group horizontal colour runs once per grid. The palette stays live for hair and eye changes.
-const runs = new WeakMap()
+// Keep one raster per layer, not one per outfit/colour combination.
+// Weak keys let custom assets and temporary animation layers be collected.
+const layers = new WeakMap()
 export function paint(canvas, rows, palette, x = 0, y = 0) {
-  const ctx = canvas.getContext('2d')
-  if (!runs.has(rows)) {
-    const groups = new Map()
-    rows.forEach((row, j) => {
-      for (let i = 0; i < row.length;) {
-        const k = row[i],
-          start = i++
-        while (i < row.length && row[i] === k) i++
-        if (k === '.') continue
-        if (!groups.has(k)) groups.set(k, [])
-        groups.get(k).push(start, j, i - start)
+  let entry = layers.get(rows)
+  const colors = JSON.stringify(palette)
+  if (!entry || entry.colors !== colors) {
+    const tile = document.createElement('canvas')
+    tile.width = rows[0].length
+    tile.height = rows.length
+    const ctx = tile.getContext('2d')
+    // A single canvas upload avoids thousands of fillStyle/fillRect calls
+    // when opening the wardrobe for the first time.
+    const pixels = ctx.createImageData(tile.width, tile.height)
+    const rgb = Object.create(null)
+    for (const [key, hex] of Object.entries(palette)) rgb[key] = parseInt(hex.slice(1), 16)
+    let offset = 0
+    for (const row of rows) {
+      for (let i = 0; i < row.length; i++, offset += 4) {
+        if (row[i] === '.') continue
+        const n = rgb[row[i]]
+        if (n === undefined) continue
+        pixels.data[offset] = n >> 16
+        pixels.data[offset + 1] = (n >> 8) & 255
+        pixels.data[offset + 2] = n & 255
+        pixels.data[offset + 3] = 255
       }
-    })
-    runs.set(rows, groups)
+    }
+    ctx.putImageData(pixels, 0, 0)
+    entry = { tile, colors }
+    layers.set(rows, entry)
   }
-  for (const [k, data] of runs.get(rows)) {
-    if (!palette[k]) continue
-    ctx.fillStyle = palette[k]
-    for (let i = 0; i < data.length; i += 3) ctx.fillRect(data[i] + x, data[i + 1] + y, data[i + 2], 1)
-  }
+  const target = canvas.getContext('2d')
+  target.imageSmoothingEnabled = false
+  target.drawImage(entry.tile, x, y)
 }
 export function drawDoll(canvas, c, hair, suit, scale = 2, body = baseBodyNude) {
   canvas.width = 176

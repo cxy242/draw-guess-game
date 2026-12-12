@@ -308,3 +308,25 @@
 :root.theme-dark .game-card-otome {
   background: var(--c-surface, #252121);
 }
+
+.otome-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #322b2a;
+  background: #f8f7f3;
+  font-size: 14px;
+}
+.otome-opening strong { font: bold 24px serif; }
+.otome-opening button {
+  background: #f0eae4;
+  color: inherit;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 18px;
+  margin: 4px;
+}

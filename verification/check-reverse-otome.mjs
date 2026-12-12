@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { grid, patches } from '../reverse-otome-app/js/grid.js'
 import * as S from '../reverse-otome-app/js/store.js'
 import { parseReply, ask, snapshot, prelude, suggestedDate } from '../reverse-otome-app/js/aiBridge.js'
 import { normalizeGrid, derivePixelRamp } from '../reverse-otome-app/js/pixelEngine.js'
@@ -19,6 +20,18 @@ import {
 } from '../reverse-otome-app/js/roomData.js'
 const root = 'reverse-otome-app/js/'
 for (const file of fs.readdirSync(root)) execFileSync(process.execPath, ['--check', root + file])
+// Packed art preserves full layer dimensions, repeated rows and transparent patches.
+assert.deepEqual(grid(8, 5, 1, '2.3K\n=\n4m'), ['........', '..KKK...', '..KKK...', 'mmmm....', '........'])
+assert.deepEqual(patches('72 14 3.KK2.\n73 15 4w'), { 72: [14, '...KK..'], 73: [15, 'wwww'] })
+assert.throws(() => grid(4, 1, 0, '5K'))
+assert.throws(() => grid(4, 1, 0, '3'))
+const html = fs.readFileSync('reverse-otome-app/index.html', 'utf8')
+const preloads = new Set(Array.from(html.matchAll(/rel="modulepreload" href="js\/([^"]+)"/g), (m) => m[1]))
+for (const file of fs.readdirSync(root)) {
+  const src = fs.readFileSync(root + file, 'utf8')
+  for (const [, dep] of src.matchAll(/from '\.\/([^']+)'/g))
+    assert(preloads.has(dep), 'Preload must match the exact import URL: ' + dep)
+}
 assert.equal(hairs.length, 4)
 assert.equal(outfits.length, 19)
 assert.deepEqual(Object.keys(faceNames).sort(), Object.keys(expressions).sort())

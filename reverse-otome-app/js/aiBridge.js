@@ -1,5 +1,5 @@
-import { styles, suits, find, products, now, recall, owned, day, affection } from './store.js'
-import { foods, furniture, faceNames, moods, dates, souvenirs } from './roomData.js'
+import { styles, suits, find, products, now, recall, owned, day, affection } from './store.js?v=2'
+import { foods, furniture, faceNames, moods, dates, souvenirs } from './roomData.js?v=2'
 
 export function night(r) {
   const hour = new Date(now()).getHours()
