@@ -1,6 +1,6 @@
 import { hairs } from './baseAssets.js'
 import { outfits } from './outfitsData.js'
-import { furniture, foods, toys, stock, poolCosts } from './roomData.js'
+import { furniture, foods, toys, stock, poolCosts, pets, decorations, faceNames } from './roomData.js'
 
 export const now = () => window.parent.TimeWorld?.getNow?.() ?? Date.now()
 export const id = () => crypto.getRandomValues(new Uint32Array(3)).join('-')
@@ -9,6 +9,8 @@ export function day(ts = now()) {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
 }
 const basic = ['bed', 'lamp', 'closet', 'cat', 'plant', 'table', 'desk']
+const essentials = [...new Set([...basic, ...pets, ...decorations])]
+const gifts = outfits.filter((o) => o.rarity === '赠礼').map((o) => o.id)
 function item(key) {
   const [, x, y] = furniture[key]
   return { key, x, y, flip: false }
@@ -51,18 +53,19 @@ export function defaults(name = '迟屿') {
       expression: 'default',
       action: '发呆',
       unlockedHairs: hairs.map((h) => h.id),
-      unlockedOutfits: [outfits[0].id],
+      unlockedOutfits: [outfits[0].id, ...gifts],
       unlockedPerms: [],
       customOutfits: [],
       customHairs: [],
     },
     room: {
+      heldPet: 'cat',
       wallpaper: 0,
       floor: 0,
       windowScene: 0,
       isNight: null,
-      placedItems: basic.map(item),
-      unlockedItems: [...basic],
+      placedItems: [...basic, 'vinyl', 'flowers'].map(item),
+      unlockedItems: [...essentials],
       tableSnack: null,
       deskNotes: [],
       diaryEntries: [],
@@ -219,9 +222,11 @@ export function unlock(s, all) {
     r = s.room
   const hadPass = owned(s, 'pass')
   c.unlockedPerms = []
-  c.unlockedOutfits = [outfits[0].id]
-  r.unlockedItems = [...basic]
+  c.unlockedOutfits = [outfits[0].id, ...gifts]
+  r.unlockedItems = [...essentials]
   r.toyboxItems = []
+  if (c.action === '抱玩偶') c.action = '发呆'
+  delete r.heldToy
   if (all) {
     suits(s).forEach((x) => grant(s, x.id))
     for (const k of ['set', 'vault', 'touch', 'pass'])
@@ -229,7 +234,7 @@ export function unlock(s, all) {
       else grant(s, k)
   } else {
     c.currentOutfitId = outfits[0].id
-    r.placedItems = r.placedItems.filter((x) => basic.includes(x.key))
+    r.placedItems = r.placedItems.filter((x) => essentials.includes(x.key))
     r.wallpaper = 0
     delete s.player.passEnd
     s.results = []
@@ -315,6 +320,7 @@ function validate(s) {
       throw Error('存档字段不完整')
     if (typeof sample === 'object') for (const k of Object.keys(sample)) shape(v[k], sample[k])
   }
+  if (s?.room && s.room.heldPet == null) s.room.heldPet = 'cat'
   shape(s, defaults())
   const c = s.character,
     g = s.gm,
@@ -356,7 +362,7 @@ function validate(s) {
     ![c.hairColorHex, c.eyeColorHex, ...c.savedEyeSwatches, ...c.savedHairSwatches].every((x) =>
       /^#[a-f\d]{6}$/i.test(x),
     ) ||
-    !['default', 'happy', 'sleep', 'blink', 'shy'].includes(c.expression) ||
+    !Object.hasOwn(faceNames, c.expression) ||
     !r.placedItems.every(
       (i) => Object.hasOwn(furniture, i.key) && Number.isFinite(i.x) && Number.isFinite(i.y),
     ) ||
@@ -366,6 +372,11 @@ function validate(s) {
     !['mock', 'phone', 'api'].includes(g.apiConfig.mode)
   )
     throw Error('存档内容有误')
+  for (const k of essentials) add(r.unlockedItems, k)
+  for (const k of gifts) add(c.unlockedOutfits, k)
+  if (!pets.includes(r.heldPet)) r.heldPet = 'cat'
+  if (!toys.includes(r.heldToy)) delete r.heldToy
+  if (c.action === '撸猫') c.action = '抱抱'
   return s
 }
 export function createStore(key, name, active) {

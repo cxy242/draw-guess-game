@@ -1,5 +1,5 @@
 import { styles, suits, find, products, now, recall, owned } from './store.js'
-import { foods } from './roomData.js'
+import { foods, furniture, faceNames } from './roomData.js'
 
 export function night(r) {
   const hour = new Date(now()).getHours()
@@ -52,7 +52,8 @@ export function snapshot(s) {
     find(styles(s), c.currentHairId).name,
     '发色' + c.hairColorHex,
     '瞳色' + c.eyeColorHex,
-    c.action,
+    c.action === '抱抱' ? '抱着' + furniture[r.heldPet][0] : c.action,
+    '表情' + faceNames[c.expression],
     snack ? foods[snack.id] + ['完整', '吃了一半', '空盘'][snack.stage] : '圆桌空着',
     '心愿单：' + r.wishlist.map((k) => find(products(s), k)?.name).join('、'),
     '累充 ¥' + p.totalSpent,

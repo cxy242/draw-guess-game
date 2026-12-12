@@ -1,8 +1,27 @@
 import * as S from './store.js'
-import { art, paletteRoom, furniture, foods, toys, poolCosts } from './roomData.js'
-import { paint, drawDoll, derivePixelRamp, toHSL, hexColor, normalizeGrid } from './pixelEngine.js'
+import {
+  art,
+  paletteRoom,
+  furniture,
+  pets,
+  decorations,
+  faceNames,
+  foods,
+  toys,
+  poolCosts,
+} from './roomData.js'
+import {
+  paint,
+  drawDoll,
+  actorRenderer,
+  machineRenderer,
+  derivePixelRamp,
+  toHSL,
+  hexColor,
+  normalizeGrid,
+} from './pixelEngine.js'
 import { ask, night } from './aiBridge.js'
-import { expressions } from './baseAssets.js'
+
 const $ = (sel) => document.querySelector(sel)
 const esc = (x) =>
   String(x ?? '').replace(
@@ -107,6 +126,7 @@ let page = 'room',
   selected = '',
   busy = false,
   rolling = false,
+  showResults = false,
   drag,
   craft = [],
   part = '',
@@ -323,6 +343,7 @@ async function startSession() {
   drag = null
   gateStep = ''
   page = 'room'
+  showResults = false
   tryOn = ''
   diy = false
   selected = ''
@@ -361,13 +382,160 @@ window.addEventListener('pagehide', () => {
 function appearance() {
   return { ...c, expression: c.action === '睡觉' && page === 'room' ? 'sleep' : c.expression }
 }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+reduced.addEventListener('change', () => {
+  if (rolling && reduced.matches) finish()
+  else if (s && !gateStep) render(s)
+})
+function play(el, paintFrame, fps = 20) {
+  const start = performance.now()
+  let previous = -Infinity
+  function tick(now) {
+    if (!el.isConnected || el.closest('dialog:not([open])')) return
+    if (now - previous >= 1000 / fps - 1) {
+      paintFrame(reduced.matches ? 900 : now - start)
+      previous = now
+    }
+    if (!reduced.matches) requestAnimationFrame(tick)
+  }
+  tick(start)
+}
+const actor = (action, scale = 2, outfit = '') =>
+  `<canvas data-look="${esc(outfit)}" data-actor="${esc(action)}" data-size="${scale}"></canvas>`
+const gestures = [
+  '挥手',
+  '行礼',
+  '比心',
+  '托腮',
+  '捧花',
+  '喝茶',
+  '拍照',
+  '跳舞',
+  '伸懒腰',
+  '许愿',
+  '害羞',
+  '抱抱',
+]
+const gestureNames = {
+  行礼: '轻轻行礼',
+  比心: '双手比心',
+  托腮: '托腮想你',
+  挥手: '轻轻招手',
+  跳舞: '随歌摇摆',
+  伸懒腰: '舒展肩颈',
+  捧花: '捧花闻香',
+  喝茶: '小口喝茶',
+  抱抱: '抱抱宠物',
+}
+function interactions(tab = '动作') {
+  const tabs = ['动作', '表情', '宠物', '摆件']
+  const list =
+    tab === '动作'
+      ? gestures.map((k) =>
+          btn('act:' + k, actor(k, 1.45) + (gestureNames[k] || k), c.action === k ? 'picked' : ''),
+        )
+      : tab === '表情'
+        ? Object.entries(faceNames).map(([k, label]) =>
+            btn(
+              'face:' + k,
+              '<span class="faceCut"><canvas data-face="' + k + '" data-scale="3.6"></canvas></span>' + label,
+              c.expression === k ? 'picked' : '',
+            ),
+          )
+        : (tab === '宠物' ? pets : decorations).map((k) =>
+            btn(
+              (pets.includes(k) ? 'hug:' : 'use:') + k,
+              pic(k) +
+                furniture[k][0] +
+                '<small>' +
+                (pets.includes(k) ? '抱一抱' : furniture[k][3]) +
+                '</small>',
+            ),
+          )
+  modal(
+    '小窝互动',
+    choices(tabs, tabs, tab, 'interact') + '<div class="grid gestures">' + list.join('') + '</div>',
+  )
+}
+function hug(k) {
+  dialog.close()
+  update((x) => {
+    x.room.heldPet = k
+    S.place(x, k)
+    x.character.action = '抱抱'
+    S.remember(x, '她抱了抱' + furniture[k][0], 1)
+  })
+}
+function feedback(task) {
+  if (task.kind === 'GACHA') return animate()
+  const label = { PAY: '购买成功', GIFT: '收到点心', NOTE: '收到便条', EXCHANGE: '兑换成功' }[task.kind]
+  document.querySelector('.parcel')?.remove()
+  const el = document.createElement('div')
+  el.className = 'parcel'
+  el.setAttribute('role', 'status')
+  const outfit = find(all, task.key)
+  const artKey = foods[task.key] ? task.key + '0' : art[task.key] ? task.key : 'present'
+  el.innerHTML =
+    '<div>' +
+    actor('收礼', 2.85) +
+    '<i>' +
+    (outfit ? doll(1.1, '', task.key) : pic(artKey)) +
+    '</i><b>' +
+    esc(label) +
+    '</b><span>' +
+    esc(task.name || '新留言') +
+    '</span></div>'
+  $('#shell').appendChild(el)
+  draw(el)
+  setTimeout(() => el.remove(), 2100)
+}
 function draw(root) {
+  root
+    .querySelectorAll('[data-machine]')
+    .forEach((el) => play(el, machineRenderer(el, rolling ? bestResult().rarity : null), rolling ? 60 : 12))
+  root.querySelectorAll('[data-actor]').forEach((el) => {
+    const action = el.dataset.actor
+    const suit = el.dataset.look === 'plain' ? null : find(all, el.dataset.look || c.currentOutfitId)
+    const paintFrame = actorRenderer(el, c, find(hairList, c.currentHairId), suit, {
+      action,
+      scale: +el.dataset.size,
+      pet: r.heldPet,
+      food: r.tableSnack?.id,
+      toy: r.heldToy,
+      enter: root !== dialog || el.closest('.zoom'),
+    })
+    play(
+      el,
+      (ms) =>
+        paintFrame(
+          ms /
+            ({ 挥手: 1850, 跳舞: 2350, 玩手机: 2000, 学习: 3850, 伸懒腰: 4300, 拍照: 3900 }[action] || 3200),
+        ),
+      root === dialog && !el.closest('.zoom') ? 10 : 24,
+    )
+  })
+
   root.querySelectorAll('[data-art]').forEach((el) => {
     const grid = art[el.dataset.art]
     if (!grid) return
     el.width = grid[0].length
     el.height = grid.length
     paint(el, grid, paletteRoom)
+    const key = el.dataset.art
+    if (pets.includes(key))
+      play(
+        el,
+        (ms) => {
+          const phase = ms % 4100
+          el.getContext('2d').clearRect(0, 0, el.width, el.height)
+          paint(
+            el,
+            art[key + (phase > 3500 ? 'Joy' : phase > 2000 && phase < 2200 ? 'Blink' : '')],
+            paletteRoom,
+          )
+        },
+        8,
+      )
   })
   root.querySelectorAll('[data-scale]').forEach((el) => {
     const d = el.dataset,
@@ -378,11 +546,17 @@ function draw(root) {
       : d.suit === 'plain'
         ? null
         : find(all, d.suit || c.currentOutfitId)
-    drawDoll(el, appearance(), hair, suit, +d.scale)
+    drawDoll(el, d.face ? { ...c, expression: d.face } : appearance(), hair, suit, +d.scale)
   })
 }
 function go(k) {
   dialog.close()
+  if (k !== 'gacha') {
+    rolling = false
+    clearTimeout(timer)
+    showResults = false
+  }
+  $('.parcel')?.remove()
   page = k
   diy = false
   selected = ''
@@ -448,10 +622,11 @@ function compose() {
     '</button></form>'
   )
 }
-const actions = ['发呆', '睡觉', '玩手机', '吃东西', '学习']
+const actions = ['发呆', '睡觉', '玩手机', '吃东西', '学习', '更多']
 function room() {
   const last = s.chat.messages.at(-1)
   const lamp = r.placedItems.find((i) => i.key === 'lamp')
+  const sleeping = !diy && c.action === '睡觉' && r.placedItems.some((i) => i.key === 'bed')
   const scenery = ['晴空', '落日', '雨夜'][r.windowScene]
   return `<div class="roomTop">${btn('player', avatar(buddy) + '<span>' + esc(p.nickname) + '</span> ⌄', 'mini')}<span>${scenery} · ${esc(c.action)}</span>${btn('diy', diy ? '完成' : icon('edit') + ' 布置', 'pill')}</div>
  <div style="--lamp-x:${lamp?.x ?? 38}%;--lamp-y:calc(${lamp?.y ?? 49}% - 42px)" class="scene wall${r.wallpaper} ${night(r) ? 'night' : ''} ${diy ? 'editing' : ''}">
@@ -459,27 +634,31 @@ function room() {
  <div class="sky sky${r.windowScene}"><i></i><b></b><div></div></div><div class="picture">♡</div><div class="hanging">✦　✧　✦</div>
  ${r.placedItems
    .map(({ key, x, y, flip }) => {
+     if (!diy && ((c.action === '抱抱' && key === r.heldPet) || (c.action === '抱玩偶' && key === r.heldToy)))
+       return ''
      const snack = r.tableSnack
      const extra =
-       key === 'table' && snack
-         ? pic(snack.id + snack.stage)
-         : key === 'desk' && r.deskNotes.length
-           ? '<em>✉</em>'
-           : ''
+       key === 'bed' && sleeping
+         ? '<span class="tucked">' + actor('睡觉') + '</span><em>z Z</em>'
+         : key === 'table' && snack
+           ? pic(snack.id + snack.stage)
+           : key === 'desk' && r.deskNotes.length
+             ? '<em>✉</em>'
+             : ''
      return btn(
        'item:' + key,
        pic(key) + extra,
-       'object ' + key + (selected === key ? ' chosen' : ''),
+       'object ' + (pets.includes(key) ? 'pet ' : '') + key + (selected === key ? ' chosen' : ''),
        `aria-label="${furniture[key][0]}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--flip:${flip ? -1 : 1}"`,
      )
    })
    .join('')}
- <button data-a="poke" class="doll" aria-label="摸摸头">${doll(2)}<b>${{ 睡觉: 'Z z', 学习: '✎', 玩手机: '▣', 吃东西: '♡', 害羞: '♥', 撸猫: '♡' }[c.action] || ''}</b></button>
- </div>
+ ${sleeping ? '' : btn('poke', actor(diy ? '发呆' : c.action, 2.55) + '<b>' + ({ 抱抱: '♡', 害羞: '♥', 跳舞: '♫', 许愿: '✦', 比心: '♥', 挥手: '♡' }[c.action] || '') + '</b>', 'doll', 'aria-label="摸摸头"')}
+  </div>
  ${
    diy
      ? decor()
-     : choices(actions, actions, c.action, 'act') +
+     : choices(actions, actions, actions.includes(c.action) ? c.action : '更多', 'act') +
        btn(
          'go:chat',
          '<b>' +
@@ -507,17 +686,19 @@ function decor() {
     '<div class="tabs">' +
     r.unlockedItems
       .filter((k) => !r.placedItems.some((i) => i.key === k))
-      .map((k) => btn('place:' + k, '＋ ' + furniture[k][0]))
+      .map((k) => btn('place:' + k, pic(k) + furniture[k][0], 'decorItem'))
       .join('') +
     '</div>'
   )
 }
-function action(a) {
+function action(a, item) {
   if (a === '吃东西' && (!r.tableSnack || r.tableSnack.stage >= 2)) {
     toolbox('food')
     return
   }
   update((x) => {
+    if (item) S.place(x, item)
+    if (a === '睡觉') S.place(x, 'bed')
     x.character.action = a
     if (a === '吃东西') {
       S.place(x, 'table')
@@ -602,7 +783,7 @@ async function send(text, task) {
   busy = true
   dialog.close()
   draft = ''
-  if (task) page = 'chat'
+  if (task && task.kind !== 'GACHA') page = 'chat'
   const controller = new AbortController(),
     deadline = setTimeout(() => controller.abort(), 90000)
   pending = controller
@@ -614,11 +795,11 @@ async function send(text, task) {
     const result = await ask(s, persona, secret, controller.signal)
     if (!active()) return
     if (controller.signal.aborted) throw Error('请求已取消')
-    let stage = false
+    let completed = false
     busy = false
     update((x) => {
       if (!find(x.chat.messages, mid)) return
-      if (result.value && S.settle(x, mid, result.value)) stage = task.kind === 'GACHA'
+      if (result.value && S.settle(x, mid, result.value)) completed = true
       x.chat.messages.push({
         id: S.id(),
         role: 'assistant',
@@ -636,9 +817,11 @@ async function send(text, task) {
         S.remember(x, text, 3, '偏好与约定', [mid])
       S.summarize(x)
     })
-    if (stage) animate()
+    if (completed) feedback(task)
+    else if (task?.kind === 'GACHA') go('chat')
   } catch (e) {
     busy = false
+    if (task?.kind === 'GACHA') page = 'chat'
     render(store.get())
     toast('发送未完成 · ' + e.message)
   } finally {
@@ -660,15 +843,15 @@ function order(o) {
     memo: o.memo || '',
   })
 }
-const expressionsCN = ['自然', '眨眼', '微笑', '害羞', '睡觉']
 function wardrobe() {
   const chosen = tryOn || c.currentOutfitId
   return (
     `<div class="studio">${btn('zoom', doll(4, '', plain ? 'plain' : chosen), 'preview', 'aria-label="放大试穿"')}<div>${btn('plain', plain ? '显示套装' : '素衣预览')}${Object.keys(
-      expressions,
+      faceNames,
     )
-      .map((k, i) => btn('face:' + k, expressionsCN[i], c.expression === k ? 'active' : ''))
-      .join('')}</div></div>` +
+      .slice(0, 5)
+      .map((k) => btn('face:' + k, faceNames[k], c.expression === k ? 'active' : ''))
+      .join('')}${btn('interact:表情', '更多表情')}</div></div>` +
     row(
       '<strong>' + esc(plain ? '纯白素衣' : find(all, chosen).name) + '</strong>',
       plain
@@ -742,62 +925,108 @@ function setColor(v, restore = false) {
   })
 }
 function animate() {
-  rolling = true
+  rolling = !reduced.matches
+  showResults = !rolling
   go('gacha')
   clearTimeout(timer)
-  timer = setTimeout(finish, matchMedia('(prefers-reduced-motion:reduce)').matches ? 50 : 2350)
+  if (rolling) timer = setTimeout(finish, 4180)
 }
 function finish() {
   clearTimeout(timer)
   rolling = false
+  showResults = true
   if (page === 'gacha') render(s)
 }
+const bestResult = () =>
+  ['SSR', 'SR', 'R'].map((rank) => s.results.find((x) => x.rarity === rank)).find(Boolean)
 function gacha() {
   const stats = p.gachaStats,
     up = find(all, g.currentUpOutfitId)
-  const best = ['SSR', 'SR', 'R'].find((k) => s.results.some((x) => x.rarity === k))
+  const best = bestResult()
+  const reward = (x, size) => (art[x.key] ? pic(x.key) : doll(size, '', x.key))
+  const controls =
+    '<div class="pulls">' +
+    [1, 10]
+      .map((n) =>
+        btn(
+          'invite:' + n,
+          '请他' + (n === 1 ? '单抽' : '十连') + ' <b>¥' + poolCosts[n] + '</b>',
+          '',
+          busy ? 'disabled' : '',
+        ),
+      )
+      .join('') +
+    '</div>'
+  const counter = `<div class="ledger"><span>累计 ¥${p.totalSpent}</span><span>距保底 <b>${Math.max(1, g.hardPity - stats.pityCounter)}</b> 抽</span></div>`
+  if (showResults && best && !busy)
+    return (
+      counter +
+      `<article class="loot"><h2>本次收获</h2><p>新收集 ${s.results.filter((x) => x.fresh).length} 件　·　兑换币 +${s.results.reduce((sum, x) => sum + x.coins, 0)}</p><div class="results ${s.results.length === 1 ? 'solo' : ''}">` +
+      s.results
+        .map((x, i) =>
+          btn(
+            (art[x.key] ? 'place:' : 'wear:') + x.key,
+            '<b>' +
+              x.rarity +
+              (x.off ? ' · 歪' : '') +
+              '</b>' +
+              reward(x, s.results.length === 1 ? 2.8 : 1.18) +
+              '<small>' +
+              esc(x.name) +
+              '</small>' +
+              (x.fresh ? 'NEW!' : '+' + x.coins + ' 币') +
+              '<strong>' +
+              (art[x.key] ? '摆放' : '穿上') +
+              '</strong>',
+            x.rarity,
+            'style="--i:' + i + '"',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      row(btn('machine', '返回扭蛋机'), btn('report', '把战报发给他 →', 'primary')) +
+      '</article>' +
+      controls
+    )
+  const reveal = rolling
+    ? '<div class="reveal ' +
+      best.rarity +
+      '"><b>' +
+      best.rarity +
+      '</b>' +
+      reward(best, 3.15) +
+      '<h2>' +
+      esc(best.name) +
+      '</h2></div>'
+    : ''
   return (
-    row(
-      (rolling ? '玩家正在操作… ' : '') + '已氪 ¥' + p.totalSpent,
-      '距保底 ' + Math.max(1, g.hardPity - stats.pityCounter) + ' 抽',
+    counter +
+    btn(
+      'fitting:' + up.id,
+      '<span>' +
+        doll(3, '', up.id) +
+        '</span><div><small>本期限定　SSR ↑</small><b>' +
+        esc(up.name) +
+        '</b></div><em>试穿 ›</em>',
+      'featured',
+      rolling ? 'disabled' : '',
     ) +
-    `<div class="stage ${rolling ? 'rolling' : ''} ${best}"><small>本期 UP　/　SSR</small><h2>${esc(up.name)}</h2><div class="machine"><div class="glass">${doll(3, '', up.id)}${Array.from({ length: 9 }, (_, i) => '<i style="--i:' + i + '"></i>').join('')}</div><b></b><em></em></div></div>` +
+    '<div class="arcade"><canvas aria-label="星愿扭蛋机" data-machine></canvas>' +
+    reveal +
+    '</div>' +
     (rolling
-      ? btn('skip', '跳过动画', 'primary')
-      : row(btn('invite:1', '请他单抽 ¥20'), btn('invite:10', '请他十连 ¥198', 'primary'))) +
-    (!rolling && s.results.length
-      ? '<article><h3>本次收获</h3><div class="results">' +
-        s.results
-          .map((x) =>
-            btn(
-              (x.fresh || owned(s, x.key)) && find(all, x.key) ? 'wear:' + x.key : 'place:' + x.key,
-              '<b>' +
-                x.rarity +
-                (x.off ? ' · 歪' : '') +
-                '</b>' +
-                (art[x.key] ? pic(x.key) : doll(1, '', x.key)) +
-                '<small>' +
-                esc(x.name) +
-                '</small>' +
-                (x.fresh ? 'NEW!' : '＋' + x.coins) +
-                '<small>' +
-                (art[x.key] ? '摆放' : '穿上') +
-                '</small>',
-              x.rarity,
-            ),
-          )
-          .join('') +
-        '</div>' +
-        btn('report', '把战报发给他 →', 'primary') +
-        '</article>'
-      : '') +
-    '<p class="hint">SSR ' +
+      ? btn('skip', '跳过动画 ›', 'skip')
+      : busy
+        ? '<p role="status">正在等' + esc(p.nickname) + '回应邀请…</p>'
+        : controls) +
+    (!rolling && best && !busy ? btn('history', '上次收获 ›', 'history') : '') +
+    '<p class="rates">SSR ' +
     (100 * g.ssrRate).toFixed(1) +
-    '% · SR ' +
+    '%　·　SR ' +
     (100 * g.srRate).toFixed(1) +
-    '% · ' +
+    '%　·　' +
     g.softPity +
-    ' 抽后概率递增。歪卡后下次金色必为 UP。所有消费均为游戏模拟。</p>'
+    ' 抽后概率递增<br>歪卡后下次金色必为 UP。消费仅限游戏内模拟。</p>'
   )
 }
 function shop() {
@@ -1144,6 +1373,7 @@ function click(a, k) {
     case 'back':
       return page === 'room' || !store ? exit() : go('room')
     case 'go':
+      if (k === 'gacha' && rolling) return
       return go(k)
     case 'close':
       return dialog.close()
@@ -1247,6 +1477,12 @@ function click(a, k) {
         selected = k
         return render(s)
       }
+      if (pets.includes(k)) return hug(k)
+      if (toys.includes(k))
+        return update((x) => {
+          x.room.heldToy = k
+          x.character.action = '抱玩偶'
+        })
       if (k === 'lamp') return update((x) => (x.room.isNight = !night(r)))
       if (k === 'desk')
         return modal('书桌', row(btn('act:学习', '开始学习'), btn('diary', '私人日记')) + notes())
@@ -1257,7 +1493,15 @@ function click(a, k) {
       }
       if (k === 'plant') return toast('新长出了一片叶子。')
       return action(furniture[k][3])
+    case 'interact':
+      return interactions(k)
+    case 'hug':
+      return hug(k)
+    case 'use':
+      dialog.close()
+      return action(furniture[k][3], k)
     case 'act':
+      if (k === '更多') return interactions()
       dialog.close()
       return action(k)
     case 'poke':
@@ -1289,9 +1533,14 @@ function click(a, k) {
       if (!task || !confirm('手动执行这张卡片？仅计入游戏账单。')) return
       let done
       update((x) => (done = S.settle(x, k)))
-      if (done && task.kind === 'GACHA') animate()
+      if (done) feedback(task)
       return
     }
+    case 'history':
+      return finish()
+    case 'machine':
+      showResults = false
+      return render(s)
     case 'skip':
       return finish()
     case 'report':
@@ -1311,7 +1560,7 @@ function click(a, k) {
         x.player.wishCoins -= price
         S.grant(x, k)
       })
-      return toast('已兑换')
+      return feedback({ kind: 'EXCHANGE', name: find(items, k).name })
     }
     case 'shopTab':
       shopTab = k
@@ -1323,15 +1572,27 @@ function click(a, k) {
       tab = k
       break
     case 'face':
-      return update((x) => (x.character.expression = k))
+      dialog.close()
+      return update((x) => {
+        x.character.expression = k
+        if (['睡觉', '害羞', '收礼'].includes(c.action)) x.character.action = '发呆'
+      })
     case 'color':
       color = k
       break
-    case 'zoom':
+    case 'zoom': {
+      const pose = k || '站立'
+      const outfit = plain ? 'plain' : tryOn || c.currentOutfitId
+      const list = ['站立', ...gestures, '玩手机', '吃东西', '学习']
       return modal(
         '细节预览',
-        '<div class="zoom">' + doll(8, '', plain ? 'plain' : tryOn || c.currentOutfitId) + '</div>',
+        '<div class="zoom">' +
+          (k && pose !== '站立' ? actor(pose, 8, outfit) : doll(8, '', outfit)) +
+          '</div><div class="poseOptions">' +
+          list.map((key) => btn('zoom:' + key, key, key === pose ? 'active' : '')).join('') +
+          '</div>',
       )
+    }
     case 'hair':
       $('main').scrollTop = 0
       return update((x) => {
@@ -1352,6 +1613,7 @@ function click(a, k) {
       if (owned(s, k) && find(all, k)) {
         update((x) => (x.character.currentOutfitId = k))
         go('room')
+        $('.doll')?.classList.add('changed')
       }
       return
     case 'saveColor':

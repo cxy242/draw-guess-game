@@ -2,15 +2,35 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import * as S from '../reverse-otome-app/js/store.js'
-import { parseReply, ask } from '../reverse-otome-app/js/aiBridge.js'
+import { parseReply, ask, snapshot } from '../reverse-otome-app/js/aiBridge.js'
 import { normalizeGrid, derivePixelRamp } from '../reverse-otome-app/js/pixelEngine.js'
 import { hairs, baseBodyNude, baseUnderwear, expressions } from '../reverse-otome-app/js/baseAssets.js'
 import { outfits } from '../reverse-otome-app/js/outfitsData.js'
 
+import {
+  art,
+  pets,
+  decorations,
+  faceNames,
+  furniture,
+  paletteRoom,
+} from '../reverse-otome-app/js/roomData.js'
 const root = 'reverse-otome-app/js/'
 for (const file of fs.readdirSync(root)) execFileSync(process.execPath, ['--check', root + file])
 assert.equal(hairs.length, 4)
-assert.equal(outfits.length, 13)
+assert.equal(outfits.length, 19)
+assert.deepEqual(Object.keys(faceNames).sort(), Object.keys(expressions).sort())
+assert.equal(pets.length, 5)
+for (const k of [...pets, ...decorations]) {
+  assert(furniture[k][3])
+  for (const suffix of pets.includes(k) ? ['', 'Blink', 'Joy'] : ['']) {
+    const grid = art[k + suffix]
+    assert(grid.length && grid.length === art[k].length)
+    assert(grid.every((row) => row.length === art[k][0].length))
+    for (const code of new Set(grid.join('')))
+      assert(code === '.' || paletteRoom[code], k + suffix + ' missing ' + code)
+  }
+}
 const grids = [baseBodyNude, baseUnderwear, ...Object.values(expressions)]
 for (const h of hairs) {
   assert.equal(h.original, '#896f73')
@@ -18,6 +38,10 @@ for (const h of hairs) {
 }
 for (const outfit of outfits) {
   assert(outfit.outfitMain)
+  for (const [row, [start, data]] of Object.entries(outfit.poseRows || {})) {
+    assert(outfit.outfitMain[row] && start >= 0 && start + data.length <= 176)
+    assert([...data].every((code) => code === '.' || outfit.palette[code]))
+  }
   for (const layer of ['outfitBack', 'outfitMain', 'neckOverlay', 'headAcc']) {
     const grid = outfit[layer]
     if (!grid) continue
@@ -46,6 +70,22 @@ globalThis.window = {
     },
   },
 }
+// Old V2 saves retain user placements and purchased clothing when the new collection is added.
+const old = S.defaults('旧存档')
+delete old.room.heldPet
+old.room.placedItems = [{ key: 'cat', x: 28, y: 85, flip: true }]
+old.room.unlockedItems = ['cat']
+old.character.action = '撸猫'
+old.character.unlockedOutfits = outfits.slice(0, 2).map((o) => o.id)
+values.set('old', JSON.stringify(old))
+const upgraded = S.createStore('old', '旧存档', () => true).get()
+assert.deepEqual(upgraded.room.placedItems, old.room.placedItems)
+assert.equal(upgraded.character.action, '抱抱')
+assert(snapshot(upgraded).includes('抱着三花猫'))
+assert([...pets, ...decorations].every((k) => upgraded.room.unlockedItems.includes(k)))
+assert(S.owned(upgraded, outfits[1].id))
+assert(outfits.slice(13).every((o) => S.owned(upgraded, o.id) && o.rarity === '赠礼'))
+assert(!S.owned(upgraded, outfits[11].id))
 const store = S.createStore('a', '甲', () => live)
 store.update((s) => {
   S.visit(s)
@@ -105,6 +145,13 @@ S.pull(s, 10, () => 0.99)
 assert.equal(s.results.length, 10)
 assert.equal(s.player.totalSpent, 306)
 assert(s.player.wishCoins > 0)
+const ticket = { id: 'roll', task: { kind: 'GACHA', count: 10 } }
+s.chat.messages.push(ticket)
+assert(S.settle(s, ticket.id))
+const rolled = JSON.stringify(s)
+assert(!S.settle(s, ticket.id))
+assert.equal(JSON.stringify(s), rolled)
+assert.equal(s.player.totalSpent, 504)
 s.memory.entries.forEach((e) => (e.status = 'archived'))
 assert.equal(S.recall(s.memory, '薄荷糖').length, 0)
 console.log('PASS 反转乙游素材、独立存档、记忆召回、单轮指令、重复确认、保底与账单')

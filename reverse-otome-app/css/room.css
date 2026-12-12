@@ -376,3 +376,172 @@
     top: 76%;
   }
 }
+.room .tabs button {
+  padding-inline: 6px;
+}
+.room .tabs .decorItem canvas,
+.gestures canvas[data-art] {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+.gestures button {
+  font-size: 13px;
+  color: #5e4143;
+  background: #fffaf5;
+}
+.gestures .picked {
+  background: #ffebdd;
+  border-color: #c6856c;
+}
+.faceCut {
+  display: block;
+  height: 68px;
+  overflow: hidden;
+  position: relative;
+}
+.faceCut canvas {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.doll b,
+.bed em {
+  animation: floatHeart 2.4s ease-in-out infinite;
+}
+.pet canvas {
+  animation: petBreathe 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.bed .tucked {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 50%;
+  overflow: hidden;
+  border-bottom: 4px solid #ffdecf;
+}
+.bed em {
+  position: absolute;
+  right: -4px;
+  top: -8px;
+  color: #794a5c;
+  font-weight: bold;
+}
+@keyframes petBreathe {
+  50% {
+    transform: scale(0.98, 1.04);
+  }
+}
+@keyframes floatHeart {
+  0% {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-15px);
+  }
+}
+.parcel {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.parcel > div {
+  border-radius: 50% 50% 26px 26px;
+  padding: 16px 38px;
+  background: radial-gradient(#fffdfa, #ffefdd);
+  border: 4px double #d5a773;
+  box-shadow: 0 16px 80px #58273144;
+  color: #703f40;
+  text-align: center;
+  animation: parcelIn 2.1s both;
+}
+.parcel b,
+.parcel span {
+  display: block;
+}
+.parcel b {
+  font-size: 18px;
+}
+.parcel canvas {
+  animation: giftFly 0.65s ease-out both;
+}
+.changed:after,
+.parcel > div:after {
+  content: '✧　　　✦　　　✧';
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  white-space: nowrap;
+  text-shadow: 0 0 4px #ffbe4d;
+  color: white;
+  font-size: 20px;
+  animation: shine 1.4s 0.2s both;
+}
+@keyframes shine {
+  0% {
+    transform: translate(-50%, 80%) scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -130%) scale(1.6);
+    opacity: 0;
+  }
+}
+@keyframes parcelIn {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.93);
+  }
+  16%,
+  84% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes giftFly {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  60% {
+    transform: translateY(4px);
+  }
+}
+/* Only the torso is the poke target. Do not cover adjacent furniture with transparent pixels. */
+.doll {
+  width: 52px;
+  height: 166px;
+  overflow: visible;
+}
+.doll canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.doll b {
+  right: -18px;
+}
+@media (max-width: 365px) {
+  .doll {
+    width: 40px;
+  }
+  .room .tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}
