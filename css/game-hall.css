@@ -296,3 +296,15 @@
   position: relative;
   z-index: 1;
 }
+
+/* Match the paper cover of the pixel room. */
+.game-card-otome {
+  border-top: 3px solid #986d69;
+  background: #f8f7f3;
+}
+.game-card-otome .game-card-icon {
+  background: #896f73;
+}
+:root.theme-dark .game-card-otome {
+  background: var(--c-surface, #252121);
+}

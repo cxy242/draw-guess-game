@@ -3,6 +3,13 @@
 (function() {
   var GAMES = [
     {
+      id: 'reverse-otome',
+      title: '反转乙游',
+      meta: '像素小窝 · 换装',
+      icon: 'fa-solid fa-house',
+      tone: 'otome'
+    },
+    {
       id: 'werewolf',
       title: '狼人杀',
       meta: '发言 · 推理',
@@ -103,7 +110,7 @@
             '<span class="game-card-title">' + esc(game.title) + '</span>' +
             '<span class="game-card-meta">' + esc(game.meta) + '</span>' +
           '</span>' +
-      '<span class="game-card-status">' + (game.id === 'werewolf' || game.id === 'spicy-monopoly' || game.id === 'tarot' || game.id === 'bar-game' || game.id === 'candy-jar' ? '立即进入' : '暂未开放') + '</span>' +
+      '<span class="game-card-status">' + (game.id === 'reverse-otome' || game.id === 'werewolf' || game.id === 'spicy-monopoly' || game.id === 'tarot' || game.id === 'bar-game' || game.id === 'candy-jar' ? '立即进入' : '暂未开放') + '</span>' +
         '</button>'
     }).join('')
   }
@@ -311,6 +318,24 @@
     bindGameApiForm(page)
   }
 
+  function openOtome(card) {
+    if (document.getElementById('otome-frame')) return
+    var frame = document.createElement('iframe')
+    frame.id = 'otome-frame'
+    frame.title = '反转乙游 · 像素小窝'
+    frame.src = 'reverse-otome-app/index.html'
+    frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100000;background:#f8f7f3'
+    function close() {
+      document.removeEventListener('wanwan-wechat-identity-changed', close)
+      frame.remove()
+      card.focus()
+    }
+    frame.addEventListener('otome-close', close)
+    document.addEventListener('wanwan-wechat-identity-changed', close)
+    document.body.appendChild(frame)
+    frame.focus()
+  }
+
   function bindGameHallEvents(page) {
     var heading = page.querySelector('#game-hall-heading')
     if (heading) {
@@ -321,6 +346,7 @@
 
     page.querySelectorAll('.game-card, .game-card-candy').forEach(function(card) {
       card.addEventListener('click', function() {
+        if (card.getAttribute('data-game') === 'reverse-otome') return openOtome(card)
         if (card.getAttribute('data-game') === 'werewolf' && window.showWerewolfGame) {
           window.showWerewolfGame()
           return
