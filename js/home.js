@@ -8,7 +8,7 @@ var _homeWallpaperData = ''
 // ===== 仅SVG图标（网易云音乐、信息） =====
 var SVG_ICONS = {
   timebook: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><path fill="#100f0d" fill-rule="evenodd" d="M224 128h576c26 0 48 22 48 48v672c0 26-22 48-48 48H224c-26 0-48-22-48-48V176c0-26 22-48 48-48zM232 128h24v720h-24zM512 304c-88 0-160 72-160 160s72 160 160 160 160-72 160-160-72-160-160-160z"/><path fill="#100f0d" d="M499 346h26v118h-26zM512 451h128v26H512z"/><circle cx="512" cy="464" r="24" fill="#100f0d"/><path fill="#100f0d" d="M636 820h72v140l-36-30-36 30z"/></svg>',
-  xinge: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><path fill="#100f0d" fill-rule="evenodd" d="M168 272h688c26 0 48 22 48 48v384c0 26-22 48-48 48H168c-26 0-48-22-48-48V320c0-26 22-48 48-48zM160 352 512 592 864 352V308L512 548 160 308zM512 752c-8-8-92-70-92-122 0-33 26-59 59-59 17 0 28 6 33 17 5-11 16-17 33-17 33 0 59 26 59 59 0 52-84 114-92 122z"/></svg>',
+  reverseOtome: '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M16 28.5 5.6 18.2C-.9 11.8 3.1 4 9.4 4c2.9 0 5.1 1.3 6.6 3.4C17.5 5.3 19.7 4 22.6 4c6.3 0 10.3 7.8 3.8 14.2L16 28.5zm-2.4-16.9-4.8 4.6 4.8 4.6 1.6-1.6-2-1.9h5.9c3 0 5.1-2 5.1-5v-2.1h-2.4v2.1c0 1.7-1 2.6-2.7 2.6h-5.9l2-1.8-1.6-1.5z"/></svg>',
   instagram: '<svg xmlns="http://www.w3.org/2000/svg" height="800" width="800" viewBox="-24 -24 719.788 719.788"><g fill="#100f0d"><path d="M335.895 0c-91.224 0-102.663.387-138.49 2.021-35.752 1.631-60.169 7.31-81.535 15.612-22.088 8.584-40.82 20.07-59.493 38.743-18.674 18.673-30.16 37.407-38.743 59.495C9.33 137.236 3.653 161.653 2.02 197.405.386 233.232 0 244.671 0 335.895c0 91.222.386 102.661 2.02 138.488 1.633 35.752 7.31 60.169 15.614 81.534 8.584 22.088 20.07 40.82 38.743 59.495 18.674 18.673 37.405 30.159 59.493 38.743 21.366 8.302 45.783 13.98 81.535 15.612 35.827 1.634 47.266 2.021 138.49 2.021 91.222 0 102.661-.387 138.488-2.021 35.752-1.631 60.169-7.31 81.534-15.612 22.088-8.584 40.82-20.07 59.495-38.743 18.673-18.675 30.159-37.407 38.743-59.495 8.302-21.365 13.981-45.782 15.612-81.534 1.634-35.827 2.021-47.266 2.021-138.488 0-91.224-.387-102.663-2.021-138.49-1.631-35.752-7.31-60.169-15.612-81.534-8.584-22.088-20.07-40.822-38.743-59.495-18.675-18.673-37.407-30.159-59.495-38.743-21.365-8.302-45.782-13.981-81.534-15.612C438.556.387 427.117 0 335.895 0zm0 60.521c89.686 0 100.31.343 135.729 1.959 32.75 1.493 50.535 6.965 62.37 11.565 15.68 6.094 26.869 13.372 38.622 25.126 11.755 11.754 19.033 22.944 25.127 38.622 4.6 11.836 10.072 29.622 11.565 62.371 1.616 35.419 1.959 46.043 1.959 135.73 0 89.687-.343 100.311-1.959 135.73-1.493 32.75-6.965 50.535-11.565 62.37-6.094 15.68-13.372 26.869-25.127 38.622-11.753 11.755-22.943 19.033-38.621 25.127-11.836 4.6-29.622 10.072-62.371 11.565-35.413 1.616-46.036 1.959-135.73 1.959-89.694 0-100.315-.343-135.73-1.96-32.75-1.492-50.535-6.964-62.37-11.564-15.68-6.094-26.869-13.372-38.622-25.127-11.754-11.753-19.033-22.943-25.127-38.621-4.6-11.836-10.071-29.622-11.565-62.371-1.616-35.419-1.959-46.043-1.959-135.73 0-89.687.343-100.311 1.959-135.73 1.494-32.75 6.965-50.535 11.565-62.37 6.094-15.68 13.373-26.869 25.126-38.622 11.754-11.755 22.944-19.033 38.622-25.127 11.836-4.6 29.622-10.072 62.371-11.565 35.419-1.616 46.043-1.959 135.73-1.959"/><path d="M335.895 447.859c-61.838 0-111.966-50.128-111.966-111.964 0-61.838 50.128-111.966 111.966-111.966 61.836 0 111.964 50.128 111.964 111.966 0 61.836-50.128 111.964-111.964 111.964zm0-284.451c-95.263 0-172.487 77.224-172.487 172.487 0 95.261 77.224 172.485 172.487 172.485 95.261 0 172.485-77.224 172.485-172.485 0-95.263-77.224-172.487-172.485-172.487m219.608-6.815c0 22.262-18.047 40.307-40.308 40.307-22.26 0-40.307-18.045-40.307-40.307 0-22.261 18.047-40.308 40.307-40.308 22.261 0 40.308 18.047 40.308 40.308"/></g></svg>',
   taobao: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><path d="M152.576516 353.144969 101.660339 431.755417l93.919704 58.484798c0 0 62.441122 32.166639 32.510667 92.543591C200.396439 639.892491 63.989249 764.94675 63.989249 764.94675l122.130018 76.718293c84.630942-184.571141 78.954477-159.973123 100.112212-226.370569 21.845792-67.429531 26.662187-119.205779-10.320847-156.876869C228.434739 410.425668 223.102301 405.953301 152.576516 353.144969z"></path><path d="M219.317991 323.558542c44.379641 0 80.33059-32.338653 80.33059-72.245926 0-40.251302-35.950949-72.589955-80.33059-72.589955-44.723669 0-80.502604 32.510667-80.502604 72.589955C138.987401 291.047875 174.594322 323.558542 219.317991 323.558542z"></path><path d="M944.873509 332.503276c0 0-26.662187-207.793046-478.199227-79.126491 19.437594-33.88678 28.554342-55.732572 28.554342-55.732572l-112.669242-31.994625c0 0-45.583739 149.652276-126.774399 219.317991 0 0 78.782463 45.755753 77.922392 44.379641 22.533848-22.705863 42.831514-45.755753 60.032925-68.117588 18.061482-8.084663 35.434907-15.48127 52.29229-22.361834-20.985721 37.843104-54.528473 94.607761-88.243239 130.386696l47.475895 41.971443c0 0 32.510667-31.478582 67.77356-69.149672l40.251302 0 0 69.837729-157.220897 0L356.069209 567.646565l157.220897 0 0 133.654964-6.020494-0.172014c-17.373425-0.860071-44.207626-3.78431-54.872501-20.641693-12.729044-20.641693-3.268268-57.968755-2.752226-81.19066l-108.540904 0-3.956325 2.236183c0 0-39.907274 179.410717 114.733412 175.454393 144.491853 3.956325 227.402654-40.767344 267.309928-71.55787l15.825298 59.516882 89.103309-37.67109-60.376953-148.620192L691.496724 601.533345l13.417101 50.744163c-18.233496 14.105157-39.73526 24.426004-62.613136 32.166639L642.300689 567.646565l153.264572 0 0-55.904586-153.264572 0 0-69.837729 153.780615 0 0-55.732572-273.502436 0c19.781623-24.25399 35.090879-46.44381 39.219217-60.376953l-47.819923-13.073072c204.696792-73.966068 318.742147-61.237023 317.882076 59.86091L831.860239 691.496724c0 0 12.040988 109.400974-112.497228 101.660339l-67.429531-14.621199-15.653284 64.505291c0 0 290.875861 83.942886 314.613808-141.395599C974.459936 476.307072 944.873509 332.503276 944.873509 332.503276z"></path></svg>',
   bookstore: '<svg viewBox="0 0 1026 1024" xmlns="http://www.w3.org/2000/svg"><path d="M981.931864 790.573146c3.078156 18.468938-0.513026 34.885772-11.286573 49.763527s-25.138277 23.599198-43.607215 26.677355l-110.813627 17.442886c-17.955912 3.078156-34.372745-0.513026-49.250501-11.286573-14.877756-10.773547-24.112224-25.138277-27.190381-43.607215L644.873747 233.426854c-1.026052-9.234469-0.513026-17.955912 1.539079-26.164329 2.052104-8.208417 5.643287-15.903808 10.773547-23.086172s11.286573-12.825651 18.981964-17.442886c7.695391-4.617234 15.903808-7.695391 25.138276-9.747495l109.787575-17.442886c18.468938-3.078156 34.885772 1.026052 49.763527 11.799599s23.599198 25.651303 26.677355 44.120241l94.396794 595.11022zM517.643287 135.438878c18.468938 0 34.372745 6.669339 47.198396 19.49499s19.49499 28.729459 19.49499 47.198397v616.657314c0 18.468938-6.669339 34.372745-19.49499 47.198397s-28.729459 19.49499-47.198396 19.49499H421.707415c-18.468938 0-34.372745-6.669339-47.198397-19.49499s-19.49499-28.729459-19.49499-47.198397V202.132265c0-18.468938 5.130261-34.372745 14.877756-47.198397 9.747495-12.825651 24.112224-19.49499 43.607214-19.49499h104.144289z m0 465.314629c6.156313 0 11.286573-3.078156 15.903807-8.721443s6.669339-12.825651 6.669339-20.521042c0-8.721443-2.052104-15.903808-6.669339-21.034068-4.104208-5.643287-9.747495-8.208417-15.903807-8.208417H421.707415c-6.156313 0-11.286573 2.56513-15.903808 8.208417-4.104208 5.643287-6.669339 12.825651-6.669338 21.034068 0 8.208417 2.052104 14.877756 6.669338 20.521042 4.104208 5.643287 9.747495 8.721443 15.903808 8.721443h95.935872z m0-117.482966c6.156313 0 11.286573-3.078156 15.903807-8.721443 4.104208-5.643287 6.669339-12.825651 6.669339-21.547094 0-8.721443-2.052104-15.903808-6.669339-21.034068s-9.747495-8.208417-15.903807-8.208417H421.707415c-6.156313 0-11.286573 2.56513-15.903808 8.208417-4.104208 5.643287-6.669339 12.825651-6.669338 21.034068 0 8.721443 2.052104 15.903808 6.669338 21.547094 4.104208 5.643287 9.747495 8.721443 15.903808 8.721443h95.935872zM227.783567 135.438878c18.468938 0 34.372745 6.669339 47.711423 19.49499 13.338677 12.825651 20.008016 28.729459 20.008016 47.198397v616.657314c0 18.468938-6.669339 34.372745-20.008016 47.198397-13.338677 12.825651-29.242485 19.49499-47.711423 19.49499H131.847695c-18.468938 0-34.372745-6.669339-47.711422-19.49499s-20.008016-28.729459-20.008016-47.198397V202.132265c0-18.468938 6.669339-34.372745 20.008016-47.198397s29.242485-19.49499 47.711422-19.49499h95.935872z m-92.344689 230.861723c-6.669339 0-12.312625 2.56513-16.416834 8.208417-4.104208 5.643287-6.669339 12.825651-6.669339 21.034068 0 8.208417 2.052104 14.877756 6.669339 20.521042 4.104208 5.643287 9.747495 8.721443 16.416834 8.721443h88.753507c6.669339 0 12.312625-3.078156 15.903807-8.721443 4.104208-5.643287 6.156313-12.825651 6.156313-20.521042 0-8.721443-2.052104-15.903808-6.156313-21.034068-4.104208-5.643287-9.234469-8.208417-15.903807-8.208417H135.438878z m92.344689 289.85972c6.669339 0 12.312625-2.56513 15.903808-8.208417s6.156313-12.312625 6.156312-20.521042c0-8.721443-2.052104-15.390782-6.156312-20.521042s-9.234469-7.695391-15.903808-7.695391h-92.344689c-6.669339 0-12.312625 2.56513-16.416834 7.695391-4.104208 5.130261-6.669339 12.312625-6.669339 20.521042s2.052104 14.877756 6.669339 20.521042c4.104208 5.643287 9.747495 8.208417 16.416834 8.208417h92.344689z m0-113.891784c6.669339 0 12.312625-2.56513 15.903808-8.208417 4.104208-5.643287 6.156313-12.825651 6.156312-21.034068s-2.052104-15.903808-6.156312-21.034068c-4.104208-5.643287-9.234469-8.208417-15.903808-8.208417h-92.344689c-6.669339 0-12.312625 2.56513-16.416834 8.208417-4.104208 5.643287-6.669339 12.825651-6.669339 21.034068s2.052104 15.903808 6.669339 21.034068c4.104208 5.643287 9.747495 8.208417 16.416834 8.208417h92.344689z"></path></svg>',
@@ -80,7 +80,7 @@ var DESKTOP_ICONS = [
   { id: 'miss-you',  fa: 'fa-solid fa-fire-flame-curved', label: '想见你',  action: function() { window.showMissYouPage && showMissYouPage() } },
   { id: 'ensemble',  fa: 'fa-solid fa-users', label: '群像',  action: function() { window.showEnsemblePage && showEnsemblePage() } },
   { id: "relmap", svg: SVG_ICONS.relmap, label: "关系图谱", action: function() { window.showRelationshipV4Page && window.showRelationshipV4Page(); } },
-  { id: 'xinge', svg: SVG_ICONS.xinge, label: '信格', action: function() { window.showXingePage && showXingePage() } },
+  { id: 'reverseOtome', svg: SVG_ICONS.reverseOtome, label: '心动逆位', action: function(el) { window.openReverseOtome && window.openReverseOtome(el) } },
   { id: 'timebook', svg: SVG_ICONS.timebook, label: '拾光', action: function() { window.showTimeBook && showTimeBook() } },
   { id: 'memory',    fa: 'fa-brands fa-deezer',         label: '记忆',     action: function() { window.showMemoryPage && showMemoryPage() } },
   { id: 'wallet',    fa: 'fa-brands fa-apple-pay',      label: '钱迹',     action: function() { window.showWalletApp && showWalletApp() } },
@@ -93,10 +93,7 @@ var DESKTOP_ICONS = [
 ]
 
 var DESKTOP_PAGE2_ICONS = [
-  { id: 'pilulier', svg: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="24" height="20" rx="5"/><path d="M4 13h24M10 10h1m5 0h1m5 0h1"/><g transform="rotate(-24 16 20)"><rect x="9" y="16" width="14" height="7" rx="3.5"/><path d="M16 16v7"/></g></svg>', label: '药盒', action: function() { window.showPilulierPage && window.showPilulierPage(); } },
   { id: 'tutorial', img: 'img/wanwan.png', label: '教程', action: function() { window.showTutorialPage && showTutorialPage() } },
-  { id: 'loveDiary', fa: 'fa-solid fa-heart-pulse', label: '恋爱记', action: function() {} },
-  { id: 'wanwanFarm', fa: 'fa-solid fa-seedling', label: '月月农场', action: function() {} },
   { id: 'visualnovel', svg: SVG_ICONS.visualnovel, label: '橙光', action: function() { window.showAvgPage && showAvgPage() } },
   { id: 'terminal', fa: 'fa-solid fa-terminal', label: '终端', action: function() { window.showTerminalPage && showTerminalPage() } }
 ]
@@ -132,14 +129,14 @@ var _desktopPointerDown = null
 var _desktopResizeBound = false
 
 function getDesktopIconRegistry() {
-  var registry = {}
+  var registry = Object.create(null)
   DESKTOP_ICON_PAGES.concat([DOCK_ICONS]).forEach(function(group) {
     group.forEach(function(item) {
       registry[item.id] = item
     })
   })
   _desktopWidgets.forEach(function(widget) {
-    registry[widget.id] = widget
+    if (!registry[widget.id]) registry[widget.id] = widget
   })
   return registry
 }
@@ -353,12 +350,21 @@ function getDesktopItemSize(id) {
   var item = getDesktopIconRegistry()[id]
   if (item && item.type === 'widget') {
     var rows = item.templateId === 'bio-card' ? 3 : item.rows
-    return {
-      cols: Math.max(1, Math.min(DESKTOP_GRID_COLS, item.cols || 1)),
-      rows: Math.max(1, rows || 1)
-    }
+    return desktopWidgetSize(item.cols, rows)
   }
   return { cols: 1, rows: 1 }
+}
+
+function desktopWidgetSize(cols, rows) {
+  return {
+    cols: Math.max(1, Math.min(DESKTOP_GRID_COLS, Math.floor(Number(cols)) || 1)),
+    rows: Math.max(1, Math.min(_desktopGridRows, Math.floor(Number(rows)) || 1))
+  }
+}
+
+function setDesktopGridRows(rows) {
+  _desktopGridRows = Math.max(DESKTOP_DEFAULT_ROWS, Math.min(24, Math.floor(Number(rows)) || DESKTOP_DEFAULT_ROWS))
+  _desktopSlotsPerPage = DESKTOP_GRID_COLS * _desktopGridRows
 }
 
 function normalizeDesktopWidgetDefinition(widget) {
@@ -499,6 +505,7 @@ function canPlaceItemAt(slots, id, slotIndex, ignoreId) {
 }
 
 function canPlaceSizeAt(slots, size, slotIndex, ignoreId) {
+  if (!Number.isInteger(slotIndex) || slotIndex < 0) return false
   var col = slotIndex % DESKTOP_GRID_COLS
   var row = Math.floor(slotIndex / DESKTOP_GRID_COLS)
   if (col + size.cols > DESKTOP_GRID_COLS || row + size.rows > _desktopGridRows) return false
@@ -591,7 +598,7 @@ function normalizeDesktopLayout(layout, keepTrailingEmpty) {
   var registry = getDesktopIconRegistry()
   var defaults = getDefaultDesktopLayout()
   var source = layout && Array.isArray(layout.pages) && Array.isArray(layout.dock) ? layout : defaults
-  var seen = {}
+  var seen = Object.create(null)
   var next = { grid: { cols: DESKTOP_GRID_COLS }, pages: [], dock: [] }
   var queue = []
 
@@ -615,8 +622,15 @@ function normalizeDesktopLayout(layout, keepTrailingEmpty) {
     }
   }
 
+  var hasOtome = source.dock.includes('reverseOtome') || source.pages.some(function(page) {
+    return getPageSlots(page).includes('reverseOtome')
+  })
+  function migrateApp(id) {
+    return id === 'xinge' && !hasOtome ? 'reverseOtome' : id
+  }
   source.dock.forEach(function(id) {
-    if (!registry[id] || seen[id] || next.dock.length >= DOCK_MAX_ICONS) return
+    id = migrateApp(id)
+    if (!registry[id] || registry[id].type === 'widget' || seen[id] || next.dock.length >= DOCK_MAX_ICONS) return
     seen[id] = true
     next.dock.push(id)
   })
@@ -625,12 +639,17 @@ function normalizeDesktopLayout(layout, keepTrailingEmpty) {
     var slots = getPageSlots(page)
     var nextPage = createEmptyDesktopPage()
     slots.forEach(function(id, slotIndex) {
+      id = migrateApp(id)
       if (!registry[id] || seen[id]) return
       seen[id] = true
       if (slotIndex < _desktopSlotsPerPage && canPlaceItemAt(nextPage.slots, id, slotIndex)) markItemSlots(nextPage.slots, id, slotIndex)
       else queue.push(id)
     })
     next.pages[pageIndex] = nextPage
+  })
+  // Older builds could put widgets in the dock when swapping a dock icon.
+  source.dock.forEach(function(id) {
+    if (registry[id] && registry[id].type === 'widget') queueIcon(id)
   })
   placeQueuedIcons(0)
 
@@ -657,8 +676,7 @@ async function loadDesktopLayout() {
   var cfg = await db.config.get(DESKTOP_LAYOUT_KEY)
   var saved = cfg && cfg.value
   if (saved && saved.gridRows) {
-    _desktopGridRows = saved.gridRows
-    _desktopSlotsPerPage = DESKTOP_GRID_COLS * _desktopGridRows
+    setDesktopGridRows(saved.gridRows)
   }
   _desktopLayout = normalizeDesktopLayout(saved, false)
   return _desktopLayout
@@ -801,10 +819,7 @@ function placeIconInFirstEmptySlot(id, preferredPage) {
 
 function placeWidgetInFirstEmptySlot(widget, preferredPage) {
   widget = normalizeDesktopWidgetDefinition(widget)
-  var size = {
-    cols: Math.max(1, Math.min(DESKTOP_GRID_COLS, widget.cols || 1)),
-    rows: Math.max(1, widget.rows || 1)
-  }
+  var size = desktopWidgetSize(widget.cols, widget.rows)
   var layout = ensureDesktopLayout()
   var startPage = Math.max(0, preferredPage == null ? currentPage : preferredPage)
   for (var i = startPage; i < layout.pages.length; i++) {
@@ -851,7 +866,7 @@ function moveIconToDesktop(id, pageIndex, slotIndex) {
     markItemSlots(page.slots, id, slotIndex)
   }
   if (targetId && targetId !== id) {
-    if (source && source.area === 'dock') {
+    if (source && source.area === 'dock' && getDesktopItem(targetId).type !== 'widget') {
       layout.dock.splice(Math.min(source.index, layout.dock.length), 0, targetId)
     } else {
       // 放到第一个空slot，避免 placeIconAtDesktopSlot 的 ignoreId 导致两个图标重叠
@@ -2596,13 +2611,8 @@ function buildCustomHtmlWidgetInner(widget) {
 function updateDesktopGridMetrics() {
   var viewport = document.getElementById('desktop-viewport')
   if (!viewport) return
-  var dock = document.getElementById('dock-area')
-  var editBar = document.querySelector('.desktop-edit-bar')
-  if (dock) dock.style.display = 'none'
-  if (editBar) editBar.style.display = 'none'
   var viewportHeight = viewport.getBoundingClientRect().height
-  if (dock) dock.style.display = ''
-  if (editBar) editBar.style.display = ''
+  if (!viewportHeight) return
   var sample = document.createElement('button')
   sample.className = 'app-icon desktop-measure-icon'
   sample.innerHTML = '<div class="icon-bg"></div><span class="icon-label">测试</span>'
@@ -2613,9 +2623,10 @@ function updateDesktopGridMetrics() {
   var rowGap = 20
   var usableHeight = Math.max(0, viewportHeight - paddingY)
   var rows = Math.max(3, Math.floor((usableHeight + rowGap) / (iconHeight + rowGap)))
-  _desktopGridRows = rows
-  _desktopSlotsPerPage = rows * DESKTOP_GRID_COLS
-  document.documentElement.style.setProperty('--desktop-grid-rows', String(rows))
+  setDesktopGridRows(rows)
+  // On very short viewports keep the three-row grid and shrink the icon to its cell.
+  var cellHeight = (usableHeight - rowGap * (_desktopGridRows - 1)) / _desktopGridRows
+  viewport.style.setProperty('--desktop-icon-height', Math.max(16, Math.min(60, Math.floor(cellHeight - (iconHeight - 60)))) + 'px')
 }
 
 function bindDesktopPageDot(dot) {
@@ -2771,7 +2782,7 @@ function renderIcons(page) {
         return
       }
       var clicked = getDesktopItem(this.dataset.id)
-      if (clicked) clicked.action()
+      if (clicked) clicked.action(this)
     })
     bindEditableIcon(el)
     slot.appendChild(el)
@@ -2782,6 +2793,7 @@ function renderIcons(page) {
 // ===== 渲染桌面DOM =====
 function renderDesktop() {
   var app = document.getElementById('app')
+  resetDesktopGesture()
   app.innerHTML = ''
   var layout = ensureDesktopLayout()
   TOTAL_PAGES = layout.pages.length
@@ -2805,12 +2817,12 @@ function renderDesktop() {
     '<div class="page-dots" id="page-dots"></div>' +
     '<div class="dock-area" id="dock-area"></div>'
   app.appendChild(home)
+  renderDock()
   updateDesktopGridMetrics()
   _desktopLayout = normalizeDesktopLayout(_desktopLayout, _desktopEditing)
   layout = ensureDesktopLayout()
   TOTAL_PAGES = layout.pages.length
   renderDesktopPages()
-  renderDock()
   for (var i = 0; i < TOTAL_PAGES; i++) renderIcons(i)
   bindPageDots()
   bindDesktopSwipe()
@@ -2823,12 +2835,14 @@ function bindDesktopResize() {
   if (_desktopResizeBound) return
   _desktopResizeBound = true
   var resizeTimer = 0
-  var lastResizeWidth = window.innerWidth
+  window.addEventListener('blur', resetDesktopGesture)
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden) resetDesktopGesture()
+  })
+  document.addEventListener('pointerup', endDesktopPress, true)
+  document.addEventListener('pointercancel', endDesktopPress, true)
   window.addEventListener('resize', function() {
     if (!_appStarted) return
-    var nextWidth = window.innerWidth
-    var widthChanged = nextWidth !== lastResizeWidth
-    lastResizeWidth = nextWidth
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(function() {
       var active = document.activeElement
@@ -2838,12 +2852,8 @@ function bindDesktopResize() {
         (active.closest && active.closest('[contenteditable="true"]'))
       )
       if (isTextEditing) return
-      if (document.querySelector('#app > .full-page')) return
       if (!document.getElementById('home-page')) return
-      if (!widthChanged && !_desktopEditing) return
-      cleanDesktopPages()
-      if (_desktopEditing) ensureEditableTrailingPage()
-      renderDesktop()
+      window.refreshDesktop()
     }, 120)
   }, { passive: true })
 }
@@ -2889,7 +2899,7 @@ function renderDock() {
         e.preventDefault()
         return
       }
-      item.action()
+      item.action(btn)
     })
     bindEditableIcon(btn)
     dock.appendChild(btn)
@@ -2926,10 +2936,15 @@ function enterDesktopEditMode(startEl, pointerEvent) {
 
 async function exitDesktopEditMode() {
   _desktopEditing = false
-  clearDesktopEdgeTimer()
-  cleanDesktopPages()
-  await saveDesktopLayout()
-  renderDesktop()
+  resetDesktopGesture()
+  document.getElementById('home-page')?.classList.remove('desktop-editing')
+  window.refreshDesktop()
+  try {
+    await saveDesktopLayout()
+  } catch (error) {
+    window.toast && window.toast('桌面布局保存失败')
+    console.error('[月月] 保存桌面布局失败:', error)
+  }
 }
 
 function bindDesktopEditChrome() {
@@ -2944,15 +2959,16 @@ function bindEditableIcon(el) {
     e.preventDefault()
   })
   el.addEventListener('pointerdown', function(e) {
-    if (e.button != null && e.button !== 0) return
-    e.preventDefault()
+    if (e.isPrimary === false || _desktopDrag || (e.button != null && e.button !== 0)) return
+    clearDesktopPointerDown()
+    if (_desktopEditing) e.preventDefault()
     _desktopPointerDown = {
       el: el,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       timer: setTimeout(function() {
-        enterDesktopEditMode(el, e)
+        if (_desktopPointerDown && el.isConnected) enterDesktopEditMode(el, e)
       }, EDIT_LONG_PRESS_MS)
     }
   }, NON_PASSIVE_POINTER_OPTIONS)
@@ -2965,14 +2981,18 @@ function bindEditableIcon(el) {
     if (!_desktopEditing && (dx > 8 || dy > 8)) clearDesktopPointerDown()
     if (_desktopEditing && !_desktopDrag && (dx > 3 || dy > 3)) startDesktopDrag(el, e)
   }, NON_PASSIVE_POINTER_OPTIONS)
-  el.addEventListener('pointerup', function(e) {
-    if (_desktopPointerDown && e.pointerId !== _desktopPointerDown.pointerId) return
-    clearDesktopPointerDown()
+  el.addEventListener('pointerleave', function(e) {
+    if (!_desktopDrag) endDesktopPress(e)
   })
-  el.addEventListener('pointercancel', function(e) {
-    if (_desktopPointerDown && e.pointerId !== _desktopPointerDown.pointerId) return
-    clearDesktopPointerDown()
-  })
+}
+
+function endDesktopPress(e) {
+  if (_desktopPointerDown && e.pointerId === _desktopPointerDown.pointerId) clearDesktopPointerDown()
+}
+
+function resetDesktopGesture() {
+  clearDesktopPointerDown()
+  cleanupDesktopDrag()
 }
 
 function clearDesktopPointerDown() {
@@ -3199,6 +3219,7 @@ function bindDesktopSwipe() {
   if (!wrapper || !homePage) return
   var startX = 0, startY = 0, isDragging = false, isHorizontal = null
   homePage.addEventListener('touchstart', function(e) {
+    if (e.touches.length !== 1) { isDragging = false; return }
     if (_desktopDrag || (_desktopEditing && e.target.closest('.app-icon, .dock-item, .desktop-widget'))) return
     startX = e.touches[0].clientX
     startY = e.touches[0].clientY
@@ -3214,10 +3235,11 @@ function bindDesktopSwipe() {
       if (dx > 5 || dy > 5) isHorizontal = dx > dy
     }
   }, { passive: true })
+  homePage.addEventListener('touchcancel', function() { isDragging = false }, { passive: true })
   homePage.addEventListener('touchend', function(e) {
-    if (_desktopDrag) return
     if (!isDragging) return
     isDragging = false
+    if (_desktopDrag || e.touches.length) return
     if (isHorizontal === false) return
     var dx = e.changedTouches[0].clientX - startX
     if (Math.abs(dx) < 40) return
@@ -3277,15 +3299,15 @@ function toggleNotificationPanel() {
 
 // ===== 刷新桌面 =====
 window.refreshDesktop = function() {
+  resetDesktopGesture()
   renderTopWidget()
+  renderDock()
   updateDesktopGridMetrics()
   cleanDesktopPages()
   if (_desktopEditing) ensureEditableTrailingPage()
   renderDesktopPages()
-  renderDock()
   for (var i = 0; i < TOTAL_PAGES; i++) renderIcons(i)
   bindPageDots()
-  bindDesktopEditChrome()
   switchDesktopPage(currentPage, true)
 }
 
@@ -3482,8 +3504,7 @@ async function applyiScreenBackupData(data) {
     })
     : []
   if (widgetsGallery.layout && widgetsGallery.layout.gridRows) {
-    _desktopGridRows = widgetsGallery.layout.gridRows
-    _desktopSlotsPerPage = DESKTOP_GRID_COLS * _desktopGridRows
+    setDesktopGridRows(widgetsGallery.layout.gridRows)
   }
   _desktopLayout = normalizeDesktopLayout(widgetsGallery.layout || null, false)
 

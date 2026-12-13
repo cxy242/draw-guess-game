@@ -14,9 +14,7 @@ assert.doesNotMatch(opening, /\bcontrols\b/);
 assert.doesNotMatch(html.slice(0, html.indexOf('<div id="loading"')), /rel="stylesheet"/);
 assert.match(html, /<script async fetchpriority="high" src="js\/opening-code\.js/);
 assert.ok(html.indexOf('js/opening-code.js') < html.indexOf('js/db.js'));
-for (const file of ['css/xinge-fix.css', 'css/xinge-ext.css']) {
-  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /@import.*https:/);
-}
+assert.doesNotMatch(html, /(?:src|href)="(?:js|css)\/(?:xinge[.-]|pilulier\.)/);
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 

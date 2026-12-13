@@ -26,6 +26,14 @@ const listeners={},deleted=[];const sw={location:{origin:'https://phone.test'},a
 const cacheVersion=JSON.parse(fs.readFileSync('version.json','utf8')).version;
 const sc=vm.createContext({self:sw,URL,Blob,fetch:async()=>new Response('failed',{status:503}),caches:{keys:async()=>['other-app-cache','wanwan-static-old','wanwan-static-'+cacheVersion],delete:async key=>deleted.push(key)},setInterval:()=>1});vm.runInContext(fs.readFileSync('sw.js','utf8'),sc);
 assert.equal(sc.cacheKind(new Request('https://phone.test/js/main.js?v=6.10.0'),new URL('https://phone.test/js/main.js?v=6.10.0')),'static');
+for(const path of ['index.html?v=2','js/outfitsData.js?v=2','css/theme.css?v=2','js/grid.js?v=2','js/memoryLedger.js?v=1']){
+  const url=new URL('/reverse-otome-app/'+path,'https://phone.test');
+  assert.equal(sc.cacheKind(new Request(url),url),'otome');
+}
+for(const path of ['js/profile.js?v=2','js/app.js','js/app.js?v=2&uid=123','chat.json?v=2']){
+  const url=new URL('/reverse-otome-app/'+path,'https://phone.test');
+  assert.equal(sc.cacheKind(new Request(url),url),'');
+}
 for(const url of ['https://phone.test/api/avatar.jpg','https://phone.test/bar-api/barfile.js','https://other.test/a.jpg','https://phone.test/version.json'])assert.equal(sc.cacheKind(new Request(url),new URL(url)),'');
 assert.equal(sc.cacheKind(new Request('https://phone.test/img/a.jpg',{headers:{authorization:'test'}}),new URL('https://phone.test/img/a.jpg')),'');
 await new Promise(resolve=>listeners.activate({waitUntil:p=>p.then(resolve)}));assert.deepEqual(deleted,['wanwan-static-old']);let result;await sc.handleBackgroundFetch({url:'https://vendor.test/chat/completions',requestId:'one'},{postMessage:x=>result=x});assert.equal(result.ok,false);assert.equal(result.status,503);
