@@ -383,6 +383,7 @@
     const line = sentenceFor(text, quote);
     return (
       !!line &&
+      norm(quote).length >= 2 &&
       S(text).includes(quote) &&
       !futureOnly(line) &&
       !/[“「『]|(?:吗|没有做|没做)[。！？!?；;\s]*$/.test(line) &&
@@ -423,7 +424,10 @@
     /完了|练完|写完|看完|读完|整理完|完成了|已完成|做完|修好了|做好了|交给.{1,24}了|送给.{1,24}了|送到了|交到了|送到.{1,24}了|交到.{1,24}了|交给.{1,24}手里|递到.{1,24}手里|给了|交了|归还了|还回去了|预约好了|买到了|发出去了|已经.{1,24}给.{1,24}了/;
   function confirmsTask(text, quote, title) {
     const line = sentenceFor(text, quote);
-    return allowedProof(text, quote) && completionVerb.test(line) && taskMatches(title, line);
+    const explicitPastAction =
+      /(?:已经|刚刚|刚才)(?!在|还在|才开始)[^。！？\n]{2,45}(?:了|成功)[。！\s]*$/.test(line) &&
+      !/在做|还在|答应|承诺|说好|约好|要去|不想|只能|不再|还要/.test(line);
+    return allowedProof(text, quote) && (completionVerb.test(line) || explicitPastAction) && taskMatches(title, line);
   }
   function clearCompletion(text, title) {
     return (

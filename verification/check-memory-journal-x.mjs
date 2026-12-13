@@ -273,6 +273,16 @@ data.messages.push(settled);
 await J.observe('messages', settled, '11');
 assert.equal((await J.read('11')).items.find((item) => item.id === local.id).completion.quote, settled.content);
 
+const simple = await seedTodo(25, '关灯', '今晚记得关灯。');
+const activeLight = { id: 80, chatId: 1, role: 'assistant', content: '我已经在试着关灯了。', createdAt: at };
+data.messages.push(activeLight);
+await J.observe('messages', activeLight, '11');
+assert.equal((await J.read('11')).items.find((item) => item.id === simple.id).status, 'pending');
+const offLight = { ...activeLight, id: 81, content: '我已经关灯了。' };
+data.messages.push(offLight);
+await J.observe('messages', offLight, '11');
+assert.equal((await J.read('11')).items.find((item) => item.id === simple.id).completion.id, 81);
+
 const meet = await seedTodo(22, '整理琴架', '我会整理琴架。', {
   sourceType: 'ensemble',
   sourceSessionId: 'archive-test',
