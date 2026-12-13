@@ -162,6 +162,12 @@ const server = http.createServer((req, res) => {
   if(['/js/shili.js','/shili-app.html'].includes(requestPath)){res.writeHead(410,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end('旧版拾礼界面已停用，请从主界面的拾礼图标进入。');return;}
   let filePath=path.resolve(ROOT,'.'+(requestPath==='/'?'/index.html':requestPath));
   const relative=path.relative(ROOT,filePath);
+  const retiredAsset = /^(?:img\/xinge\/|js\/(?:xinge(?:-[a-z]+)?|pilulier)\.js$|css\/(?:xinge-[a-z0-9]+|pilulier)\.css$)/;
+  if (retiredAsset.test(relative.split(path.sep).join('/'))) {
+    res.writeHead(410, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'});
+    res.end('这个应用已下线。');
+    return;
+  }
   if(relative.startsWith('..')||path.isAbsolute(relative)||relative.split(path.sep).some(p=>p.startsWith('.'))||['server.js','push_github.py'].includes(relative)||!['.html','.css','.js','.json','.png','.jpg','.jpeg','.gif','.svg','.mp3','.mp4','.wav','.flac','.ico','.webp','.woff','.woff2','.ttf','.glb'].includes(path.extname(filePath))){res.writeHead(403);res.end('Forbidden');return;}
 
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {

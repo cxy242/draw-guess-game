@@ -38,7 +38,12 @@ function cacheKind(req,url){
 }
 async function store(cache,req,response,limit){if(!response.ok||response.status!==200||response.type==='opaque'||/no-store|private/i.test(response.headers.get('cache-control')||'')||response.headers.has('set-cookie'))return;try{await cache.put(req,response);var keys=await cache.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-limit)).map(function(k){return cache.delete(k);}));}catch{}}
 self.addEventListener('fetch',function(event){
- var req=event.request,url;try{url=new URL(req.url);}catch{return;}var kind=cacheKind(req,url);if(!kind)return;
+ var req=event.request,url;try{url=new URL(req.url);}catch{return;}
+ if(req.method==='GET'&&url.origin===self.location.origin&&isRetiredAppAsset(url.pathname)){
+  event.respondWith(Promise.resolve(new Response(null,{status:410,headers:{'Cache-Control':'no-store'}})));
+  return;
+ }
+ var kind=cacheKind(req,url);if(!kind)return;
  if(kind==='otome'){
   event.respondWith(otomeFile(event,req,url));
   return;
