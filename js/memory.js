@@ -935,7 +935,7 @@ ${lines}`
       if (!isValidTimestamp(at) || (isValidTimestamp(Number(endedAt)) && at > Number(endedAt))) return
       if (row.role === 'user') {
         if (Array.isArray(row.storyUserAudience) && !row.storyUserAudience.some(id => matches(id,charId))) return
-        result.push({id:row.id,role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at,timeMode:row.timeMode})
+        result.push({id:row.id,role:'user', speakerName:row.speakerName || '用户', content:String(row.content || '').slice(0, 4000), createdAt:at,timeMode:row.timeMode,journalPublic:!Array.isArray(row.storyUserAudience)})
         return
       }
       const turns = window.EnsembleScene?.storedTurns(row)
@@ -945,7 +945,7 @@ ${lines}`
           for (const line of turn.lines) {
             if (!window.EnsembleScene.canHear(line,turn,charId)) continue
             const tag = window.EnsembleScene.labels[line.kind]
-            if (tag) result.push({id:row.id, role:'assistant', speakerId:turn.speakerId, speakerName:turn.name, content:('（'+tag+'）'+line.text).slice(0,4000), createdAt:at, timeMode:row.timeMode})
+            if (tag) result.push({id:row.id, role:'assistant', speakerId:turn.speakerId, speakerName:turn.name, content:('（'+tag+'）'+line.text).slice(0,4000), createdAt:at, timeMode:row.timeMode,journalPublic:line.kind!=='thought'&&!Array.isArray(line.privateTo)})
           }
         }
         return
@@ -1723,11 +1723,25 @@ ${lines}`
     page.querySelector('#btn-memory-api-config-empty')?.addEventListener('click', function() {
       openMemoryApiConfigPage(page)
     })
-    page.querySelectorAll('.memory-account-row').forEach(function(row) {
-      row.addEventListener('click', function() {
-        var ownerUid = parseInt(row.dataset.ownerUid, 10)
-        page._memoryState = { ownerUid: ownerUid, charId: 0, status: '', q: '' }
-        renderMemoryPage(page)
+    page.querySelectorAll('.memory-account-row').forEach(function(row, index) {
+      row.addEventListener('click', async function() {
+        const ownerUid = users[index]?.id
+        if (ownerUid == null || page._choosingMemoryOwner) return
+        page._choosingMemoryOwner = true
+        row.disabled = true
+        try {
+          if (window.selectLocalPhoneIdentity) {
+            const owner = await window.selectLocalPhoneIdentity(ownerUid, () => page.isConnected)
+            if (!page.isConnected || !owner) return
+          }
+          page._memoryState = { ownerUid, charId: 0, status: '', q: '' }
+          await renderMemoryPage(page)
+        } catch (error) {
+          window.toast?.(error.message || '无法打开这个账号的记忆')
+        } finally {
+          page._choosingMemoryOwner = false
+          row.disabled = false
+        }
       })
     })
   }

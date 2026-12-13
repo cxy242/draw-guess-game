@@ -1433,7 +1433,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
     const isContinuation = !!(options.preferContinue && lastOffline && lastOffline.role !== 'user')
     const system = await buildOfflineSystemPrompt(ownerUid, char, user, loreCtx, memoryCtx, offlineAll, settings)
     const timeline = buildOfflineTimeline(timelineContext.textHistory || [], { isContinuation })
-    const raw = await window.callAI(timeline, { system, narrativeStyle:true,narrativeStyleProfile:options.narrativeStyleProfile,responseRecovery:options.responseRecovery,temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story' })
+    const raw = await window.callAI(timeline, { system, narrativeStyle:true,narrativeStyleProfile:options.narrativeStyleProfile,responseRecovery:options.responseRecovery,temperature: await window.getAITemperaturePreset('offlineMode'), charId: chat.charId, shiliOwnerUid:ownerUid, shiliChatId:chat.id, relationshipScene:'story', memoryJournalMode:mode })
     try {await validateOfflineSession(ownerUid, chat)}
     catch(error){error.generatedText=String(raw || '');throw error}
     const reply = cleanOfflineReply(raw)

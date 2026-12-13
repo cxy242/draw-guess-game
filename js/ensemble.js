@@ -763,7 +763,8 @@ async function requestSceneRound({owner,session,cast,preceding,text,replaceRow,i
     maxTokens:24000,
     noApollo:true,relationshipScene:'ensemble',shiliOwnerUid:owner,shiliActorIds:roster.map(person=>person.id),
     relationshipPeerIds:[{kind:'user',id:owner},...roster.map(person=>person.id)],
-    shiliPublicOnly:true,noRelationshipUpdates:true,noMemoryJournal:true
+    shiliPublicOnly:true,noRelationshipUpdates:true,
+    memoryJournalSessionId:session,memoryJournalUserRowId:userLine?.id
   };
   let lastError=null,returnedText='',lastBackupKey;
   for (let attempt=0;attempt<2;attempt++) {
@@ -1482,7 +1483,7 @@ async function generateScript(page, uid, chars) {
     try { if (window._BUILTIN_PLOT_FIRST_LORE) sys += '\n\n' + window._BUILTIN_PLOT_FIRST_LORE; } catch(e) { /* ignore */ }
     if (cfg.wb && window._APOLLO_PROTOCOL) sys += '\n\n' + window._APOLLO_PROTOCOL;
 
-    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { narrativeStyle:true,responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble' });
+    var reply = await window.callAI([{ role:'system', content:sys }, { role:'user', content:prompt }], { narrativeStyle:true,responseFormat:'json_object', charAntiDrift:true, shiliOwnerUid:uid, shiliActorIds:chars.map(c=>(c.char||c).id), relationshipScene:'ensemble', noMemoryJournal:true });
     var data = JSON.parse(reply.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
     await saveScriptHist(uid, data);
     showScriptPreview(page, uid, chars, cfg, data);
@@ -1631,6 +1632,7 @@ async function saveChatMsgInternal(role, text, scene) {
       presentCharIds: (_state.current || []).map(function(c){return c.char.id}),
       speakerName: role === 'user' ? (_state.userName || '用户') : '群像记录（各角色分段标注）',
       mode: 'ensemble',
+      memoryJournalScene: state.mode === 'script' ? 'script' : 'meet',
       ensembleDraft: true,
       role: role,
       content: text,
