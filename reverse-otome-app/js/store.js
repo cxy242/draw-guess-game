@@ -1,3 +1,4 @@
+import { capturePromise, localPromises, validLedger } from './memoryLedger.js?v=1'
 import { hairs } from './baseAssets.js?v=2'
 import { outfits } from './outfitsData.js?v=2'
 import {
@@ -98,7 +99,16 @@ export function defaults(name = '迟屿') {
       ],
       pendingTask: null,
     },
-    memory: { entries: [], cursor: 0, every: 10, limit: 12, enabled: true, decay: 0.04 },
+    memory: {
+      entries: [],
+      todos: [],
+      cursor: 0,
+      aiCursor: 0,
+      every: 10,
+      limit: 12,
+      enabled: true,
+      decay: 0.04,
+    },
     gm: {
       ssrRate: 0.02,
       srRate: 0.12,
@@ -129,15 +139,15 @@ export function place(s, k) {
   if (!s.room.unlockedItems.includes(k)) throw Error('尚未收集')
   if (!s.room.placedItems.some((x) => x.key === k)) s.room.placedItems.push(item(k))
 }
-export function remember(s, text, layer = 2, source = '事件', ids = []) {
+export function remember(s, text, layer = 2, source = '事件', ids = [], ts = now()) {
   if (s.memory.enabled || source === '手动')
-    s.memory.entries.unshift({ id: id(), ts: now(), text, layer, source, ids, recalls: 0, status: 'active' })
+    s.memory.entries.unshift({ id: id(), ts, text, layer, source, ids, recalls: 0, status: 'active' })
 }
 export function summarize(s, force = false) {
-  const m = s.memory,
-    log = s.chat.messages.slice(m.cursor)
-  if (!m.enabled || !log.length || (!force && log.length < m.every)) return
-  const lines = log.slice(-40).map((x) => (x.role === 'user' ? '她' : '我') + '：' + x.text.slice(0, 95))
+  const m = s.memory
+  const log = s.chat.messages.slice(m.cursor, m.cursor + 40)
+  if (!m.enabled || !log.length || (!force && log.length < m.every)) return false
+  const lines = log.map((x) => (x.role === 'user' ? '小窝里的我' : '屏幕外玩家') + '：' + x.text.slice(0, 95))
   remember(
     s,
     lines.join('\n'),
@@ -145,7 +155,12 @@ export function summarize(s, force = false) {
     '对话摘记',
     log.map((x) => x.id),
   )
-  m.cursor = s.chat.messages.length
+  // An explicit manual review can recover promises from older game chats.
+  if (force)
+    for (const message of log)
+      for (const promise of localPromises(message)) capturePromise(m.todos, promise, message)
+  m.cursor += log.length
+  return true
 }
 export function status(m, e) {
   if (e.status === 'archived') return 'archived'
@@ -441,6 +456,10 @@ function validate(s) {
     s.character.mood ??= ''
     s.character.moodNew ??= !!s.character.mood
   }
+  if (s.memory) {
+    s.memory.todos ??= []
+    s.memory.aiCursor ??= 0
+  }
   shape(s, defaults())
   const c = s.character,
     g = s.gm,
@@ -456,6 +475,10 @@ function validate(s) {
       (t.kind !== 'GIFT' || Object.hasOwn(foods, t.key)))
   if (
     ![r.wallpaper, r.floor, r.windowScene].every(validInt) ||
+    ![s.memory.cursor, s.memory.aiCursor].every(
+      (index) => validInt(index) && index <= s.chat.messages.length,
+    ) ||
+    !validLedger(s.memory.todos) ||
     !Object.values(g.customPrices).every(validInt) ||
     ![p.bills, p.offlineLogs, r.deskNotes, r.diaryEntries].every((a) =>
       a.every((e) => Number.isFinite(e.ts)),
@@ -470,7 +493,13 @@ function validate(s) {
       (e) =>
         [1, 2, 3, 4].includes(e.layer) && validInt(e.recalls) && validText(e.id) && Number.isFinite(e.ts),
     ) ||
-    !s.chat.messages.every((m) => validTask(m.task) && Number.isFinite(m.ts) && validText(m.id)) ||
+    !s.chat.messages.every(
+      (m) =>
+        validTask(m.task) &&
+        Number.isFinite(m.ts) &&
+        validText(m.id) &&
+        (m.finishedTodos === undefined || validInt(m.finishedTodos)),
+    ) ||
     ![...r.unlockedItems, ...r.toyboxItems].every((k) => Object.hasOwn(furniture, k)) ||
     (r.tableSnack !== null &&
       (!Object.hasOwn(foods, r.tableSnack.id) || ![0, 1, 2].includes(r.tableSnack.stage))) ||
@@ -489,7 +518,7 @@ function validate(s) {
       (i) => Object.hasOwn(furniture, i.key) && Number.isFinite(i.x) && Number.isFinite(i.y),
     ) ||
     !s.memory.entries.every((e) => typeof e.text === 'string' && Array.isArray(e.ids)) ||
-    !s.chat.messages.every((m) => typeof m.text === 'string') ||
+    !s.chat.messages.every((m) => typeof m.text === 'string' && ['user', 'assistant'].includes(m.role)) ||
     !p.bills.every((b) => Number.isFinite(b.amount) && b.amount >= 0) ||
     !['mock', 'phone', 'api'].includes(g.apiConfig.mode)
   )

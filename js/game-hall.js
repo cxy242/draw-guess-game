@@ -318,14 +318,14 @@
     bindGameApiForm(page)
   }
 
-  var otomeURL = 'reverse-otome-app/index.html?v=3'
+  var otomeURL = 'reverse-otome-app/index.html?v=4'
 
   function warmOtome() {
     var network = navigator.connection
     if (network && (network.saveData || /2g/.test(network.effectiveType))) return
     if (document.getElementById('otome-prefetch')) return
     // Fetch public files only. No iframe, account reads or game session until a tap.
-    var urls = [otomeURL, 'reverse-otome-app/js/outfitsData.js?v=2', 'reverse-otome-app/js/app.js?v=2']
+    var urls = [otomeURL, 'reverse-otome-app/js/outfitsData.js?v=2', 'reverse-otome-app/js/app.js?v=4']
     urls.forEach(function(url, index) {
       var link = document.createElement('link')
       if (index === 0) link.id = 'otome-prefetch'

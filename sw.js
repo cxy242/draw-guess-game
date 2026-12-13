@@ -31,7 +31,7 @@ function cacheKind(req,url){
  if(isRetiredAppAsset(url.pathname))return'';
  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('authorization')||req.headers.has('range'))return'';
  // Only the versioned public game shell is reusable. Never cache profile data.
- if(/^\/reverse-otome-app\/(?:index\.html|js\/(?:aiBridge|app|baseAssets|grid|outfitsData|pixelEngine|roomData|store)\.js|css\/(?:theme|room|pages)\.css)$/.test(url.pathname)&&/^\?v=\d+$/.test(url.search))return'otome';
+ if(/^\/reverse-otome-app\/(?:index\.html|js\/(?:aiBridge|app|baseAssets|grid|memoryLedger|outfitsData|pixelEngine|roomData|store)\.js|css\/(?:theme|room|pages)\.css)$/.test(url.pathname)&&/^\?v=\d+$/.test(url.search))return'otome';
  if(!/^\/(?:css|js|vendor|img|assets|_assets|games|relmap-v4-full)\//.test(url.pathname)||/^\/(?:api|bar-api|candy-api)\//.test(url.pathname))return'';
  if(/\.(?:js|css)$/.test(url.pathname))return'static';
  if(/\.(?:png|jpe?g|webp|gif|svg|avif|woff2?|ttf|otf|mp3|wav|ogg)$/.test(url.pathname))return'media';return'';

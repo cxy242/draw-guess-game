@@ -1,4 +1,4 @@
-import * as S from './store.js?v=2'
+import * as S from './store.js?v=4'
 import {
   art,
   paletteRoom,
@@ -26,7 +26,8 @@ import {
   hexColor,
   normalizeGrid,
 } from './pixelEngine.js?v=2'
-import { ask, night, moodIndex, suggestedDate } from './aiBridge.js?v=2'
+import { ask, generateSummary, night, moodIndex, suggestedDate, worldbooks } from './aiBridge.js?v=4'
+import { addTodo, actorLabels, applyLedgerReply, capturePromise, toggleTodo } from './memoryLedger.js?v=1'
 
 const $ = (sel) => document.querySelector(sel)
 const esc = (x) =>
@@ -45,6 +46,7 @@ const icons = {
   send: 'M4 12L12 4L20 12M12 4V21',
   plus: 'M4 12H20M12 4V20',
   edit: 'M4 20L5 15L17 3L21 7L9 19ZM14 6L18 10',
+  memory: 'M6 3H19V21H6A2 2 0 0 1 4 19V5A2 2 0 0 1 6 3ZM8 3V21M11 8H16M11 12H16',
   gm: 'M10 2H14L15 5L17 6L20 5L22 9L20 11V13L22 15L20 19L17 18L15 19L14 22H10L9 19L7 18L4 19L2 15L4 13V11L2 9L4 5L7 6L9 5ZM8.5 12A3.5 3.5 0 1 0 15.5 12A3.5 3.5 0 1 0 8.5 12',
 }
 const icon = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>'
@@ -131,6 +133,7 @@ let page = 'room',
   diy = false,
   selected = '',
   busy = false,
+  summaryRequest,
   rolling = false,
   showResults = false,
   drag,
@@ -267,6 +270,7 @@ function settings() {
     card('登录账号', personRow(account, 'accounts', '切换账号')) +
       card('屏幕那边的玩家', personRow(buddy, 'player', '重新匹配角色')) +
       btn('memory', '小窝记忆库', 'wide') +
+      btn('worldbooks', '全局世界书', 'wide') +
       btn('go:gm', '策划后台 · API 与存档', 'wide') +
       btn('profiles', '打开角色档案', 'wide') +
       '<p>切换只影响小窝。每对账号和角色各自保存聊天、记忆、衣柜和账单。</p>',
@@ -316,6 +320,7 @@ function showGate(step) {
 let previousAccount
 async function selectProfiles(step) {
   if (busy || rolling) throw Error('请等本轮结束后再切换')
+  summaryRequest?.abort()
   dialog.close()
   const list = await readProfiles()
   if (!active()) return
@@ -400,6 +405,7 @@ export async function init() {
 }
 function exit() {
   pending?.abort()
+  summaryRequest?.abort()
   if (store && active())
     try {
       update((x) => (x.player.lastVisitTs = now()))
@@ -409,6 +415,7 @@ function exit() {
 }
 window.addEventListener('pagehide', () => {
   pending?.abort()
+  summaryRequest?.abort()
   if (store && active())
     try {
       update((x) => (x.player.lastVisitTs = now()))
@@ -635,14 +642,14 @@ function render(state) {
   const top = $('main').scrollTop
   $('#shell').className = page
   $('header').innerHTML =
-    ib('back', 'back', page === 'room' ? '返回大厅' : '返回小窝') +
+    ib('back', 'back', page === 'room' ? '退出小窝' : '返回小窝') +
     '<div><small>REVERSE OTOME　/　0' +
     (Object.keys(titles).indexOf(page) + 1) +
     '</small><h1>' +
     titles[page] +
     '</h1></div>' +
     (page === 'room'
-      ? '<time>' + fmt(now()) + '</time>' + ib('settings', 'gm', '设置')
+      ? '<time>' + fmt(now()) + '</time>' + ib('memory', 'memory', '记忆库') + ib('settings', 'gm', '设置')
       : page === 'chat'
         ? btn('memory', '记忆库')
         : page === 'profile'
@@ -1229,6 +1236,7 @@ function chatBatch(end) {
           fmt(m.ts) +
           '</small>' +
           (t ? ticket(m) : '<p>' + esc(m.text) + '</p>') +
+          (m.finishedTodos ? btn('ledger:done', '✓ 已勾选 ' + m.finishedTodos + ' 件', 'memoProof') : '') +
           (Number.isInteger(m.outing) && dates[m.outing]
             ? btn(
                 'outing:' + m.outing,
@@ -1307,19 +1315,32 @@ async function send(text, task, react = false) {
     if (!active()) return
     if (controller.signal.aborted) throw Error('请求已取消')
     let completed = false
+    let finished = []
     busy = false
     update((x) => {
       if (react && feeling !== x.character.mood) return
       if (!react && !find(x.chat.messages, mid)) return
       if (noticed && x.character.mood === feeling) x.character.moodNew = false
       if (task && result.value && S.settle(x, mid, result.value)) completed = true
-      x.chat.messages.push({
+      const reply = {
         id: S.id(),
         role: 'assistant',
         outing: x.character.mood === feeling ? outing : undefined,
         text: result.text || (result.value ? '好啦。' : '我再想想。'),
         ts: now(),
-      })
+      }
+      if (x.memory.enabled && !task) {
+        finished = applyLedgerReply(
+          x.memory.todos,
+          result.offered,
+          react ? null : find(x.chat.messages, mid),
+          reply,
+          result.proposals,
+          result.updates,
+        )
+        if (finished.length) reply.finishedTodos = finished.length
+      }
+      x.chat.messages.push(reply)
       result.mem.forEach((e) => {
         const entry = find(x.memory.entries, e.id)
         if (entry) {
@@ -1331,10 +1352,16 @@ async function send(text, task, react = false) {
         S.remember(x, text, 3, '偏好与约定', [mid])
       S.summarize(x)
     })
+    if (finished.length) {
+      toast('已完成 · ' + finished.join('、').slice(0, 60))
+      const currentLedger = dialog.querySelector('[data-ledger]')
+      if (dialog.open && currentLedger) ledger(currentLedger.dataset.ledger)
+    }
     if (completed) feedback(task)
     else if (task?.kind === 'GACHA') go('chat')
   } catch (e) {
     busy = false
+    if (!active()) return
     if (task?.kind === 'GACHA') page = 'chat'
     render(store.get())
     toast((react ? '心情已保存，回应未完成 · ' : '发送未完成 · ') + e.message)
@@ -1680,15 +1707,42 @@ function profile() {
     )
   )
 }
-function memory() {
+function memory(view = 'active') {
   const m = s.memory
+  const entries = m.entries.filter((e) => S.status(m, e) === view)
+  const pendingCount = m.todos.filter((item) => item.status === 'pending').length
   modal(
     '小窝记忆库',
-    `<p>仅用于当前玩家的小窝。每 ${m.every} 条消息生成摘记，按关键词和时间召回。第四层长期保留，归档后不再召回。</p>` +
-      row(btn('summary', '立即摘记'), btn('toggleMem', m.enabled ? '暂停记忆' : '启用记忆')) +
+    '<div data-memory-view="' +
+      view +
+      '">' +
+      '<p>只记录这对账号和角色在心动逆位里的经历。每 ' +
+      m.every +
+      ' 条对话自动做一次本地摘记。</p>' +
+      btn(
+        'ledger:pending',
+        '<strong>未完成的事</strong><small>' + pendingCount + ' 件待完成</small>',
+        'memoEntry wide',
+      ) +
+      row(
+        btn('summary', '整理本地摘记', '', busy || !m.enabled ? 'disabled' : ''),
+        g.apiConfig.mode === 'mock'
+          ? btn('memoryOnline', '设置在线总结')
+          : btn(
+              'summaryAI',
+              summaryRequest ? '正在总结…' : 'AI 总结',
+              '',
+              summaryRequest || !m.enabled ? 'disabled' : '',
+            ),
+        btn('toggleMem', m.enabled ? '暂停记忆' : '启用记忆'),
+      ) +
+      (g.apiConfig.mode === 'mock'
+        ? ''
+        : '<small>AI 总结使用已配置的 API，只发送小窝对话，每次最多 24 条。</small>') +
+      choices(['active', 'sleeping', 'archived'], ['记忆', '沉睡', '归档'], view, 'memory') +
       form(
         'memory',
-        input('text', '添加记忆', '', 'text', 'required') +
+        input('text', '添加记忆', '', 'text', 'required maxlength="1000"') +
           select(
             'layer',
             [1, 2, 3, 4].map((k) => [k, '第 ' + k + ' 层']),
@@ -1696,15 +1750,10 @@ function memory() {
           ),
         '记住',
       ) +
-      m.entries
+      (entries
         .map((e) =>
           card(
-            '第 ' +
-              e.layer +
-              ' 层 · ' +
-              esc(e.source) +
-              ' · ' +
-              { active: '活跃', sleeping: '沉睡', archived: '归档' }[S.status(m, e)],
+            '第 ' + e.layer + ' 层 · ' + esc(e.source),
             '<small>' +
               fmt(e.ts) +
               ' · 召回 ' +
@@ -1714,14 +1763,146 @@ function memory() {
               '</p>' +
               row(
                 e.ids.length ? btn('source:' + e.id, '原文') : '',
+                view === 'sleeping' ? btn('wakeMem:' + e.id, '唤回') : '',
                 btn('editMem:' + e.id, '编辑'),
                 btn('archive:' + e.id, e.status === 'archived' ? '恢复' : '归档'),
                 btn('forget:' + e.id, '删除'),
               ),
           ),
         )
-        .join(''),
+        .join('') || '<p class="empty">这里暂时没有记忆。</p>') +
+      '</div>',
   )
+}
+function ledger(view = 'pending') {
+  const items = s.memory.todos
+    .filter((item) => view === 'all' || item.status === view)
+    .sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity) || b.createdAt - a.createdAt)
+  modal(
+    '未完成的事',
+    '<div data-ledger="' +
+      view +
+      '">' +
+      btn('memory', '‹ 返回记忆库') +
+      choices(['pending', 'done', 'all'], ['待完成', '已完成', '全部'], view, 'ledger') +
+      (view === 'pending' ? btn('createTodo', '添加事项', 'wide') : '') +
+      (items
+        .map((item) => {
+          const done = item.status === 'done'
+          const label = done ? '重新打开' : '标为完成'
+          return (
+            '<article class="memoTask' +
+            (done ? ' done' : '') +
+            '">' +
+            '<div class="memoTaskTitle">' +
+            btn(
+              'toggleTodo:' + item.id,
+              done ? '✓' : '○',
+              'memoCheck',
+              'aria-label="' + label + ' ' + esc(item.title) + '"',
+            ) +
+            '<strong>' +
+            esc(item.title) +
+            '</strong></div>' +
+            '<small>' +
+            actorLabels[item.actor] +
+            ' · ' +
+            (item.dueAt === null ? '记录 ' + fmt(item.createdAt) : '约定 ' + fmt(item.dueAt)) +
+            '</small>' +
+            (done
+              ? '<small>完成于 ' +
+                fmt(item.completion.at) +
+                (item.completion.kind === 'manual' ? ' · 手动确认' : ' · 对话确认') +
+                '</small>'
+              : '') +
+            row(
+              item.source ? btn('todoSource:' + item.id, '定位原文') : '',
+              done && item.completion.kind === 'dialogue' ? btn('todoProof:' + item.id, '完成依据') : '',
+            ) +
+            '</article>'
+          )
+        })
+        .join('') || '<p class="empty">这个列表是空的。</p>') +
+      '</div>',
+  )
+}
+function sourceDialog(title, ids, quote, back) {
+  const originals = s.chat.messages.filter((m) => ids.includes(m.id))
+  modal(
+    title,
+    (quote ? '<blockquote>' + esc(quote) + '</blockquote>' : '') +
+      (originals
+        .map((m) => card(fmt(m.ts) + ' · ' + actorLabels[m.role], '<p>' + esc(m.text) + '</p>'))
+        .join('') || '<p>找不到当前存档里的原消息。</p>') +
+      btn(back, '返回'),
+  )
+}
+async function summarizeMemory() {
+  if (summaryRequest) return toast('正在总结这批对话')
+  if (!s.memory.enabled) return toast('请先启用记忆')
+  if (g.apiConfig.mode === 'mock') return toast('请先配置在线 API')
+  const start = s.memory.aiCursor
+  const time = now()
+  const log = s.chat.messages.slice(start, start + 24)
+  const future = log.findIndex((message) => message.ts > time)
+  if (future >= 0) log.length = future
+  if (!log.length) return toast(future === 0 ? '这些对话尚未到记录时间' : '没有待总结的小窝对话')
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), 90000)
+  const currentStore = store
+  const initialView = dialog.querySelector('[data-memory-view]')?.dataset.memoryView
+  summaryRequest = controller
+  memory(initialView)
+  try {
+    const result = await generateSummary(s, log, secret, controller.signal)
+    if (!active() || currentStore !== store || gateStep || controller.signal.aborted) return
+    let remembered = 0
+    let added = 0
+    update((x) => {
+      if (
+        !x.memory.enabled ||
+        x.memory.aiCursor !== start ||
+        log.some(
+          (m, i) => x.chat.messages[start + i]?.id !== m.id || x.chat.messages[start + i]?.text !== m.text,
+        )
+      )
+        throw Error('对话或记忆状态已变化，请重试')
+      for (const entry of result.memories) {
+        if (
+          x.memory.entries.some(
+            (e) =>
+              e.source === 'AI 总结' &&
+              e.text === entry.text &&
+              e.ids.length === entry.ids.length &&
+              entry.ids.every((id) => e.ids.includes(id)),
+          )
+        )
+          continue
+        S.remember(x, entry.text, entry.layer, 'AI 总结', entry.ids, entry.ts)
+        remembered++
+      }
+      let grounded = 0
+      for (const item of result.pendingItems) {
+        const source = item && log.find((m) => m.id === item.messageId)
+        const captured = source ? capturePromise(x.memory.todos, item, source) : null
+        if (captured !== null) grounded++
+        if (captured) added++
+      }
+      if (!result.memories.length && result.pendingItems.length && !grounded)
+        throw Error('事项缺少有效原文，可以重试')
+      x.memory.aiCursor = start + log.length
+    })
+    toast(remembered + ' 条记忆 · 新增 ' + added + ' 件待办')
+  } catch (error) {
+    if (active() && !controller.signal.aborted) toast('总结未保存 · ' + error.message)
+  } finally {
+    clearTimeout(deadline)
+    if (summaryRequest === controller) summaryRequest = null
+    const currentView = dialog.querySelector('[data-memory-view]')?.dataset.memoryView
+    if (active() && currentStore === store) {
+      if (dialog.open && currentView) memory(currentView)
+    }
+  }
 }
 function gm() {
   const cfg = g.apiConfig
@@ -2001,14 +2182,73 @@ function click(a, k) {
       })
     }
     case 'memory':
-      return memory()
+      return memory(k)
+    case 'worldbooks':
+      return modal(
+        '全局世界书',
+        worldbooks.map((book) => card(esc(book.title), '<p>' + esc(book.text) + '</p>')).join(''),
+      )
+    case 'memoryOnline':
+      go('gm')
+      $('[data-f="config"]')?.scrollIntoView({ block: 'start' })
+      return
     case 'summary':
+      if (busy || !s.memory.enabled) return
+      if (s.memory.cursor === s.chat.messages.length) return toast('没有待整理的本地对话')
       update((x) => S.summarize(x, true))
       return memory()
+    case 'summaryAI':
+      return summarizeMemory()
+    case 'ledger':
+      return ledger(k)
+    case 'createTodo':
+      return modal(
+        '添加事项',
+        form(
+          'todo',
+          input('title', '要完成的事', '', 'text', 'required maxlength="100"') +
+            '<label>执行人' +
+            select(
+              'actor',
+              [
+                ['assistant', '屏幕外玩家'],
+                ['user', '小窝里的我'],
+                ['both', '我们一起'],
+              ],
+              'assistant',
+            ) +
+            '</label>' +
+            input('due', '约定时间（可选）', '', 'datetime-local'),
+          '加入待办',
+        ),
+      )
+    case 'toggleTodo': {
+      const view = dialog.querySelector('[data-ledger]')?.dataset.ledger
+      update((x) => {
+        const item = find(x.memory.todos, k)
+        if (item) toggleTodo(item, now())
+      })
+      return ledger(view)
+    }
+    case 'todoSource':
+    case 'todoProof': {
+      const item = find(s.memory.todos, k)
+      const proof = a === 'todoSource' ? item?.source : item?.completion
+      if (!proof?.messageId) return
+      const back = 'ledger:' + (dialog.querySelector('[data-ledger]')?.dataset.ledger || 'pending')
+      return sourceDialog(a === 'todoSource' ? '约定原文' : '完成依据', [proof.messageId], proof.quote, back)
+    }
+    case 'wakeMem':
+      update((x) => {
+        const entry = find(x.memory.entries, k)
+        if (entry) entry.recalledAt = now()
+      })
+      return memory('sleeping')
     case 'toggleMem':
+      if (s.memory.enabled) summaryRequest?.abort()
       update((x) => {
         x.memory.enabled = !x.memory.enabled
-        if (x.memory.enabled) x.memory.cursor = x.chat.messages.length
+        if (x.memory.enabled) x.memory.cursor = x.memory.aiCursor = x.chat.messages.length
       })
       return memory()
     case 'archive':
@@ -2021,13 +2261,7 @@ function click(a, k) {
       })
       return memory()
     case 'source':
-      return modal(
-        '对话原文',
-        s.chat.messages
-          .filter((m) => find(s.memory.entries, k).ids.includes(m.id))
-          .map((m) => '<p>' + esc(m.text) + '</p>')
-          .join('') + btn('memory', '返回'),
-      )
+      return sourceDialog('对话原文', find(s.memory.entries, k).ids, '', 'memory')
     case 'editMem':
       return modal(
         '编辑记忆',
@@ -2294,6 +2528,14 @@ function submit(f, d) {
       return
     case 'note':
       return send('递给你一张便签 ' + memo, { kind: 'NOTE', memo })
+    case 'todo': {
+      const dueAt = d.due ? new Date(d.due).getTime() : null
+      if (d.due && !Number.isFinite(dueAt)) throw Error('请选择有效的约定时间')
+      update((x) => {
+        if (!addTodo(x.memory.todos, d.title, d.actor, now(), dueAt)) throw Error('事项为空或已有相同待办')
+      })
+      return ledger()
+    }
     case 'memory':
       update((x) => S.remember(x, text, +d.layer, '手动'))
       return memory()
@@ -2406,6 +2648,7 @@ document.addEventListener('change', async (e) => {
     if (['range', 'color'].includes(e.target.type)) setColor($('#hex').textContent)
     if (e.target.type === 'file' && e.target.files[0]) {
       if (busy || rolling) throw Error('请等待本轮完成')
+      summaryRequest?.abort()
       const data = JSON.parse(await e.target.files[0].text())
       data.character.customOutfits = data.character.customOutfits.map((o) => parseAsset(o, true))
       data.character.customHairs = data.character.customHairs.map((o) => parseAsset(o, true))

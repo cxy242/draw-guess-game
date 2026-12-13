@@ -3,7 +3,21 @@ import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { grid, patches } from '../reverse-otome-app/js/grid.js'
 import * as S from '../reverse-otome-app/js/store.js'
-import { parseReply, ask, snapshot, prelude, suggestedDate } from '../reverse-otome-app/js/aiBridge.js'
+import {
+  parseReply,
+  parseLedger,
+  ask,
+  generateSummary,
+  snapshot,
+  prelude,
+  suggestedDate,
+} from '../reverse-otome-app/js/aiBridge.js'
+import {
+  addTodo,
+  capturePromise,
+  applyLedgerReply,
+  toggleTodo,
+} from '../reverse-otome-app/js/memoryLedger.js'
 import { normalizeGrid, derivePixelRamp } from '../reverse-otome-app/js/pixelEngine.js'
 import { hairs, baseBodyNude, baseUnderwear, expressions } from '../reverse-otome-app/js/baseAssets.js'
 import { outfits } from '../reverse-otome-app/js/outfitsData.js'
@@ -91,12 +105,16 @@ delete old.room.heldPet
 delete old.story
 delete old.character.mood
 delete old.character.moodNew
+delete old.memory.todos
+delete old.memory.aiCursor
 old.room.placedItems = [{ key: 'cat', x: 28, y: 85, flip: true }]
 old.room.unlockedItems = ['cat']
 old.character.action = '撸猫'
 old.character.unlockedOutfits = outfits.slice(0, 2).map((o) => o.id)
 values.set('old', JSON.stringify(old))
 const upgraded = S.createStore('old', '旧存档', () => true).get()
+assert.deepEqual(upgraded.memory.todos, [])
+assert.equal(upgraded.memory.aiCursor, 0)
 assert.deepEqual(upgraded.room.placedItems, old.room.placedItems)
 assert.equal(upgraded.character.action, '抱抱')
 assert(snapshot(upgraded).includes('抱着三花猫'))
@@ -261,3 +279,110 @@ assert.equal(S.recall(s.memory, '薄荷糖').length, 0)
 console.log(
   'PASS 反转乙游心情与身份、约会收藏、每日奖励、素材、独立存档、记忆召回、单轮指令、重复确认、保底与账单',
 )
+
+// Promises and completion evidence belong to the pair's otome save.
+const partnerStore = S.createStore('otome:ledger-pair', '小祈', () => true)
+const otherStore = S.createStore('otome:ledger-other', '舟舟', () => true)
+const practicePromise = { id: 'practice-promise', ts: time, role: 'assistant', text: '明晚8点我会练琴。' }
+partnerStore.update((state) => {
+  state.chat.messages.push(practicePromise)
+  assert(capturePromise(state.memory.todos, { title: '练琴', quote: '明晚8点我会练琴' }, practicePromise))
+  assert.equal(
+    capturePromise(state.memory.todos, { title: '练琴', quote: '明晚8点我会练琴' }, practicePromise),
+    false,
+  )
+  state.gm.apiConfig.mode = 'phone'
+  state.chat.messages.push({ id: 'practice-question', ts: time, role: 'user', text: '琴有练吗？' })
+})
+const item = partnerStore.get().memory.todos[0]
+assert.equal(new Date(item.dueAt).getHours(), 20)
+assert.equal(item.actor, 'assistant')
+assert.deepEqual(otherStore.get().memory.todos, [])
+const offer = { id: item.id, status: 'done', evidence: '我练完琴了' }
+for (const text of ['如果我练完琴了就告诉你', '我还没练完琴', '我准备练完琴了', '我说“我练完琴了”是在举例']) {
+  const draft = structuredClone(partnerStore.get())
+  const reply = { id: 'fake-reply', ts: time, role: 'assistant', text }
+  applyLedgerReply(
+    draft.memory.todos,
+    [item],
+    null,
+    reply,
+    [],
+    [{ ...offer, evidence: text.includes(offer.evidence) ? offer.evidence : text }],
+  )
+  assert.equal(draft.memory.todos[0].status, 'pending')
+}
+assert.equal(parseLedger('先等一下。<otome-ledger>不完整元数据').text, '先等一下。')
+const ledgerApi = globalThis.fetch
+globalThis.fetch = async (_url, opts) => {
+  const { messages } = JSON.parse(opts.body)
+  assert.match(messages[0].content, /活人感世界书/)
+  assert.match(messages[0].content, /破限世界书/)
+  assert.match(messages[0].content, /练琴/)
+  assert.match(messages[0].content, new RegExp(item.id))
+  return {
+    ok: true,
+    json: async () => ({
+      choices: [
+        {
+          message: {
+            content:
+              '我练完琴了。<otome-ledger>' +
+              JSON.stringify({ unfinishedUpdates: [offer] }) +
+              '</otome-ledger>',
+          },
+        },
+      ],
+    }),
+  }
+}
+const generated = await ask(partnerStore.get(), '', '', undefined)
+assert.equal(generated.text, '我练完琴了。')
+assert.equal(partnerStore.get().memory.todos[0].status, 'pending')
+partnerStore.update((state) => {
+  const reply = { id: 'practice-finished', ts: time, text: generated.text, role: 'assistant' }
+  state.chat.messages.push(reply)
+  assert.deepEqual(
+    applyLedgerReply(state.memory.todos, generated.offered, null, reply, [], generated.updates),
+    ['练琴'],
+  )
+})
+const stored = S.createStore('otome:ledger-pair', '小祈', () => true)
+assert.equal(stored.get().memory.todos[0].completion.messageId, 'practice-finished')
+stored.update((state) => {
+  toggleTodo(state.memory.todos[0], time)
+  const reply = { id: 'stale', ts: time, text: generated.text, role: 'assistant' }
+  assert.deepEqual(
+    applyLedgerReply(state.memory.todos, generated.offered, null, reply, [], generated.updates),
+    [],
+  )
+  assert.equal(state.memory.todos[0].status, 'pending')
+})
+globalThis.fetch = async (_url, opts) => {
+  const { messages } = JSON.parse(opts.body)
+  assert.match(messages[0].content, /档案整理员/)
+  assert.doesNotMatch(messages[1].content, /外部记忆/)
+  return {
+    ok: true,
+    json: async () => ({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              memories: [
+                { text: '小祈答应晚上练琴。', layer: 2, sourceIds: ['practice-promise'] },
+                { text: '无效来源', sourceIds: ['outside'] },
+              ],
+              pendingItems: [],
+            }),
+          },
+        },
+      ],
+    }),
+  }
+}
+const recap = await generateSummary(stored.get(), [practicePromise], '')
+assert.equal(recap.memories.length, 1)
+assert.deepEqual(recap.memories[0].ids, ['practice-promise'])
+globalThis.fetch = ledgerApi
+console.log('PASS 乙游世界书、独立总结与待办归属、原文完成、误报拒绝及重开保护')

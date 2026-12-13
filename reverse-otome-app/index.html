@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>心动逆位</title>
-    <link rel="modulepreload" href="js/app.js?v=2" />
+    <link rel="modulepreload" href="js/app.js?v=4" />
     <link rel="modulepreload" href="js/baseAssets.js?v=2" />
     <link rel="modulepreload" href="js/grid.js?v=2" />
-    <link rel="modulepreload" href="js/store.js?v=2" />
+    <link rel="modulepreload" href="js/store.js?v=4" />
     <link rel="modulepreload" href="js/roomData.js?v=2" />
-    <link rel="modulepreload" href="js/aiBridge.js?v=2" />
+    <link rel="modulepreload" href="js/aiBridge.js?v=4" />
+    <link rel="modulepreload" href="js/memoryLedger.js?v=1" />
     <link rel="modulepreload" href="js/pixelEngine.js?v=2" />
     <link rel="modulepreload" href="js/outfitsData.js?v=2" />
     <style>
@@ -65,13 +66,13 @@
         return new Promise((resolve, reject) => {
           const link = document.createElement('link')
           link.rel = 'stylesheet'
-          link.href = 'css/' + name + '.css?v=2'
+          link.href = 'css/' + name + '.css?v=' + (name === 'pages' ? 4 : 2)
           link.onload = resolve
           link.onerror = reject
           document.head.appendChild(link)
         })
       }
-      const start = import('./js/app.js?v=2').then(game => game.init())
+      const start = import('./js/app.js?v=4').then(game => game.init())
       Promise.all([start, style('theme'), style('room'), style('pages')]).then(() => {
         clearTimeout(slow)
         boot.remove()
