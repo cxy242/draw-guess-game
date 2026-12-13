@@ -111,7 +111,7 @@ var DESKTOP_WIDGETS_KEY = 'desktopWidgets'
 var DESKTOP_WALLPAPER_KEY = 'wallpaperData'
 var ISCREEN_BACKUP_TYPE = 'wanwan-iscreen'
 var DESKTOP_GRID_COLS = 4
-var DESKTOP_DEFAULT_ROWS = 3
+var DESKTOP_DEFAULT_ROWS = 6
 var DOCK_MAX_ICONS = 4
 var EDIT_LONG_PRESS_MS = 460
 var DESKTOP_EDGE_SWITCH_MS = 520
@@ -675,9 +675,7 @@ async function loadDesktopLayout() {
   }
   var cfg = await db.config.get(DESKTOP_LAYOUT_KEY)
   var saved = cfg && cfg.value
-  if (saved && saved.gridRows) {
-    setDesktopGridRows(saved.gridRows)
-  }
+  setDesktopGridRows(saved && saved.gridRows)
   _desktopLayout = normalizeDesktopLayout(saved, false)
   return _desktopLayout
 }
@@ -2613,20 +2611,15 @@ function updateDesktopGridMetrics() {
   if (!viewport) return
   var viewportHeight = viewport.getBoundingClientRect().height
   if (!viewportHeight) return
-  var sample = document.createElement('button')
-  sample.className = 'app-icon desktop-measure-icon'
-  sample.innerHTML = '<div class="icon-bg"></div><span class="icon-label">测试</span>'
-  viewport.appendChild(sample)
-  var iconHeight = Math.ceil(sample.getBoundingClientRect().height) || 88
-  sample.remove()
-  var paddingY = 32
-  var rowGap = 20
-  var usableHeight = Math.max(0, viewportHeight - paddingY)
-  var rows = Math.max(3, Math.floor((usableHeight + rowGap) / (iconHeight + rowGap)))
-  setDesktopGridRows(rows)
-  // On very short viewports keep the three-row grid and shrink the icon to its cell.
-  var cellHeight = (usableHeight - rowGap * (_desktopGridRows - 1)) / _desktopGridRows
-  viewport.style.setProperty('--desktop-icon-height', Math.max(16, Math.min(60, Math.floor(cellHeight - (iconHeight - 60)))) + 'px')
+  // Keep saved slot coordinates when the dock, edit bar or viewport changes height.
+  var paddingY = Math.min(16, Math.floor(viewportHeight / 24))
+  var rowGap = Math.min(20, Math.floor(viewportHeight / (_desktopGridRows * 6)))
+  var cellHeight = (viewportHeight - paddingY * 2 - rowGap * (_desktopGridRows - 1)) / _desktopGridRows
+  var iconSize = Math.max(8, Math.min(60, Math.floor(cellHeight - 29)))
+  viewport.style.setProperty('--desktop-grid-rows', String(_desktopGridRows))
+  viewport.style.setProperty('--desktop-padding-y', paddingY + 'px')
+  viewport.style.setProperty('--desktop-row-gap', rowGap + 'px')
+  viewport.style.setProperty('--desktop-icon-height', iconSize + 'px')
 }
 
 function bindDesktopPageDot(dot) {
@@ -2638,7 +2631,6 @@ function bindDesktopPageDot(dot) {
 function createDesktopPageElement(page, index) {
   var pageEl = document.createElement('div')
   pageEl.className = 'desktop-page'
-  pageEl.style.setProperty('--desktop-grid-rows', String(_desktopGridRows))
   if (_desktopEditing && !pageHasIcons(page)) pageEl.classList.add('desktop-page-empty')
   pageEl.id = 'desktop-page-' + index
   pageEl.dataset.page = String(index)
@@ -3503,9 +3495,7 @@ async function applyiScreenBackupData(data) {
       return normalizeDesktopWidgetDefinition(widget)
     })
     : []
-  if (widgetsGallery.layout && widgetsGallery.layout.gridRows) {
-    setDesktopGridRows(widgetsGallery.layout.gridRows)
-  }
+  setDesktopGridRows(widgetsGallery.layout && widgetsGallery.layout.gridRows)
   _desktopLayout = normalizeDesktopLayout(widgetsGallery.layout || null, false)
 
   await saveDesktopIconCustomizations()

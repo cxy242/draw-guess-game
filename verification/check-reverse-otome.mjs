@@ -11,6 +11,8 @@ import {
   snapshot,
   prelude,
   suggestedDate,
+  normalizeChatApiUrl,
+  testChatApi,
 } from '../reverse-otome-app/js/aiBridge.js'
 import {
   addTodo,
@@ -110,9 +112,13 @@ delete old.memory.aiCursor
 old.room.placedItems = [{ key: 'cat', x: 28, y: 85, flip: true }]
 old.room.unlockedItems = ['cat']
 old.character.action = '撸猫'
+old.gm.apiConfig.mode = 'mock'
+old.gm.apiConfig.apiKey = 'unused-legacy-field'
 old.character.unlockedOutfits = outfits.slice(0, 2).map((o) => o.id)
 values.set('old', JSON.stringify(old))
 const upgraded = S.createStore('old', '旧存档', () => true).get()
+assert.equal(upgraded.gm.apiConfig.mode, 'phone')
+assert(!Object.hasOwn(upgraded.gm.apiConfig, 'apiKey'))
 assert.deepEqual(upgraded.memory.todos, [])
 assert.equal(upgraded.memory.aiCursor, 0)
 assert.deepEqual(upgraded.room.placedItems, old.room.placedItems)
@@ -174,6 +180,14 @@ S.chooseDate(blank, 0)
 S.chooseDate(blank, 0)
 assert.equal(blank.memory.entries.length, 0)
 S.setMood(blank, '我想安静一会儿')
+globalThis.fetch = async (_url, opts) => {
+  const { messages } = JSON.parse(opts.body)
+  assert.match(messages[0].content, /我想安静一会儿/)
+  return {
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: '我们安静坐一会儿。' } }] }),
+  }
+}
 assert.match((await ask(blank, '', '', undefined, true)).text, /安静/)
 S.setMood(blank, '')
 assert(!prelude(blank, '', []).includes('我想安静'))
@@ -248,6 +262,32 @@ for (const mode of ['api', 'phone']) {
   assert.equal(reaction.value, null)
 }
 globalThis.fetch = original
+
+const gameConfig = window.parent.loadGameApiConfig
+window.parent.loadGameApiConfig = async () => ({})
+await assert.rejects(() => ask(s, '', ''), /请先配置游戏专属 API 或小手机主 API/)
+window.parent.loadApiConfig = async () => ({
+  primary: { url: 'https://example.invalid/main/v1/', key: 'test-primary', model: 'primary-model' },
+})
+window.parent.runTrackedChatCompletion = async (cfg, body, label) => {
+  assert.equal(label, '心动逆位 · 连接测试')
+  assert.equal(cfg.url, 'https://example.invalid/main/v1')
+  assert.equal(body.model, 'primary-model')
+  assert.equal(body.messages.length, 1)
+  return { choices: [{ message: { content: '连接成功' } }] }
+}
+assert.equal(await testChatApi(s.gm.apiConfig, ''), '连接成功')
+window.parent.loadGameApiConfig = gameConfig
+assert.equal(await testChatApi({ mode: 'primary' }, ''), '连接成功')
+window.parent.runTrackedChatCompletion = async (cfg) => {
+  assert.equal(cfg.model, 'test')
+  throw Object.assign(Error('Invalid key: fixture-secret'), { status: 401 })
+}
+await assert.rejects(() => ask(s, '', ''), { message: 'API 请求失败（HTTP 401），请检查配置或重试' })
+delete window.parent.runTrackedChatCompletion
+delete window.parent.loadApiConfig
+assert.equal(normalizeChatApiUrl('https://example.invalid/v1/chat/completions/').pathname, '/v1/chat/completions')
+assert.throws(() => normalizeChatApiUrl('https://user:secret@example.invalid/v1'))
 
 const answer = await ask(s, '玩家档案信息', '')
 assert.equal(answer.value, '给你')

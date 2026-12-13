@@ -1,4 +1,4 @@
-import * as S from './store.js?v=4'
+import * as S from './store.js?v=5'
 import {
   art,
   paletteRoom,
@@ -26,7 +26,9 @@ import {
   hexColor,
   normalizeGrid,
 } from './pixelEngine.js?v=2'
-import { ask, generateSummary, night, moodIndex, suggestedDate, worldbooks } from './aiBridge.js?v=4'
+import {
+  ask, generateSummary, testChatApi, normalizeChatApiUrl, night, moodIndex, suggestedDate, worldbooks,
+} from './aiBridge.js?v=5'
 import { addTodo, actorLabels, applyLedgerReply, capturePromise, toggleTodo } from './memoryLedger.js?v=1'
 
 const $ = (sel) => document.querySelector(sel)
@@ -269,9 +271,10 @@ function settings() {
     '小窝设置',
     card('登录账号', personRow(account, 'accounts', '切换账号')) +
       card('屏幕那边的玩家', personRow(buddy, 'player', '重新匹配角色')) +
+      btn('chatApi', 'API 设置', 'wide') +
       btn('memory', '小窝记忆库', 'wide') +
       btn('worldbooks', '全局世界书', 'wide') +
-      btn('go:gm', '策划后台 · API 与存档', 'wide') +
+      btn('go:gm', '策划后台 · 存档', 'wide') +
       btn('profiles', '打开角色档案', 'wide') +
       '<p>切换只影响小窝。每对账号和角色各自保存聊天、记忆、衣柜和账单。</p>',
   )
@@ -651,7 +654,7 @@ function render(state) {
     (page === 'room'
       ? '<time>' + fmt(now()) + '</time>' + ib('memory', 'memory', '记忆库') + ib('settings', 'gm', '设置')
       : page === 'chat'
-        ? btn('memory', '记忆库')
+        ? btn('chatApi', 'API 设置') + btn('memory', '记忆库')
         : page === 'profile'
           ? btn('settings', '设置')
           : '<small>DAY　' + p.loginDays + '</small>')
@@ -724,9 +727,9 @@ function room() {
        btn(
          'go:chat',
          '<b>' +
-           esc(last.role === 'user' ? '我' : p.nickname) +
+           esc(last?.role === 'user' ? '我' : p.nickname) +
            '</b><span>' +
-           esc(busy ? '正在输入…' : last.text) +
+           esc(busy ? '等待 API 回复…' : last?.text || '打开对话') +
            '</span> ›',
          'snippet',
        ) +
@@ -1236,6 +1239,9 @@ function chatBatch(end) {
           fmt(m.ts) +
           '</small>' +
           (t ? ticket(m) : '<p>' + esc(m.text) + '</p>') +
+          (m.awaitingReply && m === messages.at(-1) && !busy
+            ? btn('retryChat:' + m.id, '重试这条消息', 'retryChat')
+            : '') +
           (m.finishedTodos ? btn('ledger:done', '✓ 已勾选 ' + m.finishedTodos + ' 件', 'memoProof') : '') +
           (Number.isInteger(m.outing) && dates[m.outing]
             ? btn(
@@ -1264,7 +1270,7 @@ function chat() {
   return (
     row(
       btn('settings', avatar(buddy) + '<b>' + esc(p.nickname) + '</b>', 'mini'),
-      busy ? '正在输入…' : g.apiConfig.mode === 'mock' ? '本地模拟' : '在线对话',
+      busy ? '等待 API 回复…' : '发送后由 AI 回复',
     ) +
     moodStrip() +
     '<div class="messages">' +
@@ -1291,24 +1297,24 @@ function toolbox(type) {
           btn('invite:1', '邀请单抽 ¥20'),
   )
 }
-async function send(text, task, react = false) {
+async function send(text, task, react = false, retryId) {
   if (busy) return toast('等他回复后再发吧')
-  const mid = S.id(),
+  const mid = retryId || S.id(),
     feeling = c.mood,
     noticed = !task && !!feeling && (react || c.moodNew),
     outing = noticed ? suggestedDate(s) : undefined
   busy = true
   dialog.close()
-  if (!react) draft = ''
+  if (!react && !retryId) draft = ''
   if (task && task.kind !== 'GACHA') page = 'chat'
   const controller = new AbortController(),
     deadline = setTimeout(() => controller.abort(), 90000)
   pending = controller
   try {
-    if (react) render(s)
+    if (react || retryId) render(s)
     else
       update((x) => {
-        x.chat.messages.push({ id: mid, text, task, role: 'user', ts: now() })
+        x.chat.messages.push({ id: mid, text, task, role: 'user', ts: now(), awaitingReply: true })
         x.chat.pendingTask = task ? mid : null
       })
     const result = await ask(s, persona, secret, controller.signal, react)
@@ -1319,21 +1325,23 @@ async function send(text, task, react = false) {
     busy = false
     update((x) => {
       if (react && feeling !== x.character.mood) return
-      if (!react && !find(x.chat.messages, mid)) return
+      const sent = react ? null : find(x.chat.messages, mid)
+      if (!react && !sent) return
+      if (sent) delete sent.awaitingReply
       if (noticed && x.character.mood === feeling) x.character.moodNew = false
       if (task && result.value && S.settle(x, mid, result.value)) completed = true
       const reply = {
         id: S.id(),
         role: 'assistant',
         outing: x.character.mood === feeling ? outing : undefined,
-        text: result.text || (result.value ? '好啦。' : '我再想想。'),
+        text: result.text || '操作卡已确认。',
         ts: now(),
       }
       if (x.memory.enabled && !task) {
         finished = applyLedgerReply(
           x.memory.todos,
           result.offered,
-          react ? null : find(x.chat.messages, mid),
+          sent,
           reply,
           result.proposals,
           result.updates,
@@ -1362,9 +1370,9 @@ async function send(text, task, react = false) {
   } catch (e) {
     busy = false
     if (!active()) return
-    if (task?.kind === 'GACHA') page = 'chat'
+    if (!react) page = 'chat'
     render(store.get())
-    toast((react ? '心情已保存，回应未完成 · ' : '发送未完成 · ') + e.message)
+    toast((react ? '心情已保存，回应未完成 · ' : '没有收到 AI 回复 · ') + e.message)
   } finally {
     pending = null
     clearTimeout(deadline)
@@ -1726,19 +1734,10 @@ function memory(view = 'active') {
       ) +
       row(
         btn('summary', '整理本地摘记', '', busy || !m.enabled ? 'disabled' : ''),
-        g.apiConfig.mode === 'mock'
-          ? btn('memoryOnline', '设置在线总结')
-          : btn(
-              'summaryAI',
-              summaryRequest ? '正在总结…' : 'AI 总结',
-              '',
-              summaryRequest || !m.enabled ? 'disabled' : '',
-            ),
+        btn('summaryAI', summaryRequest ? '正在总结…' : 'AI 总结', '', summaryRequest || !m.enabled ? 'disabled' : ''),
         btn('toggleMem', m.enabled ? '暂停记忆' : '启用记忆'),
       ) +
-      (g.apiConfig.mode === 'mock'
-        ? ''
-        : '<small>AI 总结使用已配置的 API，只发送小窝对话，每次最多 24 条。</small>') +
+      '<small>AI 总结使用对话 API，只发送小窝对话，每次最多 24 条。</small>' +
       choices(['active', 'sleeping', 'archived'], ['记忆', '沉睡', '归档'], view, 'memory') +
       form(
         'memory',
@@ -1840,7 +1839,6 @@ function sourceDialog(title, ids, quote, back) {
 async function summarizeMemory() {
   if (summaryRequest) return toast('正在总结这批对话')
   if (!s.memory.enabled) return toast('请先启用记忆')
-  if (g.apiConfig.mode === 'mock') return toast('请先配置在线 API')
   const start = s.memory.aiCursor
   const time = now()
   const log = s.chat.messages.slice(start, start + 24)
@@ -1904,8 +1902,52 @@ async function summarizeMemory() {
     }
   }
 }
-function gm() {
+function chatApi() {
   const cfg = g.apiConfig
+  modal(
+    'API 设置',
+    form(
+      'config',
+      '<label class="apiSource">回复来源' +
+        select('mode', [
+          ['phone', '游戏专属 API（未配置时使用主 API）'],
+          ['primary', '小手机主 API'],
+          ['api', '自定义 OpenAI 兼容 API'],
+        ], cfg.mode) + '</label>' +
+        '<div class="apiFields" data-api-fields' + (cfg.mode === 'api' ? '' : ' hidden') + '>' +
+        input('baseUrl', 'API 地址', cfg.baseUrl, 'text', 'inputmode="url" placeholder="https://api.example.com/v1"') +
+        input('apiKey', 'API Key · 本次进入小窝有效', '', 'password', 'autocomplete="off" placeholder="' +
+          (secret ? '已填写，留空保留当前密钥' : '按提供商要求填写') + '"') +
+        input('model', '模型', cfg.model) + '</div>' +
+        input('personaPrompt', '补充玩家人设', cfg.personaPrompt),
+      '保存 API 设置',
+    ) +
+      (frame
+        ? row(btn('phoneApi:phone', '管理游戏专属 API'), btn('phoneApi:primary', '管理小手机主 API'))
+        : '') +
+      btn('testChatApi', '测试已保存的连接', 'wide') +
+      '<p class="apiResult" data-api-result role="status"></p>',
+  )
+}
+async function testSavedChatApi() {
+  const button = dialog.querySelector('[data-a="testChatApi"]')
+  const status = dialog.querySelector('[data-api-result]')
+  if (!button || button.disabled) return
+  button.disabled = true
+  status.textContent = '正在等待模型回复…'
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), 30000)
+  try {
+    const reply = await testChatApi(g.apiConfig, secret, controller.signal)
+    status.textContent = '连接成功。模型回复：' + reply.slice(0, 120)
+  } catch (error) {
+    status.textContent = error.message
+  } finally {
+    clearTimeout(deadline)
+    button.disabled = false
+  }
+}
+function gm() {
   return (
     card(
       '扭蛋池',
@@ -1975,30 +2017,12 @@ function gm() {
           )
           .join(''),
     ) +
-    card(
-      '玩家对话',
-      form(
-        'config',
-        select(
-          'mode',
-          [
-            ['mock', '本地模拟'],
-            ['phone', '游戏大厅专属 API'],
-            ['api', '自定义 OpenAI 兼容 API'],
-          ],
-          cfg.mode,
-        ) +
-          input('baseUrl', '地址（含 /v1）', cfg.baseUrl) +
-          input('apiKey', '密钥 · 本次有效', secret, 'password', 'autocomplete="off"') +
-          input('model', '模型', cfg.model) +
-          input('personaPrompt', '补充人设', cfg.personaPrompt),
-      ) + '<p>只发送当前角色的基础人设和小窝内的上下文。密钥不写进存档。</p>',
-    ) +
+    card('玩家对话', btn('chatApi', 'API 设置', 'wide')) +
     card('素材工坊', btn('workshop', '导入发型 / 套装，校准图层')) +
     card(
       'V2 存档',
       row(btn('export', '导出 JSON'), btn('import', '导入存档')) +
-        '<p>导入会覆盖当前小窝，并切回本地模拟。</p>',
+        '<p>导入会覆盖当前小窝，并恢复使用小手机的 API 设置。</p>',
     )
   )
 }
@@ -2188,10 +2212,17 @@ function click(a, k) {
         '全局世界书',
         worldbooks.map((book) => card(esc(book.title), '<p>' + esc(book.text) + '</p>')).join(''),
       )
-    case 'memoryOnline':
-      go('gm')
-      $('[data-f="config"]')?.scrollIntoView({ block: 'start' })
+    case 'chatApi':
+      return chatApi()
+    case 'phoneApi':
+      return frame?.dispatchEvent(new CustomEvent('otome-api-settings', { detail: k }))
+    case 'testChatApi':
+      return testSavedChatApi()
+    case 'retryChat': {
+      const last = s.chat.messages.at(-1)
+      if (last?.id === k && last.awaitingReply) return send(last.text, last.task, false, last.id)
       return
+    }
     case 'summary':
       if (busy || !s.memory.enabled) return
       if (s.memory.cursor === s.chat.messages.length) return toast('没有待整理的本地对话')
@@ -2570,11 +2601,21 @@ function submit(f, d) {
     case 'bill':
       update((x) => S.bill(x, d.name, +d.amount, memo))
       break
-    case 'config':
-      secret = d.apiKey
-      delete d.apiKey
-      update((x) => (x.gm.apiConfig = d))
-      break
+    case 'config': {
+      const { mode, baseUrl, model, personaPrompt, apiKey } = d
+      let nextSecret = secret
+      if (mode === 'api') {
+        normalizeChatApiUrl(baseUrl)
+        if (!model) throw Error('请填写模型')
+        const sameEndpoint = baseUrl === g.apiConfig.baseUrl
+        nextSecret = apiKey || (sameEndpoint ? secret : '')
+      }
+      update((x) => (x.gm.apiConfig = { mode, baseUrl, model, personaPrompt }))
+      secret = nextSecret
+      chatApi()
+      dialog.querySelector('[data-api-result]').textContent = 'API 设置已保存'
+      return
+    }
     case 'asset': {
       const data = JSON.parse(d.json)
       craft = [].concat(data).map((o) => parseAsset(o))
@@ -2643,6 +2684,11 @@ document.addEventListener('input', (e) => {
     4,
   )
 })
+document.addEventListener('change', (e) => {
+  const el = e.target
+  if (el.name === 'mode' && el.form?.dataset.f === 'config')
+    el.form.querySelector('[data-api-fields]').hidden = el.value !== 'api'
+})
 document.addEventListener('change', async (e) => {
   try {
     if (['range', 'color'].includes(e.target.type)) setColor($('#hex').textContent)
@@ -2660,7 +2706,7 @@ document.addEventListener('change', async (e) => {
           S.visit(x)
         })
         go('room')
-        toast('已恢复，当前为本地模拟')
+        toast('已恢复，当前使用小手机 API 设置')
       }
     }
   } catch (err) {

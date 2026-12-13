@@ -89,14 +89,7 @@ export function defaults(name = '迟屿') {
       snacks: [],
     },
     chat: {
-      messages: [
-        {
-          id: id(),
-          ts: now(),
-          role: 'assistant',
-          text: '我刚打开游戏，就看见你在小窝里了。今天过得怎么样？',
-        },
-      ],
+      messages: [],
       pendingTask: null,
     },
     memory: {
@@ -118,7 +111,7 @@ export function defaults(name = '迟屿') {
       currentUpOutfitId: outfits[9].id,
       forceNextResult: 'none',
       customPrices: {},
-      apiConfig: { mode: 'mock', baseUrl: '', model: '', personaPrompt: '' },
+      apiConfig: { mode: 'phone', baseUrl: '', model: '', personaPrompt: '' },
     },
     results: [],
   }
@@ -520,9 +513,11 @@ function validate(s) {
     !s.memory.entries.every((e) => typeof e.text === 'string' && Array.isArray(e.ids)) ||
     !s.chat.messages.every((m) => typeof m.text === 'string' && ['user', 'assistant'].includes(m.role)) ||
     !p.bills.every((b) => Number.isFinite(b.amount) && b.amount >= 0) ||
-    !['mock', 'phone', 'api'].includes(g.apiConfig.mode)
+    !['mock', 'phone', 'primary', 'api'].includes(g.apiConfig.mode)
   )
     throw Error('存档内容有误')
+  if (g.apiConfig.mode === 'mock') g.apiConfig.mode = 'phone'
+  delete g.apiConfig.apiKey
   for (const card of s.story.album) add(r.unlockedItems, 'token' + card.index)
   for (const k of essentials) add(r.unlockedItems, k)
   for (const k of gifts) add(c.unlockedOutfits, k)
@@ -562,8 +557,7 @@ export function createStore(key, name, active) {
     backup: () => JSON.stringify(state, null, 2),
     restore(input) {
       const data = validate(JSON.parse(input))
-      data.gm.apiConfig.mode = 'mock'
-      delete data.gm.apiConfig.apiKey
+      data.gm.apiConfig.mode = 'phone'
       write(data)
     },
   }

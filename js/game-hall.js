@@ -318,14 +318,14 @@
     bindGameApiForm(page)
   }
 
-  var otomeURL = 'reverse-otome-app/index.html?v=4'
+  var otomeURL = 'reverse-otome-app/index.html?v=5'
 
   function warmOtome() {
     var network = navigator.connection
     if (network && (network.saveData || /2g/.test(network.effectiveType))) return
     if (document.getElementById('otome-prefetch')) return
     // Fetch public files only. No iframe, account reads or game session until a tap.
-    var urls = [otomeURL, 'reverse-otome-app/js/outfitsData.js?v=2', 'reverse-otome-app/js/app.js?v=4']
+    var urls = [otomeURL, 'reverse-otome-app/js/outfitsData.js?v=2', 'reverse-otome-app/js/app.js?v=5']
     urls.forEach(function(url, index) {
       var link = document.createElement('link')
       if (index === 0) link.id = 'otome-prefetch'
@@ -356,6 +356,7 @@
       openOtome(card)
     }
     var slow = setTimeout(failed, 6500)
+    var apiPageObserver
     function failed() {
       if (!status.isConnected) return
       status.querySelector('span').textContent = '小窝还没有打开，请检查网络或重试。'
@@ -369,12 +370,32 @@
     }
     function close() {
       clearTimeout(slow)
+      apiPageObserver?.disconnect()
       status.remove()
       document.removeEventListener('wanwan-wechat-identity-changed', close)
       frame.remove()
       if (card?.isConnected) card.focus()
     }
     frame.addEventListener('otome-close', close)
+    frame.addEventListener('otome-api-settings', function(event) {
+      var primary = event.detail === 'primary'
+      var pageId = primary ? 'sub-api-config' : 'game-api-config-page'
+      var page = document.getElementById(pageId)
+      if (!page) {
+        if (primary) window.openApiConfigPage?.()
+        else openGameApiPage()
+        page = document.getElementById(pageId)
+      }
+      if (!page) return
+      frame.hidden = true
+      apiPageObserver = new MutationObserver(function() {
+        if (page.isConnected) return
+        apiPageObserver.disconnect()
+        frame.hidden = false
+        frame.focus()
+      })
+      apiPageObserver.observe(page.parentNode, { childList: true })
+    })
     frame.addEventListener('otome-boot', ready, { once: true })
     frame.addEventListener('otome-retry', reopen)
     frame.addEventListener('load', failed)
@@ -448,7 +469,7 @@
         '</section>' +
         buildGameApiCard({
           title: '游戏专属 API',
-          description: '与橙光共用设置，游玩消耗大量API'
+          description: '心动逆位、橙光等游戏的模型与连接设置'
         }) +
       '</main>'
 

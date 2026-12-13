@@ -20,6 +20,28 @@
 .messages small {
   font: 11px var(--serif);
 }
+.retryChat {
+  font-size: 12px;
+  color: #843b51;
+  background: #f4e8eb;
+  margin-bottom: 12px;
+}
+.apiSource,
+.apiFields {
+  display: grid;
+  gap: 8px;
+}
+.apiSource select {
+  width: 100%;
+}
+.apiFields[hidden],
+.apiResult:empty {
+  display: none;
+}
+.apiResult {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
 .him p {
   background: var(--ink);
   border-bottom-left-radius: 2px;

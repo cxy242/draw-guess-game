@@ -1,5 +1,5 @@
-import { styles, suits, find, products, now, recall, owned, day, affection } from './store.js?v=4'
-import { actorLabels, availableTodos, localCompletions } from './memoryLedger.js?v=1'
+import { styles, suits, find, products, now, recall, owned, day, affection } from './store.js?v=5'
+import { actorLabels, availableTodos } from './memoryLedger.js?v=1'
 import { foods, furniture, faceNames, moods, dates, souvenirs } from './roomData.js?v=2'
 
 export const worldbooks = [
@@ -137,79 +137,89 @@ export function prelude(s, persona, mem, items = []) {
         : ''),
   ].join('\n')
 }
-function moodResponse(s) {
-  const value = s.character.mood
-  if (/不想说|安静|静静|不要问/.test(value)) return '好，我们安静坐一会儿。我把声音关小了，你不用急着回我。'
-  if (/抱抱|想被抱|抱我/.test(value)) return '我把手掌放在屏幕上了。给你一个隔着玻璃的拥抱，想抱多久都可以。'
-  const idx = moodIndex(value)
-  if (idx !== -1) return moods[idx][3]
-  return (
-    '刚刚看到你写的「' +
-    value.slice(0, 24) +
-    (value.length > 24 ? '…' : '') +
-    '」。我在屏幕这头，想多听听你的感受。'
-  )
-}
-function mock(s, q, t, mem) {
-  if (t) {
-    const phrase = {
-      PAY: '收到了，穿上给我看看？',
-      GACHA: '把手给我，我们一起转。',
-      NOTE: '写好了，藏在你书桌上。',
-      GIFT: '给你留在圆桌上了，记得趁新鲜吃。',
-    }[t.kind]
-    return (
-      phrase +
-      '【' +
-      format(t)
-        .replace('付款备注', t.memo || '想看你开心的样子')
-        .replace('便条内容', t.memo || '忙完也要好好吃饭，我晚点再来看你。') +
-      '】'
-    )
+export function normalizeChatApiUrl(value) {
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    throw Error('请填写有效的 API 地址，例如 https://api.example.com/v1')
   }
-  if (s.character.moodNew && s.character.mood) return moodResponse(s)
-  if (s.character.mood && /心情|注意到|怎么了|看出来/.test(q)) return moodResponse(s)
-  const souvenir = souvenirs.find((item) => q.includes(item.name))
-  if (souvenir && s.story.album.some((x) => souvenirs[x.index] === souvenir))
-    return '记得呀。你选了「' + souvenir.choice + '」。' + souvenir.line
-  if (s.memory.enabled && /约会|纪念物/.test(q) && s.story.album.length)
-    return '那件' + souvenirs[s.story.album[0].index].name + '还留在你的手账里呀。下次还想去哪儿？'
-  if (q.includes('战报'))
-    return q.includes('SSR') ? '出金了！快去试衣间，我要看你穿上。' : '没关系，兑换币先攒着，下次再来。'
-  if (/记得|还记|上次|喜欢什么/.test(q) && mem.length) return '我记得。' + mem[0].text.slice(0, 140)
-  if (s.memory.enabled && /喜欢|讨厌|约好|记住/.test(q)) return '那我记下来了。下次打开小窝，你再考考我。'
-  if (/饿|吃|蛋糕/.test(q)) return '想吃哪一种？点一下左边的加号，递张投喂卡给我。'
-  if (/困|睡|晚安/.test(q)) return '把床头灯关了吧。我隔着屏幕陪你一会儿，晚安。'
-  return [
-    '隔着屏幕也想听你多说几句。',
-    '今天穿的' + find(suits(s), s.character.currentOutfitId).name + '很衬你。',
-    '我在。要不要一起给小窝换个样子？',
-  ][Math.floor(s.chat.messages.length / 2) % 3]
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    throw Error('API 地址须为 HTTP 或 HTTPS，且不能包含账号、查询参数或片段')
+  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions'
+  return url
 }
-async function generate(config, secret, messages, signal) {
-  const cfg =
-    config.mode === 'phone'
-      ? await window.parent.loadGameApiConfig?.()
-      : { url: config.baseUrl, key: secret, model: config.model }
-  if (!cfg?.url || !cfg.model || (!cfg.key && config.mode === 'phone'))
-    throw Error('请先在设置中配置游戏 API')
-  const url = new URL(cfg.url)
-  if (!['http:', 'https:'].includes(url.protocol)) throw Error('API 地址无效')
-  url.pathname = url.pathname.replace(/\/+$/, '').replace(/(\/chat\/completions)?$/, '/chat/completions')
-  const res = await fetch(url, {
-    method: 'POST',
-    signal,
-    credentials: 'omit',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}),
-    },
-    body: JSON.stringify({ model: cfg.model, stream: false, messages }),
-  })
-  if (!res.ok) throw Error('API 请求失败 ' + res.status)
-  const raw = (await res.json()).choices?.[0]?.message?.content
-  if (typeof raw !== 'string' || !raw.trim()) throw Error('没有收到有效回复')
+
+const completeConfig = (cfg) => cfg?.url && cfg.key && cfg.model
+
+async function resolveApi(config, secret) {
+  if (config.mode === 'api') {
+    if (!config.baseUrl || !config.model) throw Error('请在 API 设置中填写自定义地址和模型')
+    return { url: config.baseUrl, key: secret, model: config.model }
+  }
+  const host = window.parent
+  if (config.mode !== 'primary') {
+    const game = await host.loadGameApiConfig?.()
+    if (completeConfig(game)) return game
+  }
+  const primary = (await host.loadApiConfig?.())?.primary
+  if (completeConfig(primary)) return primary
+  throw Error(config.mode === 'primary' ? '请先配置小手机主 API' : '请先配置游戏专属 API 或小手机主 API')
+}
+
+async function generate(config, secret, messages, signal, label = '心动逆位 · 对话') {
+  const cfg = await resolveApi(config, secret)
+  const url = normalizeChatApiUrl(cfg.url)
+  const body = {
+    model: cfg.model,
+    stream: false,
+    messages,
+    ...(typeof cfg.temp === 'number' ? { temperature: cfg.temp } : {}),
+  }
+  let result
+  try {
+    if (cfg.key && window.parent.runTrackedChatCompletion) {
+      result = await window.parent.runTrackedChatCompletion(
+        { ...cfg, url: url.href.slice(0, -'/chat/completions'.length) },
+        body,
+        label,
+        signal,
+      )
+    } else {
+      const res = await fetch(url, {
+        method: 'POST',
+        signal,
+        credentials: 'omit',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}),
+        },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) throw Object.assign(Error(), { status: res.status })
+      result = await res.json()
+    }
+  } catch (error) {
+    if (signal?.aborted || error.name === 'TimeoutError') throw Error('API 请求已中断，请重试')
+    if (error.status) throw Error('API 请求失败（HTTP ' + error.status + '），请检查配置或重试')
+    if (error instanceof SyntaxError) throw Error('API 响应格式无效，请检查接口地址')
+    throw Error('无法连接 API，请检查网络和接口地址')
+  }
+  const raw = result?.choices?.[0]?.message?.content
+  if (typeof raw !== 'string' || !raw.trim()) throw Error('API 没有返回有效回复')
   return raw
+}
+
+export async function testChatApi(config, secret, signal) {
+  const raw = await generate(
+    config,
+    secret,
+    [{ role: 'user', content: '请只回复：连接成功' }],
+    signal,
+    '心动逆位 · 连接测试',
+  )
+  return raw.trim()
 }
 
 export function parseLedger(raw) {
@@ -238,16 +248,6 @@ export async function ask(s, persona, secret, signal, react = false) {
   const q = react ? s.character.mood : last.text
   const mem = recall(s.memory, q)
   const offered = s.memory.enabled ? availableTodos(s.memory.todos, q, now()) : []
-  if (config.mode === 'mock') {
-    await new Promise((r) => setTimeout(r, 550))
-    const updates = react ? [] : localCompletions(offered, last)
-    const raw = react
-      ? moodResponse(s)
-      : updates.length
-        ? '知道啦，这件事我记上了。你可以歇一会儿。'
-        : mock(s, q, t, mem)
-    return { ...parseReply(raw, t), mem, offered, proposals: [], updates }
-  }
   const system = prelude(s, persona, mem, offered)
   const log = s.chat.messages
     .filter((m) => m.ts <= now() || (!react && m === last))
@@ -264,7 +264,9 @@ export async function ask(s, persona, secret, signal, react = false) {
   const response = parseLedger(
     await generate(config, secret, [{ role: 'system', content: system }, ...log], signal),
   )
-  return { ...response, ...parseReply(response.text, t), mem, offered }
+  const reply = parseReply(response.text, t)
+  if (!reply.text && !reply.value) throw Error('API 没有返回可显示的回复，可以重试')
+  return { ...response, ...reply, mem, offered }
 }
 
 export async function generateSummary(s, log, secret, signal) {
@@ -290,7 +292,7 @@ export async function generateSummary(s, log, secret, signal) {
       ),
     },
   ]
-  const raw = await generate(s.gm.apiConfig, secret, messages, signal)
+  const raw = await generate(s.gm.apiConfig, secret, messages, signal, '心动逆位 · 记忆总结')
   let data
   try {
     data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
