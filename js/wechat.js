@@ -4813,13 +4813,14 @@ function buildWechatTopPopupAvatarHTML(avatar, title, scope) {
   return `<div class="wechat-top-popup-initial">${wcEscHtml(getCharacterInitial(title || '微信'))}</div>`
 }
 
-function closeWechatTopMessagePopup() {
-  const current = document.getElementById('wechat-top-message-popup')
-  if (!current) return
+function closeWechatTopMessagePopup(current = document.getElementById('wechat-top-message-popup')) {
+  if (!current || current.classList.contains('is-hiding')) return
   clearTimeout(current._hideTimer)
+  current.removeAttribute('id')
+  current.disabled = true
   current.classList.remove('show')
   current.classList.add('is-hiding')
-  setTimeout(() => disposePage(current), 220)
+  setTimeout(() => current.remove(), 220)
 }
 
 function showWechatTopMessagePopup({ scope, id, title, body, avatar, open }) {
@@ -4845,12 +4846,12 @@ function showWechatTopMessagePopup({ scope, id, title, body, avatar, open }) {
     </div>
   `
   el.addEventListener('click', async () => {
-    closeWechatTopMessagePopup()
+    closeWechatTopMessagePopup(el)
     if (typeof open === 'function') await open()
   })
   document.body.appendChild(el)
   requestAnimationFrame(() => el.classList.add('show'))
-  el._hideTimer = setTimeout(closeWechatTopMessagePopup, WECHAT_TOP_MESSAGE_POPUP_MS)
+  el._hideTimer = setTimeout(() => closeWechatTopMessagePopup(el), WECHAT_TOP_MESSAGE_POPUP_MS)
 }
 
 function ensureWechatPageForPopup() {
