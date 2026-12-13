@@ -1,0 +1,547 @@
+#view-room {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+[hidden] {
+  display: none !important;
+}
+.roomTop button {
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.roomTop i {
+  display: inline-block;
+  background: #769071;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.roomTop span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.roomTop svg {
+  width: 15px;
+  height: 15px;
+}
+.scene {
+  isolation: isolate;
+  position: relative;
+  flex: 1;
+  min-height: 340px;
+  max-height: 560px;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid #876052;
+  --base: #ffe4cd;
+  --stripe: #fbd8c1;
+  background:
+    radial-gradient(#fff3da 1.8px, transparent 2px) 0 0/16px 16px,
+    repeating-linear-gradient(90deg, var(--base) 0 12px, var(--stripe) 12px 24px);
+}
+.wall1 {
+  --base: #daebe8;
+  --stripe: #c5d9d9;
+}
+.wall2 {
+  --base: #f8dbe4;
+  --stripe: #f6cfda;
+}
+.wall3 {
+  --base: #50628a;
+  --stripe: #596990;
+}
+.ground {
+  position: absolute;
+  inset: 40% 0 0;
+  --plank: #efb689;
+  --joint: #d79572;
+  border-top: 6px double #af6b51;
+  background:
+    linear-gradient(var(--joint) 2px, transparent 2px) 0 0/100% 24px,
+    linear-gradient(90deg, var(--joint) 2px, transparent 2px) 0 0/92px 24px,
+    linear-gradient(#fff2c638 5px, transparent 5px) 0 0/100% 24px,
+    var(--plank);
+}
+.floor1 {
+  --plank: #d9ae94;
+  --joint: #c28f7c;
+}
+.floor2 {
+  --plank: #ffdbb1;
+  --joint: #efb68b;
+}
+.rug {
+  position: absolute;
+  top: 61%;
+  left: 17%;
+  width: 66%;
+  height: 26%;
+  border: 6px double #bf7473;
+  border-radius: 50%;
+  background: #ffdad3;
+  box-shadow:
+    0 3px #bf7859,
+    inset 0 0 0 7px #f6adb0,
+    inset 0 0 0 9px #fff4d5;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  color: #efaca0;
+}
+.sky {
+  position: absolute;
+  top: 7%;
+  left: 36%;
+  width: 30%;
+  height: 25%;
+  background: linear-gradient(#8bbfe0 40%, #d3ecf4 70%);
+  border: 5px solid #fff1d0;
+  outline: 3px solid #aa705c;
+  box-shadow: 0 7px #ba785e;
+  overflow: hidden;
+}
+.sky i,
+.sky b {
+  position: absolute;
+  top: 16%;
+  right: 15%;
+  height: 21px;
+  width: 21px;
+  background: #fff6b7;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #fff4ab55;
+}
+.sky b {
+  left: 2%;
+  top: 38%;
+  width: 33px;
+  height: 9px;
+  background: ivory;
+  box-shadow:
+    10px -6px ivory,
+    16px 0 ivory,
+    60px 8px ivory;
+}
+.sky div {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 32%;
+  background: #84bb88;
+  clip-path: polygon(
+    0 15%,
+    20% 15%,
+    20% 38%,
+    35% 38%,
+    35% 60%,
+    50% 60%,
+    50% 38%,
+    70% 38%,
+    70% 16%,
+    85% 16%,
+    85% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+.sky1 {
+  background: linear-gradient(#d590af, #ffbd88 60%, #ffdb9a);
+}
+.sky2,
+.night .sky {
+  background:
+    radial-gradient(#fff9cb 1px, transparent 1px) 0 0/19px 26px,
+    #4c608a;
+}
+.sky2 b {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  top: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(110deg, transparent 0 9px, #cbe8ff66 9px 11px);
+}
+.sky:after,
+.sky:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, transparent 47%, #fff1d0 47% 52%, transparent 52%),
+    linear-gradient(transparent 47%, #fff1d0 47% 52%, transparent 52%);
+}
+.sky:before {
+  background: repeating-linear-gradient(90deg, #d77779 0 3px, #ffa6a1 3px 8px, #ffccc0 8px 10px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 84% 100%, 94% 60%, 74% 10%, 26% 10%, 6% 60%, 17% 100%, 0 100%);
+}
+.hanging {
+  position: absolute;
+  top: 1%;
+  right: 2%;
+  color: #a86445;
+  padding: 2px 5px 0;
+  border-bottom: 2px solid;
+  border-radius: 0 0 50% 50%;
+}
+.picture {
+  position: absolute;
+  top: 8%;
+  left: 11%;
+  color: #ba6065;
+  background: #fff6dc;
+  border: 4px ridge #ce8c6b;
+  text-align: center;
+  font: 30px/38px Georgia;
+  width: 43px;
+  transform: rotate(-5deg);
+}
+.object,
+.doll {
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+  transform: translate(-50%, -100%) scaleX(var(--flip, 1));
+  border-radius: 0;
+  filter: drop-shadow(0 4px 0 #a8634a50);
+}
+.object:active,
+.doll:active {
+  background: transparent;
+  filter: brightness(1.1);
+}
+.table canvas + canvas {
+  position: absolute;
+  bottom: 56%;
+  left: 20%;
+}
+.desk em {
+  position: absolute;
+  right: 0;
+  top: -20px;
+  font: 23px Georgia;
+  color: #722d30;
+}
+.doll {
+  left: 51%;
+  top: 74%;
+  z-index: 74;
+}
+.doll b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font: italic bold 20px Georgia;
+  color: #9d3f42;
+}
+.night:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  background: radial-gradient(circle at 38% 40%, #ffdb7840 5%, #42325380 42%, #1e194ca6);
+}
+.editing:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#fff6 1px, transparent 1px) 0 0/20px 20px,
+    linear-gradient(90deg, #fff6 1px, transparent 1px) 0 0/20px 20px;
+}
+.editing .object {
+  touch-action: none;
+  cursor: grab;
+}
+.editing .doll {
+  pointer-events: none;
+}
+.chosen {
+  outline: 2px dashed #fff;
+}
+.snippet {
+  width: 100%;
+  padding: 3px 9px;
+  text-align: left;
+  min-height: 34px;
+  font-size: 12px;
+}
+.snippet span {
+  flex: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.snippet b {
+  max-width: 30%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.compose {
+  background: #ffffffdc;
+  border: 1px solid var(--line);
+  padding: 5px;
+  border-radius: 30px;
+  flex: none;
+}
+.compose input {
+  flex: 1;
+  border: none;
+  background: none;
+  padding: 5px 0;
+  font-size: 15px;
+}
+.room .tabs {
+  margin-bottom: 3px;
+}
+.ground {
+  background:
+    linear-gradient(var(--joint) 2px, transparent 2px) 0 0/100% 24px,
+    linear-gradient(90deg, var(--joint) 2px, transparent 2px) 0 0/92px 48px,
+    var(--plank);
+}
+.ground:before,
+.ground:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--joint) 2px, transparent 2px) 46px 24px/92px 48px;
+  mask-image: repeating-linear-gradient(transparent 0 24px, #000 24px 48px);
+  background-color: var(--plank);
+}
+.ground:after {
+  background: linear-gradient(var(--joint) 2px, #fff2c638 2px 4px, transparent 4px) 0 0/100% 24px;
+  mask-image: none;
+}
+.scene.night:after {
+  background: radial-gradient(
+    circle at var(--lamp-x, 38%) var(--lamp-y, 40%),
+    #ffdb7820 3%,
+    #30325780 38%,
+    #1e194ca6
+  );
+}
+.night .lamp {
+  filter: drop-shadow(0 0 12px #fff5ab);
+}
+.room main {
+  padding-bottom: 0;
+}
+#view-room > .compose {
+  position: sticky;
+  bottom: 6px;
+  z-index: 5;
+  box-shadow: 0 5px 0 1px var(--paper);
+  margin-bottom: 8px;
+  background: white;
+}
+@media (max-height: 640px) {
+  .room header small,
+  .room .snippet {
+    display: none;
+  }
+  .room .roomTop {
+    min-height: 36px;
+  }
+  .room header {
+    padding: 2px 10px;
+  }
+  .room .scene {
+    min-height: 288px;
+  }
+  .room .tabs {
+    margin-top: 5px;
+  }
+  .room .picture {
+    top: 2%;
+    font-size: 22px;
+    line-height: 26px;
+    width: 32px;
+  }
+  .room .sky {
+    top: 4%;
+    height: 21%;
+  }
+  .room .hanging {
+    display: none;
+  }
+  .room .doll {
+    top: 76%;
+  }
+}
+.room .tabs button {
+  padding-inline: 6px;
+}
+.room .tabs .decorItem canvas,
+.gestures canvas[data-art] {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+.gestures button {
+  font-size: 13px;
+  color: #5e4143;
+  background: #fffaf5;
+}
+.gestures .picked {
+  background: #ffebdd;
+  border-color: #c6856c;
+}
+.faceCut {
+  display: block;
+  height: 68px;
+  overflow: hidden;
+  position: relative;
+}
+.faceCut canvas {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.doll b,
+.bed em {
+  animation: floatHeart 2.4s ease-in-out infinite;
+}
+.pet canvas {
+  animation: petBreathe 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.bed .tucked {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 50%;
+  overflow: hidden;
+  border-bottom: 4px solid #ffdecf;
+}
+.bed em {
+  position: absolute;
+  right: -4px;
+  top: -8px;
+  color: #794a5c;
+  font-weight: bold;
+}
+@keyframes petBreathe {
+  50% {
+    transform: scale(0.98, 1.04);
+  }
+}
+@keyframes floatHeart {
+  0% {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-15px);
+  }
+}
+.parcel {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.parcel > div {
+  border-radius: 50% 50% 26px 26px;
+  padding: 16px 38px;
+  background: radial-gradient(#fffdfa, #ffefdd);
+  border: 4px double #d5a773;
+  box-shadow: 0 16px 80px #58273144;
+  color: #703f40;
+  text-align: center;
+  animation: parcelIn 2.1s both;
+}
+.parcel b,
+.parcel span {
+  display: block;
+}
+.parcel b {
+  font-size: 18px;
+}
+.parcel canvas {
+  animation: giftFly 0.65s ease-out both;
+}
+.changed:after,
+.parcel > div:after {
+  content: '✧　　　✦　　　✧';
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  white-space: nowrap;
+  text-shadow: 0 0 4px #ffbe4d;
+  color: white;
+  font-size: 20px;
+  animation: shine 1.4s 0.2s both;
+}
+@keyframes shine {
+  0% {
+    transform: translate(-50%, 80%) scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -130%) scale(1.6);
+    opacity: 0;
+  }
+}
+@keyframes parcelIn {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.93);
+  }
+  16%,
+  84% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes giftFly {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  60% {
+    transform: translateY(4px);
+  }
+}
+/* Only the torso is the poke target. Do not cover adjacent furniture with transparent pixels. */
+.doll {
+  width: 52px;
+  height: 166px;
+  overflow: visible;
+}
+.doll canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.doll b {
+  right: -18px;
+}
+@media (max-width: 365px) {
+  .doll {
+    width: 40px;
+  }
+  .room .tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}

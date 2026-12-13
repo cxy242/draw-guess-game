@@ -57,6 +57,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  touch-action: pan-y;
 }
 .desktop-wrapper {
   width: 100%;
@@ -106,6 +107,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 18px;
+  overflow: hidden;
 }
 .desktop-widget-slot {
   align-items: stretch;
@@ -117,7 +119,8 @@
   display: flex; flex-direction: column;
   align-items: center; gap: 6px; padding: 4px;
   transition: transform 0.15s var(--ease), opacity 0.15s;
-  touch-action: none;
+  touch-action: pan-y;
+  max-width: 100%;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -130,6 +133,16 @@
   left: -9999px;
   top: -9999px;
 }
+
+#desktop-wrapper .app-icon .icon-bg {
+  width: var(--desktop-icon-height, 60px);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+#desktop-wrapper .app-icon .icon-bg > svg { max-width: 60%; max-height: 60%; }
+#desktop-wrapper .app-icon .icon-bg > i { font-size: clamp(12px, calc(var(--desktop-icon-height, 60px) * .44), 26px); }
+#desktop-wrapper .icon-label { max-width: 100%; }
 
 /* 图标背景：毛玻璃圆角方形 */
 .icon-bg {

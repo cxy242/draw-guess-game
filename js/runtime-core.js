@@ -107,7 +107,6 @@
     var uid=users[0].id;
     var rows=await db.config.toArray();
     for(var r of rows){var m=/^memoryPanel_(\d+)$/.exec(r.key);if(m){var k='memoryPanel_'+uid+'_'+m[1];if(!await db.config.get(k))await db.config.put({key:k,value:r.value})}}
-    if(db.xingeLetters)await db.xingeLetters.filter(function(x){return x.ownerUid==null}).modify({ownerUid:uid});
     for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);var m=/^memoryEventLog_(\d+)$/.exec(key);if(m){var k='memoryEventLog_'+uid+'_'+m[1];if(localStorage.getItem(k)==null)localStorage.setItem(k,localStorage.getItem(key));}}
   }
   document.addEventListener('DOMContentLoaded',function(){migrateSingleAccount().catch(function(e){console.warn('[Data] 旧归属数据保留',e)})});
