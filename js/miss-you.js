@@ -869,6 +869,7 @@ ${MISS_BEAUTY_CLASS_TEXT}`
       return db.offlineChats.add(row)
     })
     if(window.ShiliBridge && sameId(window._wechatUid,state.ownerUid))try{await window.ShiliBridge.ingest(db,'wechat-offline',row,id,state.ownerUid,state.chat.charId)}catch(e){console.warn('[拾礼] 线下礼物可补扫',e.message)}
+    if (!options.replaceMessage) window.XingePost?.observe('story', state.ownerUid, state.chat.charId, id)
     return id
   }
 

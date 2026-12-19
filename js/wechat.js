@@ -6432,6 +6432,7 @@ function startPrivateAIReply(chatId, charId, options = {}) {
       }
       await updateCharacterStatusFromAI(chatId, charId, status)
       const lines = splitMessageLines(reply)
+      let letterEndId
       const base = (window.TimeWorld ? window.TimeWorld.getNow() : Date.now())
       for (let i = 0; i < lines.length; i++) {
         if (i > 0) await _sleep(SEND_BUBBLE_GAP_MS)
@@ -6455,6 +6456,7 @@ function startPrivateAIReply(chatId, charId, options = {}) {
           content: lines[i], createdAt: base + i, memoryJournalAt: base, shiliGiftBatchId: shiliGiftBatchId, realCreatedAt:Date.now(),timeMode:window.TimeWorld?.isEnabled?.()?'virtual':'real'
         })
         if (!firstMsgId) firstMsgId = id
+        if (parsed.type === 'text' || parsed.type === 'voice') letterEndId = id
         notifiableCount++
         lastNotifiable = { content: lines[i], createdAt: base + i }
         autoGenerateVoiceIfNeeded(chatId, id, lines[i])
@@ -6576,6 +6578,7 @@ function startPrivateAIReply(chatId, charId, options = {}) {
           }
         }
       }
+      if (letterEndId) window.XingePost?.observe('chat', responseOwnerUid, charId, letterEndId)
       if (options.captureReplyVersion && firstMsgId) {
         const batch = await getTrailingAssistantBatch(chatId)
         if (batch.length) savePrivateReplyVersion(chatId, batch)

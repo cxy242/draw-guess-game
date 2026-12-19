@@ -78,6 +78,7 @@ window.XGData = (() => {
   const defaults = {
     allow: {},
     deny: [],
+    inspired: [],
     cross: true,
     images: false,
     badge: true,
@@ -106,6 +107,7 @@ window.XGData = (() => {
     me = '我',
     session,
     temporary = false,
+    problems = 0,
     queue = Promise.resolve()
   function demo() {
     let s = fresh(),
@@ -355,6 +357,7 @@ window.XGData = (() => {
       ensureActive()
       store = fresh()
       const config = await db.xingeSettings.get(ownerUid)
+      problems = Object.keys(config?.post?.retry || {}).length
       if (config?.settings) Object.assign(store.settings, config.settings)
       await loadPeople()
       await Promise.all(
@@ -387,13 +390,25 @@ window.XGData = (() => {
       await db.transaction('rw', [db.xingeSettings, ...changed.map((k) => db[table(k)])], async () => {
         ensureActive()
         if (JSON.stringify(prior.settings) !== JSON.stringify(snap.settings)) {
-          const saved = (await db.xingeSettings.get(ownerUid))?.settings || {}
+          const current = await db.xingeSettings.get(ownerUid)
+          const saved = current?.settings || {}
           for (const k of new Set([...Object.keys(prior.settings), ...Object.keys(snap.settings)])) {
             if (JSON.stringify(prior.settings[k]) === JSON.stringify(snap.settings[k])) continue
-            if (k in snap.settings) saved[k] = snap.settings[k]
+            if (k === 'rules' && Array.isArray(snap.settings.rules)) {
+              // Only the delivery transaction advances the cursor. Do not roll back another tab.
+              saved.rules = snap.settings.rules.map((r) => {
+                const prev = saved.rules?.find((v) => host.XingePost.keyFor(v) === host.XingePost.keyFor(r))
+                if (prev && r.start === prev.start && r.enabled === prev.enabled && prev.last)
+                  return { ...r, last: prev.last, turn: prev.turn }
+                return r
+              })
+            } else if (k in snap.settings) saved[k] = snap.settings[k]
             else delete saved[k]
           }
-          await db.xingeSettings.put({ ownerUid, settings: saved })
+          const row = { ...current, ownerUid, settings: saved }
+          host.XingePost.prune(row)
+          problems = Object.keys(row.post?.retry || {}).length
+          await db.xingeSettings.put(row)
         }
         for (const k of changed) {
           const t = db[table(k)],
@@ -429,7 +444,7 @@ window.XGData = (() => {
     }
     return group.signal
   }
-  async function ai(person, content, system, json = false, memory = false, signal) {
+  async function ai(person, content, system, json = false, memory = false, signal, source) {
     if (!hosted || typeof host.callAI !== 'function') throw Error('小手机的 AI 接口尚未连接')
     const request = linkedSignal(signal)
     await host.WanWanIdentity.currentUser({ id: ownerUid })
@@ -440,7 +455,7 @@ window.XGData = (() => {
     }
     const messages = [{ role: 'user', content }]
     let context = ''
-    if (memory && character) {
+    if (memory && character && !source?.isolated) {
       const chat = await db.chats.where('[ownerUid+charId]').equals([ownerUid, person.id]).first()
       context = await host.WanWanMemory.getMemoryContext(chat?.id ?? null, person.id, ownerUid, messages, {
         atTime: now(),
@@ -451,7 +466,7 @@ window.XGData = (() => {
     ensureActive()
     request.throwIfAborted?.()
     const result = await host.callAI(messages, {
-      system: [system, person?.name, person?.bio, context].filter(Boolean).join('\n'),
+      system: [system, person?.name, person?.bio, context, source?.prompt].filter(Boolean).join('\n'),
       ...(character
         ? {
             charId: person.id,
@@ -469,7 +484,18 @@ window.XGData = (() => {
       shiliOwnerUid: ownerUid,
       relationshipOwnerUid: ownerUid,
       signal: request,
-      ...(json ? { responseFormat: 'json_object', maxTokens: 4096 } : {}),
+      ...(source?.isolated
+        ? {
+            noTimeDiary: true,
+            noChronologyContext: true,
+            noMemoryJournal: true,
+            noShiliContext: true,
+            noRelationshipContext: true,
+            noRelationshipUpdates: true,
+            noApollo: true,
+          }
+        : {}),
+      ...(json ? { responseFormat: 'json_object', maxTokens: source?.decision ? 240 : 4096 } : {}),
     })
     ensureActive()
     request.throwIfAborted?.()
@@ -509,19 +535,50 @@ window.XGData = (() => {
     worker: () => !!frame?.xingeWorker,
     done: () => frame?.xingeDone?.(),
     notify: (message) => host.toast(message),
-    schedule: async (rule, fn) => {
-      if (!hosted) return fn()
+    problems: () => problems,
+    retry: async () => {
       ensureActive()
-      return host.WanWanRuntime.serialize('xinge-send:' + ownerUid, async () => {
-        ensureActive()
-        const cfg = (await db.xingeSettings.get(ownerUid))?.settings
-        const current = cfg?.rules?.find((r) =>
-          r.key
-            ? rule.key === r.key
-            : r.actor === rule.actor && rule.freq === r.freq && rule.time === r.time,
-        )
-        if (!current || cfg.deny?.includes(rule.actor) || !host.Xinge.due(current, now())) return
-        return fn()
+      problems = 0
+      await host.XingePost.retry(ownerUid)
+    },
+    topic: async (p) => {
+      ensureActive()
+      return host.XingePost.topic(ownerUid, p, now())
+    },
+    post: async ({ running, write, success, failure }) => {
+      await queue.catch(() => {})
+      ensureActive()
+      function track(row) {
+        problems = Object.keys(row.post?.retry || {}).length
+      }
+      return host.XingePost.process(ownerUid, {
+        active: () => frame.isConnected && !frame.xingeController.signal.aborted && running(),
+        worker: () => frame.xingeWorker,
+        find: (key) => people.find((p) => p.key === key),
+        decide: (p, lines, system) =>
+          ai(p, lines, system, true, false, AbortSignal.timeout(45000), { isolated: true, decision: true }),
+        write,
+        delivered: (mail, row, key) => {
+          track(row)
+          if (!mail) return
+          const old = JSON.parse(session)
+          const match = (v) => host.XingePost.keyFor(v) === key
+          const rule = row.settings.rules?.find(match)
+          if (rule)
+            for (const state of [store, old]) {
+              const r = state.settings.rules.find(match)
+              if (r && r.enabled && r.start === rule.start)
+                Object.assign(r, { last: rule.last, turn: rule.turn })
+            }
+          store.letters.unshift(mail)
+          old.letters.unshift(mail)
+          session = JSON.stringify(old)
+          success(mail)
+        },
+        failed: (row) => {
+          track(row)
+          failure()
+        },
       })
     },
     badge: (n) => {

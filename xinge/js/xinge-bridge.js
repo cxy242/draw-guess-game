@@ -1,7 +1,7 @@
 /* 同源宿主。账号、桌面和网络请求归月月管理，纸张和编辑器留在独立页面。 */
 window.Xinge = (() => {
   'use strict'
-  const url = new URL('../index.html?host=1&letter=1', document.currentScript.src)
+  const url = new URL('../index.html?host=1&letter=2', document.currentScript.src)
   const appId = 'xingeTide',
     pageId = 'xinge-tide-page'
   const confirmed = (id) => id != null && localStorage.getItem('phoneAppGate:' + appId) === String(id)
@@ -13,6 +13,7 @@ window.Xinge = (() => {
     unread = 0,
     started = false,
     polling = false,
+    followUp = false,
     nextArrival = 0,
     lastTime = 0
   let generation = 0
@@ -173,19 +174,8 @@ window.Xinge = (() => {
         r.papers.some((p) => typeof p?.body === 'string'))
     )
   }
-  function due(r, t) {
-    const d = new Date(t),
-      pad = (v) => String(v).padStart(2, '0')
-    const day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
-    const clock = pad(d.getHours()) + ':' + pad(d.getMinutes())
-    return (
-      r.enabled &&
-      r.last !== day &&
-      clock >= r.time &&
-      (r.freq === 0 || (r.freq === 1 && d.getDay() === 1) || (r.freq === 2 && d.getDate() === 1))
-    )
-  }
-  // No model call on boot. Load the writer only for a user-enabled rule that is due.
+  const due = window.XingePost.due
+  // Only authorized conversation events and missed deliveries may start an invisible writer.
   async function poll(refresh = false) {
     if (
       !started ||
@@ -203,7 +193,8 @@ window.Xinge = (() => {
       const valid = () => epoch === generation && active(id) && !frame && confirmed(id)
       if (!valid()) return
       const db = window.db,
-        cfg = (await db.xingeSettings.get(id))?.settings || {}
+        row = await db.xingeSettings.get(id),
+        cfg = row?.settings || {}
       const t = now()
       if (refresh || t >= nextArrival || t < lastTime) {
         let count = 0,
@@ -221,8 +212,7 @@ window.Xinge = (() => {
       }
       lastTime = t
       if (cfg.lock || !valid()) return
-      const rules = cfg.rules || []
-      if (rules.some((r) => due(r, t) && !cfg.deny?.includes(r.actor))) {
+      if (window.XingePost.pending(row, t) && (await model('text')) && valid()) {
         mount({ id }, true)
         return
       }
@@ -250,7 +240,8 @@ window.Xinge = (() => {
       if (epoch === generation) console.warn('[信格] 暂停检查来信', e.message)
     } finally {
       polling = false
-      if (epoch !== generation && !frame) void poll(true)
+      if ((followUp || epoch !== generation) && !frame) void poll(true)
+      followUp = false
     }
   }
   function reset() {
@@ -263,9 +254,16 @@ window.Xinge = (() => {
     if (started) return
     started = true
     document.addEventListener('wanwan-wechat-identity-changed', reset)
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) void poll(true)
-    })
+    const wake = () => {
+      if (document.hidden) return
+      if (frame) frame.contentWindow?.dispatchEvent(new Event('xinge-post'))
+      else if (polling) followUp = true
+      else void poll(true)
+    }
+    document.addEventListener('xinge-post', wake)
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    window.addEventListener('pageshow', wake)
     // TimeWorld emits a tick every second. Read check-ins by minute, and rescan mail only
     // when the next envelope becomes due, the clock moves back, or this account changes.
     let minute = -1,

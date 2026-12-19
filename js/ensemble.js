@@ -1896,6 +1896,8 @@ async function archiveEnsembleRecords(owner,rows) {
       await db.offlineChats.update(row.id,{ended:true,ensembleDraft:false,ensembleArchiveId:archiveId});
     }
   });
+  const letterActors = rows.flatMap(row=>row.presentCharIds || row.participantIds || []);
+  window.XingePost?.observe('ensemble',owner,letterActors,rows.at(-1).id);
   for (const row of rows.filter(row=>row.role !== 'user')) {
     try { await window.ShiliBridge?.markForRescan(db,owner,'offline',row.id); }
     catch (error) { console.warn('[拾礼] 归档后待补扫',error.message); }

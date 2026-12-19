@@ -36,7 +36,7 @@ const document = {
 }
 const phone = vm.createContext({ console, URL, document, Dexie, addEventListener() {} })
 phone.window = phone
-for (const file of ['js/db.js', 'js/data.js', 'xinge/js/xinge-bridge.js']) {
+for (const file of ['js/db.js', 'js/data.js', 'xinge/js/xinge-post.js', 'xinge/js/xinge-bridge.js']) {
   vm.runInContext(read(file), phone, { filename: file })
 }
 assert.equal(phone.db.verno, 24)

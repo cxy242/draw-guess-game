@@ -54,6 +54,8 @@
   let me = data.me
   const { store: S, people } = data,
     C = S.settings
+  C.inspired ??= []
+  const post = window.XingePost
   const save = async () => {
     try {
       await api.save()
@@ -1338,7 +1340,7 @@
           ['当时的情景', '写信缘由', '时间', '地点与天气']
             .map(
               (x, i) =>
-                `<h3>${x}</h3><p>${rich([l.scene, l.reason, fmt(l.at), [l.place, l.weather].filter(Boolean).join(' · ')][i] || '未记录')}</p>`,
+                `<h3>${x}</h3><p>${rich([l.scene, [l.inspiration, l.reason].filter(Boolean).join(' · '), fmt(l.at), [l.place, l.weather].filter(Boolean).join(' · ')][i] || '未记录')}</p>`,
             )
             .join(''),
         'L7',
@@ -1970,8 +1972,8 @@
     returnFromAPI()
     toast('已启用，生成时连接服务')
   }
-  async function askAI(p, content, system, json = false, memory = false, signal) {
-    if (hosted) return api.ai(p, content, system, json, memory, signal)
+  async function askAI(p, content, system, json = false, memory = false, signal, source) {
+    if (hosted) return api.ai(p, content, system, json, memory, signal, source)
     if (!sessionAPI) throw Error('请先启用文字 API')
     let r
     try {
@@ -2050,7 +2052,7 @@
         tip(
           liveText()
             ? hosted
-              ? '由月月主模型执笔，沿用角色设定和允许调用的记忆。篇幅不足时最多再补写一次。'
+              ? '从最近的私聊起笔，参考角色设定与获准的记忆。可在上面点题。篇幅不足时最多补写一次。'
               : '发送角色资料与本次要求。篇幅不足时最多追加一次请求。'
             : '可先阅读内置样信。样信不会根据输入创作。',
         ) +
@@ -2092,7 +2094,7 @@
     sendMail()
   }
 
-  async function writeAI(l, phase = () => {}, signal) {
+  async function writeAI(l, phase = () => {}, signal, source) {
     const p = person(l.senderKey)
     if (!canSend(p) || (l.recipientType === 'cross' && !C.cross)) throw Error('请检查寄信权限')
     let resp
@@ -2101,6 +2103,11 @@
       l.isSample = true
       l.reason = resp.reason
     } else {
+      if (!source && hosted && l.recipientType === 'in') source = await api.topic(p)
+      if (source) {
+        l.inspiration = source.label
+        if (source.reason) l.reason = source.reason
+      }
       const sys = [
         promptAt(0),
         promptAt(1),
@@ -2108,14 +2115,14 @@
         l.collage ? promptAt(3) : '',
         l.recipientType === 'cross' ? promptAt(4) + '\n收件人资料 ' + person(l.toKey)?.bio : '',
       ].join('\n')
-      const meta = `你是${l.from}，写信给${l.to}，始终称呼对方「${callsign(l)}」，署名「${signed(l)}」。口吻${tones[l.tone]}，时期${l.era}，${moodAt(l.mood).name}。契机${l.reason}。${l.scene} ${l.place} ${l.weather} ${fmt(now())}。
+      const meta = `你是${l.from}，写信给${l.to}，始终称呼对方「${callsign(l)}」，署名「${signed(l)}」。口吻${tones[l.tone]}，时期${l.era}，${moodAt(l.mood).name}。契机${l.reason}。${l.scene} ${l.place} ${l.weather} ${fmt(source?.at ?? now())}。
 写一封完整中文私人书信。只返回合法 JSON 对象 {"pages":["第一页正文","承接上页的第二页正文","第三页内心独白"],"greeting":"一句简短开场问候","blessing":"契合关系的一句祝颂","reason":"动机","scene":"场景","place":"地点","weather":"天气","photo":"无人物风景描述","art":5,"note":"短笺"}。三页均须写满，每页分别写230到290个汉字，分三到四段，用换行符分段。每一页有不同的事件与细节，不能复述。不要在正文写页码、标题、称呼、问候、祝颂、署名和日期，信纸会自动排版。第三页写寄信人真正隐瞒的愿望和矛盾，不重复前文。art 选 5 玫瑰、6 蓝花、10 猫、11 兔、12 蝶、14 鸟、17 月、22 茶壶之一。`
       let issue = ''
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           signal?.throwIfAborted()
           if (attempt) phase('retry', '补笺', '来信尚短，再添几行。')
-          resp = await askAI(p, meta + issue, sys, true, true, signal)
+          resp = await askAI(p, meta + issue, sys, true, true, signal, source)
           signal?.throwIfAborted()
         } catch (e) {
           if (!(e instanceof SyntaxError)) throw e
@@ -2178,8 +2185,7 @@
       ]
     }
   }
-  async function deliver(l) {
-    const at = now()
+  async function deliver(l, at = now()) {
     Object.assign(l, {
       at,
       createdAt: at,
@@ -3856,31 +3862,75 @@
   const personToggles = (type, permit) =>
     people.map((p) => toggle(E(p.name), permit(p), 'permit', type + '/' + p.key)).join('') ||
     tip('暂无角色，请先添加角色')
+  const topics = ['随心 · 多半续谈，偶尔自由写', '续谈 · 从最近的私聊起笔', '随笔 · 不读聊天和记忆']
+  const topicKeys = ['mixed', 'recent', 'free']
+  const postNotice = () =>
+    !hosted
+      ? ''
+      : (!model ? iconrow('textSetup', '先接入文字模型', '', 61, '设置') : '') +
+        (api.problems() ? iconrow('retryPost', '有来信未完成', '', 23, '重试') : '')
+  const inspiredPanel = () => {
+    const senders = people.filter((p) => p.kind === 'char' && canSend(p))
+    return group(
+      '余音成笺 · 让角色主动写信',
+      tip(
+        '开启后，每轮私聊、见面回复或群像归档都会请主模型判断一次。只有值得记下的时刻才会另写长信。两步都会消耗 API 额度。',
+      ) +
+        (senders
+          .map((p) => toggle(E(p.name), C.inspired.includes(p.key), 'permit', 'inspire/' + p.key))
+          .join('') || tip('请先允许一位聊天角色给你写信。')),
+    )
+  }
   views.S2 = () =>
     head() +
     main(
-      tog('允许角色互写', 'cross') +
-        tog('拼贴来信自动调用生图', 'images') +
-        tip('开启生图会向配置的接口发送场景描述。') +
+      postNotice() +
+        (hosted ? inspiredPanel() : '') +
         group('允许给我写信', personToggles('send', canSend)) +
+        tip('关闭某位寄信人后，将取消待判断的片段，暂停这位角色的定时规则。') +
+        group('其他权限', tog('允许角色互写', 'cross') + tog('拼贴来信自动调用生图', 'images')) +
+        tip('开启生图会向配置的接口发送场景描述。') +
         (hosted ? iconrow('profileSetup', '月月 · 角色档案', '', 53, '管理') : ''),
+      'postSettings',
     )
+  function ruleRow(r, i) {
+    const next = post.nextSlot(r, now())
+    const freq = +r.freq === 3 ? '每 ' + r.days + ' 天' : ['每日', '每周一', '每月一日'][r.freq]
+    const status = !canSend(person(r.actor))
+      ? '寄信权限已关闭'
+      : next == null
+        ? '已暂停'
+        : (next <= now() ? '待补寄 ' : '下一封 ') + fmt(next)
+    return (
+      '<div class="group postRule">' +
+      toggle(
+        E(person(r.actor)?.name || '角色不可用') + '　' + freq + ' ' + E(r.time),
+        r.enabled,
+        'ruleToggle',
+        i,
+      ) +
+      tip(
+        (hosted ? ['随心', '续谈', '随笔'][Math.max(0, topicKeys.indexOf(r.topic))] + ' · ' : '') + status,
+      ) +
+      b('ruleRemove', '移除规则', i, 'danger') +
+      '</div>'
+    )
+  }
   views.S3 = () =>
     head() +
     main(
-      tip(
-        hosted
-          ? '月月在前台时按小手机时间投递。启用规则会调用主模型，锁定信格后会等到解锁再补寄当天的信。'
-          : '启用文字 API 后，打开信格时按小手机时间检查，错过的当日来信会在打开后补送。',
-      ) +
-        C.rules
-          .map(
-            (r, i) =>
-              `<div class="group">${toggle(E(person(r.actor)?.name || '角色不可用') + '　' + ['每日', '每周一', '每月一日'][r.freq] + ' ' + E(r.time), r.enabled, 'ruleToggle', i)}${b('ruleRemove', '移除规则', i, 'danger')}</div>`,
-          )
-          .join('') +
+      postNotice() +
+        '<div class="postNote">' +
+        art(23, 62) +
+        tip(
+          hosted
+            ? '依小手机时间寄出。上线或解锁后，按日期逐封补寄，每封都会调用主模型。'
+            : '启用文字 API 后，打开信格会逐封补寄错过的来信。',
+        ) +
+        '</div>' +
+        C.rules.map(ruleRow).join('') +
         group(
-          '新规则',
+          '雁有归期 · 新约',
           field(
             '寄件人',
             select(
@@ -3889,11 +3939,27 @@
               0,
             ),
           ) +
-            field('频率', select('freq', ['每日', '每周一', '每月一日'], 0)) +
-            field('投递时间', input('ruleTime', '18:00', '', 'time')),
+            '<div class="pairFields">' +
+            field('频率', select('freq', ['每日', '每周一', '每月一日', '每隔几天'], 0)) +
+            field('投递时间', input('ruleTime', '18:00', '', 'time')) +
+            '</div>' +
+            '<div id="daysField" hidden>' +
+            field(
+              '每几天一封',
+              input('ruleDays', '3', '', 'number', 'min=1 max=365 step=1 inputmode=numeric'),
+            ) +
+            '</div>' +
+            (hosted
+              ? field('从何落笔', select('ruleTopic', topics, 0)) +
+                tip('续谈只看当时已发生的私聊。若没有可用的对话，就让对方自由写。')
+              : ''),
         ) +
         foot(btn('addRule', '新建规则')),
+      'postSettings',
     )
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'freq' && $('#daysField')) $('#daysField').hidden = val('freq') !== '3'
+  })
   views.S4 = () =>
     head() +
     main(
@@ -4061,36 +4127,82 @@
       save()
       render(true)
     },
-    permit: (v) => {
-      let [mode, key] = v.split('/'),
-        list = mode === 'send' ? C.deny : C.invite,
-        i = list.indexOf(key)
+    permit: async (v) => {
+      const [mode, key] = v.split('/')
+      const list = mode === 'send' ? C.deny : mode === 'inspire' ? C.inspired : C.invite
+      const i = list.indexOf(key)
+      if (mode === 'inspire' && !canSend(person(key))) return
       if (i === -1) list.push(key)
       else list.splice(i, 1)
-      save()
+      if (mode === 'send' && i === -1) {
+        C.inspired = C.inspired.filter((k) => k !== key)
+        C.rules.filter((r) => r.actor === key).forEach((r) => (r.enabled = false))
+      }
+      await save()
       render(true)
     },
-    addRule: () => {
+    retryPost: async () => {
+      if (!(model = await api.model('text'))) return textSetup('')
+      await api.retry()
+      render(true)
+      run(checkSchedule)
+    },
+    addRule: async () => {
       const actor = people.filter(canSend)[val('rulePerson')]
       if (!actor || !val('ruleTime')) return toast('请选择可寄信的角色和时间')
-      C.rules.push({
+      const days = +val('ruleDays')
+      const freq = +val('freq')
+      if (freq === 3 && (!Number.isInteger(days) || days < 1 || days > 365))
+        return toast('请输入 1 至 365 的整数天数')
+      const r = {
         key: uid(),
         actor: actor.key,
-        freq: +val('freq'),
+        freq,
+        days: freq === 3 ? days : 1,
         time: val('ruleTime'),
         enabled: true,
-      })
-      save()
-      render()
+        start: day(now()),
+        topic: topicKeys[+val('ruleTopic')] || 'mixed',
+      }
+      if (
+        C.rules.some(
+          (a) =>
+            a.enabled &&
+            a.actor === r.actor &&
+            a.time === r.time &&
+            a.freq === r.freq &&
+            (r.freq !== 3 || a.days === days),
+        )
+      )
+        return toast('已有相同的寄信约定')
+      if (r.time < hm(now())) {
+        const first = new Date(now())
+        first.setDate(first.getDate() + 1)
+        r.start = day(first)
+      }
+      C.rules.push(r)
+      if (await save()) {
+        render()
+        run(checkSchedule)
+      }
     },
-    ruleToggle: (v) => {
-      C.rules[v].enabled = !C.rules[v].enabled
-      save()
+    ruleToggle: async (v) => {
+      const r = C.rules[v]
+      if (!r.enabled && !canSend(person(r.actor))) return toast('请先恢复寄信权限')
+      r.enabled = !r.enabled
+      if (r.enabled) {
+        const first = new Date(now())
+        if (r.time < hm(now()) || r.last === day(now())) first.setDate(first.getDate() + 1)
+        r.start = day(first)
+        delete r.last
+      }
+      await save()
       render(true)
+      if (r.enabled) run(checkSchedule)
     },
-    ruleRemove: (v) => {
+    ruleRemove: async (v) => {
       C.rules.splice(v, 1)
-      save()
+      await save()
       render(true)
     },
     savePrompts: async () => {
@@ -4179,43 +4291,62 @@
     checking = true
     try {
       const d = day(now()),
-        time = hm(now()),
-        date = new Date(now())
+        time = hm(now())
       for (const h of S.checkins)
         if (h.remind && h.time === time && h.notified !== d && !h.days.includes(d)) {
           toast('打卡时间到了 · ' + h.name)
           h.notified = d
           await save()
         }
-      for (const r of C.rules)
-        if (
-          r.enabled &&
-          canSend(person(r.actor)) &&
-          r.last !== d &&
-          time >= r.time &&
-          (r.freq === 0 || (r.freq === 1 && date.getDay() === 1) || (r.freq === 2 && date.getDate() === 1))
-        ) {
-          if (!liveText()) continue
-          await api.schedule(r, async () => {
-            const l = identities(newMail(0, r.actor))
-            try {
-              await writeAI(l)
-              if (!r.enabled || !C.rules.includes(r) || !canSend(person(r.actor))) return
-              r.last = d
-              await deliver(l)
-              if (route === 'G2') render()
-              if (api.worker()) api.notify('信格 · 有一封信等你来拆')
-              else toast('收到一封定时来信')
-            } catch (e) {
-              if (hosted) api.ensureActive()
-              r.enabled = false
-              r.last = ''
-              await save()
-              if (api.worker()) api.notify('信格 · 定时写信已暂停，请检查模型设置')
-              else toast('定时规则已暂停，' + e.message)
-            }
-          })
+      if (hosted && model && (C.inspired.length || C.rules.some((r) => r.enabled) || api.problems())) {
+        let received = 0,
+          failed = false
+        await api.post({
+          running: () => !locked,
+          write: async (actor, source) => {
+            const l = identities(newMail(0, actor))
+            l.env = Math.floor(Math.random() * styles.length)
+            l.stamp = Math.floor(Math.random() * stamps.length)
+            await writeAI(l, () => {}, AbortSignal.timeout(120000), source)
+            delete l.pair
+            return Object.assign(l, { at: source.at, createdAt: now(), status: 'unread', readAt: 0 })
+          },
+          success: () => {
+            received++
+            badge()
+            if (route === 'G2') render()
+          },
+          failure: () => {
+            failed = true
+          },
+        })
+        if (received || failed) {
+          const msg = received ? '有 ' + received + ' 封信等你来拆' : '来信暂存，检查模型后可在通信设置重试'
+          if (api.worker()) api.notify('信格 · ' + msg)
+          else toast(msg)
+          if (route === 'S3' || route === 'S2') render(true)
         }
+      } else if (!hosted && liveText()) {
+        for (const r of C.rules) {
+          while (post.due(r, now()) && canSend(person(r.actor)) && !locked && !document.hidden) {
+            const l = identities(newMail(0, r.actor))
+            const at = post.nextSlot(r, now())
+            const previous = r.last
+            try {
+              await writeAI(l, () => {}, undefined, { at, label: '雁有归期' })
+              if (!r.enabled || !C.rules.includes(r) || !canSend(person(r.actor))) break
+              r.last = day(at)
+              await deliver(l, at)
+              toast('收到一封定时来信')
+            } catch (e) {
+              r.enabled = false
+              r.last = previous
+              await save()
+              toast('定时规则已暂停，' + e.message)
+            }
+          }
+        }
+      }
       if (route === 'G2' && Number($('.unread b')?.innerText || 0) !== count()) render()
       badge()
     } finally {
@@ -4293,6 +4424,7 @@
     new ResizeObserver(() => {
       if ($('.rack')) positionRack(index)
     }).observe(screen)
+  window.addEventListener('xinge-post', () => run(checkSchedule))
   setInterval(() => run(checkSchedule), 30000)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) run(checkSchedule)

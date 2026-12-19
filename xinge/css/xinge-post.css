@@ -1,0 +1,52 @@
+.postSettings .postNote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 14px;
+  border-bottom: 3px double #84563066;
+}
+.postSettings .postNote .tip {
+  color: #71462d;
+  margin: 0;
+  text-align: left;
+}
+#screen .postSettings .group {
+  display: flow-root;
+  margin-bottom: 14px;
+  border: 1px solid #91684433;
+  background: linear-gradient(105deg, #fffbf0ed, #fbf2ded9);
+}
+.postSettings .pairFields .field {
+  margin: 0;
+}
+.postSettings .group .tip {
+  color: #795738;
+  font-size: 13px;
+  text-align: left;
+  margin: 10px 0;
+  line-height: 1.7;
+}
+.postSettings .postRule .danger {
+  display: block;
+  margin-left: auto;
+  font-size: 13px;
+  padding: 0 2px 12px 18px;
+}
+.postSettings .switch {
+  transition: background 0.2s;
+}
+.postSettings .switch:before {
+  transition: left 0.22s ease-in-out;
+}
+.postSettings #daysField[hidden] {
+  display: none;
+}
+.postSettings footer {
+  padding-top: 2px;
+}
+.postSettings h3 {
+  letter-spacing: 0.08em;
+}
+.postSettings .field select {
+  font-size: 15px;
+}
