@@ -340,7 +340,10 @@ function initDataManagePage(page) {
 }
 
 // ===== 可独立清理的 App 数据边界（不触碰微信、角色档案、世界书、想见你） =====
+var XINGE_TABLES = ['xingeLetters', 'xingePresets', 'xingeDiaries', 'xingeDiaryBooks',
+  'xingeMoods', 'xingeCheckins', 'xingeStickers', 'xingeSettings']
 var APP_DATA_DEFS = [
+  { id: 'xingeTide', name: '信格与日记', icon: 'fa-solid fa-envelope', tables: XINGE_TABLES, localKeys: ['phoneAppGate:xingeTide'] },
   { id: 'phone', name: '查看记录', icon: 'fa-brands fa-chrome', configPrefixes: ['phoneRecordsPersonalization_'], configKeys: ['phoneRecordsIScreenPresets'] },
   { id: 'music', name: '网易云音乐', icon: 'fa-solid fa-music', configPrefixes: ['userPlaylistSongs_'], configKeys: ['likedSongs', 'playlistSettings', 'userPlaylists', 'musicProfile'] },
   { id: 'icity', name: 'iCity', icon: 'fa-solid fa-feather-pointed', localPrefixes: ['wanwan_icity_posts_'] },
@@ -710,7 +713,7 @@ var TOP_LEVEL_BACKUP_KEYS = ['version', 'exportedAt', 'appName', 'config', 'char
   'chats', 'messages', 'groupChats', 'groupMessages', 'moments', 'finance', 'offlineChats',
   'stickers', 'stickerCategories', 'memories', 'memoryRuns', 'callRecords',
   'smsConversations', 'smsMessages', 'imageBlobs', 'doorModules', 'doorResults',
-  'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', 'xingeLetters', 'xingePresets', 'localStorage']
+  'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', ...XINGE_TABLES, 'localStorage']
 
 // 按主键分批遍历一张表，批间让出主线程；峰值内存只保留一批记录，而非整表。
 async function eachTableBatch(table, batchSize, fn) {
@@ -774,7 +777,7 @@ async function getDataSizes() {
   // 其他：剩余会被备份的表（imageBlobs 用较小批，避免一次持有过多图片 Blob）
   var otherTables = ['finance', 'memories', 'memoryRuns', 'stickers',
     'stickerCategories', 'smsConversations', 'smsMessages', 'doorModules', 'doorResults',
-    'avgSaves', 'avgConfigs', 'mcpServers']
+    'avgSaves', 'avgConfigs', 'mcpServers', ...XINGE_TABLES]
   for (var j = 0; j < otherTables.length; j++) {
     sizes.other += await sumTableSize(db[otherTables[j]])
   }
@@ -856,7 +859,7 @@ async function collectBackupData(onProgress, serializeBlobValues) {
   await yieldMain()
 
   report(85, '读取本地存储...')
-  for (var tableName of ['xPosts','xComments','relationships','npcCharacters','xingeLetters','xingePresets']) {
+  for (var tableName of ['xPosts','xComments','relationships','npcCharacters', ...XINGE_TABLES]) {
     data[tableName] = db[tableName] ? await db[tableName].toArray() : []
   }
   data.localStorage = collectLocalStorage()
@@ -944,7 +947,7 @@ window.importBackupData = async function(data, onProgress, options) {
   }
   await yieldMain()
 
-  for (var tableName of ['xPosts','xComments','relationships','npcCharacters','xingeLetters','xingePresets']) {
+  for (var tableName of ['xPosts','xComments','relationships','npcCharacters', ...XINGE_TABLES]) {
     if (Array.isArray(data[tableName]) && db[tableName]) await db[tableName].bulkPut(data[tableName])
   }
   report(90, '恢复本地存储...')
@@ -966,7 +969,7 @@ async function clearAppDataForImport() {
     'groupChats', 'groupMessages', 'moments', 'finance', 'offlineChats',
     'stickers', 'stickerCategories', 'memories', 'memoryRuns',
     'callRecords', 'smsConversations', 'smsMessages', 'imageBlobs',
-    'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', 'xingeLetters', 'xingePresets', 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
+    'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', ...XINGE_TABLES, 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
   await Promise.all(tables.filter(function(t){return t!=='xPosts'&&t!=='xComments'}).map(function(t) { return db[t] ? db[t].clear() : Promise.resolve() }))
   localStorage.clear()
 }
@@ -999,7 +1002,7 @@ var STREAM_EXPORT_FALLBACK_LIMIT = 100 * 1024 * 1024
 var STREAM_EXPORT_TABLES = ['config', 'characters', 'chats', 'messages', 'groupChats',
   'groupMessages', 'moments', 'finance', 'offlineChats', 'stickers', 'stickerCategories',
   'memories', 'memoryRuns', 'callRecords', 'smsConversations', 'smsMessages', 'imageBlobs',
-  'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', 'xingeLetters', 'xingePresets', 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
+  'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', ...XINGE_TABLES, 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
 
 function bytesToBase64(bytes) {
   var out = '', step = 0x6000
@@ -1457,7 +1460,7 @@ async function clearAllData() {
     'groupChats', 'groupMessages', 'moments', 'finance', 'offlineChats',
     'stickers', 'stickerCategories', 'memories', 'memoryRuns',
     'callRecords', 'smsConversations', 'smsMessages', 'imageBlobs',
-    'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', 'xingeLetters', 'xingePresets', 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
+    'doorModules', 'doorResults', 'avgSaves', 'avgConfigs', 'mcpServers', 'mcpToolTraces', 'xPosts', 'xComments', 'relationships', 'npcCharacters', ...XINGE_TABLES, 'gifts', 'giftEvents', 'giftGenerationJobs', 'shiliAnniversaries']
   await Promise.all(tables.map(function(t) { return db[t] ? db[t].clear() : Promise.resolve() }))
   localStorage.clear()
 }

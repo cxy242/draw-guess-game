@@ -1,0 +1,88 @@
+#xinge-tide-page {
+  background: #eee2cb;
+  overflow: hidden;
+}
+#xinge-tide-page.xinge-working {
+  display: none;
+}
+#xinge-tide-page > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  flex: 1;
+  min-height: 0;
+}
+#home-page :is(.app-icon, .dock-item)[data-id='xingeTide'] {
+  position: relative;
+}
+[data-letter-count]:not([hidden]) {
+  position: absolute;
+  top: 0;
+  left: 70%;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 16px;
+  background-color: #a04636;
+  color: #fff4d9;
+  box-shadow: 0 1px 3px #421e1b44;
+  font: 600 11px/1 system-ui;
+  pointer-events: none;
+}
+.phone-app-gate[data-app='xingeTide'] .phone-gate-inner {
+  background:
+    linear-gradient(#fcf3e5f2, #f6e9d6e6),
+    url('../assets/fibre.webp') center / 160px repeat;
+  outline: 1px solid #ac814567;
+  outline-offset: -10px;
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+}
+.phone-app-gate[data-app='xingeTide'] .phone-gate-art {
+  background: url('../assets/print/i3.webp') center / contain no-repeat;
+}
+.phone-app-gate[data-app='xingeTide'] .phone-gate-art > * {
+  display: none;
+}
+
+/* Keep the host shortcut available at the edge without covering the writing controls. */
+body:has(.phone-app-gate[data-app='xingeTide']) :is(#tw-ball, #global-floating-ball, .pet-ball-wrap) {
+  visibility: hidden;
+}
+body:has(#xinge-tide-page:not([hidden]))
+  :is(#tw-ball, #global-floating-ball, .pet-ball-wrap):not(:active):not(:focus-within):not(
+    .is-dragging
+  ):not(.dragging) {
+  opacity: 0.34 !important;
+  scale: 0.56;
+  transform-origin: right center;
+}
+.phone-app-gate[data-app='xingeTide'] .xinge-create-user {
+  font: inherit;
+  color: var(--gate-accent);
+  min-height: 44px;
+  padding-inline: 8px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.phone-app-gate[data-app='xingeTide'] .phone-gate-help {
+  color: #605947;
+}
+@media (max-height: 760px) {
+  .phone-app-gate[data-app='xingeTide'] {
+    padding: 12px;
+    place-items: safe center;
+  }
+  .phone-app-gate[data-app='xingeTide'] .phone-gate-inner {
+    min-height: 0;
+    padding: 13px 20px 23px;
+  }
+  .phone-app-gate[data-app='xingeTide'] .phone-gate-art {
+    width: 25vh;
+    height: 22vh;
+    margin: 0 0 9px;
+  }
+}

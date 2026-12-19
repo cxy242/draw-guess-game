@@ -375,6 +375,16 @@ function initDB() {
  home3dOutbox:'&[ownerUid+eventKey], ownerUid, eventKey, status',
  home3dBackups:'&key, createdAt, tableName'
 })
+  // 信格。只给旧信追加归属索引，保留旧信及预设原文。
+  db.version(24).stores({
+    xingeLetters: '++id, ownerUid, senderKey, recipientType, status, createdAt, scheduledAt, readAt, favorite',
+    xingeDiaries: '++id, ownerUid, at, style, pin',
+    xingeDiaryBooks: '++id, ownerUid, period',
+    xingeMoods: '++id, ownerUid, name',
+    xingeCheckins: '++id, ownerUid, name',
+    xingeStickers: '++id, ownerUid, category',
+    xingeSettings: '&ownerUid'
+  })
   installWanWanDBRecovery()
 }
 

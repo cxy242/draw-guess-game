@@ -463,6 +463,7 @@ window.startWanWanApp = async function() {
   await phase1_restoreUI()
   await phase2_loadData()
   await phase3_services()
+  window.Xinge?.start()
   if (window.WanWanMCP && window.WanWanMCP.resumePendingOAuthResult) {
     Promise.resolve().then(function() {
       return window.WanWanMCP.resumePendingOAuthResult()
@@ -511,7 +512,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
   // 2. Service Worker注册 — 后台ping通知
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').then(function(reg) {
+    navigator.serviceWorker.register('sw.js').then(function(reg) {
       if (reg.active) reg.active.postMessage('start')
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing

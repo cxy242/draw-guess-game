@@ -30,6 +30,12 @@ async function handleBackgroundFetch(data,client){
 function cacheKind(req,url){
  if(isRetiredAppAsset(url.pathname))return'';
  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('authorization')||req.headers.has('range'))return'';
+ var scope = self.registration?.scope;
+ var assetPath = scope && url.href.startsWith(scope) ? '/' + url.pathname.slice(new URL(scope).pathname.length) : url.pathname;
+ // Only public stationery and code. Account data and AI responses never enter Cache Storage.
+ if(/^\/xinge\/(?:js\/xinge-[a-z]+\.js|css\/xinge-[a-z]+\.css)$/.test(assetPath))return'static';
+ if(/^\/xinge\/assets\/[a-z0-9_./-]+\.(webp|woff2)$/i.test(assetPath))return'media';
+ if(assetPath==='/xinge/index.html'&&url.search==='?host=1&letter=1')return'static';
  // Only the versioned public game shell is reusable. Never cache profile data.
  if(/^\/reverse-otome-app\/(?:index\.html|js\/(?:aiBridge|app|baseAssets|grid|memoryLedger|outfitsData|pixelEngine|roomData|store)\.js|css\/(?:theme|room|pages)\.css)$/.test(url.pathname)&&/^\?v=\d+$/.test(url.search))return'otome';
  if(!/^\/(?:css|js|vendor|img|assets|_assets|games|relmap-v4-full)\//.test(url.pathname)||/^\/(?:api|bar-api|candy-api)\//.test(url.pathname))return'';

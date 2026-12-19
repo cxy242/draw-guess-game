@@ -1,6 +1,6 @@
 /* One-time app consent bound to the official WeChat session. No password copy. */
 (function(root){'use strict';
-const themes={relationship:{title:'关系网',english:'THE PEOPLE WE KEEP',note:'从一个人的视角，看见你们的关系。',accent:'#526848',bg:'#eef0e8'},shili:{title:'拾礼',english:'THE LITTLE GIFT GARDEN',note:'把想送的心意，慢慢收好。',accent:'#a66d80',bg:'#f8ecee'}};
+const themes={xingeTide:{title:'信格',english:'LETTERS AT DUSK',note:'借一盏灯，读一封等了很久的信。',accent:'#8b5146',bg:'#efe3cc'},relationship:{title:'关系网',english:'THE PEOPLE WE KEEP',note:'从一个人的视角，看见你们的关系。',accent:'#526848',bg:'#eef0e8'},shili:{title:'拾礼',english:'THE LITTLE GIFT GARDEN',note:'把想送的心意，慢慢收好。',accent:'#a66d80',bg:'#f8ecee'}};
 let pending=null,disposeIdentity=null;
 function close(){disposeIdentity?.();disposeIdentity=null;pending?.remove();pending=null}
 async function verified(){await root.waitForDB?.();const uid=root._wechatUid;if(uid==null||!root.db?.characters)return null;const u=await root.db.characters.get(/^\d+$/.test(String(uid))?Number(uid):uid);return u?.type==='user'&&!u.deleted&&!u.isDeleted?u:null}

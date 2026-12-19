@@ -1,0 +1,921 @@
+.plate0 {
+  background-image: url(../assets/print/pl0.webp);
+}
+.plate1 {
+  background-image: url(../assets/print/pl1.webp);
+}
+.plate2 {
+  background-image: url(../assets/print/pl2.webp);
+}
+.plate3 {
+  background-image: url(../assets/print/pl3.webp);
+}
+.illustration,
+.scrap {
+  display: block;
+  background-size: 100% 100%;
+  mix-blend-mode: multiply;
+  background-repeat: no-repeat;
+  aspect-ratio: 0.75;
+  pointer-events: none;
+}
+.scrap {
+  aspect-ratio: 1;
+  mix-blend-mode: normal;
+}
+.herb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.envelope .postCorner {
+  position: absolute;
+  width: 14%;
+  height: 26%;
+  right: 5%;
+  top: 7%;
+  transform: rotate(4deg);
+}
+.envelope .mark {
+  right: 65%;
+  top: 46%;
+  opacity: 0.55;
+}
+.envelope .mark i {
+  width: 14cqw;
+  height: 14cqw;
+  font-size: 2.6cqw;
+}
+.envelope .mark svg {
+  width: 14cqw;
+}
+.stamp.engraved {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.75;
+  mask: none;
+  box-shadow: none;
+  background-position: center;
+  background-size: 100% 100%;
+  padding: 0;
+  mix-blend-mode: multiply;
+}
+.postCorner .stamp {
+  box-shadow: 1px 1px 1px #85654336;
+}
+.design3 .eyelet {
+  position: absolute;
+  left: 46%;
+  top: 27%;
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #94604b;
+  box-shadow:
+    inset 0 0 0 2px #75463277,
+    0 2px 2px #36211047;
+}
+.design3 .eyelet:after {
+  position: absolute;
+  content: '';
+  inset: 29%;
+  background: #e4bf87;
+  border: 2px solid #79573c;
+  border-radius: 50%;
+}
+.design3 .eyelet:last-child {
+  top: 60%;
+}
+.cord {
+  position: absolute;
+  top: 33%;
+  height: 35%;
+  border-inline: 2px solid #886647;
+  width: 4%;
+  transform: rotate(8deg);
+}
+.twine {
+  position: absolute;
+  inset: 0 15% 40%;
+  border-bottom: 1px dashed #987154;
+}
+.tucked {
+  inset: 5%;
+  z-index: 2;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.02s 0.65s;
+}
+.parcel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #faf5e9 url(../assets/fibre.webp);
+  background-blend-mode: soft-light;
+  box-shadow:
+    0 2px 3px #644e3738,
+    0 3px #e8dcca,
+    0 6px #f4ead9,
+    0 9px 15px #59392947;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #695247;
+  line-height: 1.2;
+}
+.flyTitle {
+  position: absolute;
+  top: 12%;
+  font:
+    24px Pinyon,
+    var(--hand);
+  letter-spacing: 0.04em;
+}
+.binding {
+  position: absolute;
+  top: 53%;
+  left: 0;
+  width: 100%;
+  height: 15%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(0deg, #a7adb145 0 1px, transparent 1px 3px), #becbd5;
+  border-block: 1px solid #8da0af;
+}
+.binding .art {
+  width: 58px;
+  height: 58px;
+}
+.liveShell {
+  position: absolute;
+  left: 4%;
+  top: 50%;
+  width: 92%;
+  aspect-ratio: 1.5625;
+  translate: 0 -50%;
+  display: block;
+  perspective: 1000px;
+  transition: top 0.64s ease;
+  touch-action: none;
+}
+.liveShell.ascending {
+  top: 0;
+  translate: none;
+  transform-origin: 50% 0;
+}
+.liveShell:active {
+  opacity: 1 !important;
+}
+.rotor {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  transition: transform 0.71s cubic-bezier(0.36, 0.02, 0.19, 1);
+}
+.flip.rotor {
+  position: relative;
+  inset: auto;
+  aspect-ratio: 1.5625;
+}
+.rotor > div {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  box-shadow:
+    0 7px 12px #3f32282e,
+    0 24px 30px -12px #2119154f;
+  transform: translateZ(0.65px);
+}
+.rotor .backLeaf {
+  transform: rotateY(180deg) translateZ(0.65px);
+}
+.rotor.turned {
+  transform: rotateY(180deg);
+}
+.rotor.turned > .frontLeaf {
+  pointer-events: none;
+}
+.rotor .env {
+  height: 100%;
+}
+.shiftDown {
+  top: 59%;
+}
+.released .closure {
+  opacity: 0;
+  transform: translate(16%, 19%) rotate(17deg);
+}
+.released .tucked {
+  opacity: 1;
+  overflow: visible;
+  transition:
+    transform 0.48s 0.83s,
+    opacity 0.02s 0.65s;
+  transform: translateY(-34%);
+}
+.drawing .tucked {
+  transform: translateY(-114%);
+  transition: transform 0.63s ease-in;
+}
+.freePaper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  z-index: 3;
+  cursor: pointer;
+  overflow: hidden;
+}
+.freePaper:before,
+.tucked .parcel:before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 3px double #b89b7380;
+  pointer-events: none;
+}
+.onPaper .edgeControls {
+  z-index: 5;
+}
+.inSheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  text-align: left;
+}
+.inSheet .letterPage {
+  min-height: 100%;
+}
+.unbinding .binding {
+  transform: translateX(130%) rotate(-5deg);
+  transition: transform 0.53s;
+}
+.unbinding .flyTitle {
+  opacity: 0;
+  transition: 0.32s;
+}
+.standalone {
+  background: linear-gradient(#dedcd2, #ebe9df);
+}
+.stampGrid {
+  grid-template-columns: repeat(6, 1fr);
+}
+@media (max-height: 680px) {
+  .silkHeader {
+    padding-top: 3cqw;
+    height: 19cqw;
+  }
+  .cabTools {
+    height: 43px;
+  }
+  .cabTitle {
+    height: 43px;
+  }
+  .mailActions {
+    font-size: 12px;
+  }
+  .shiftDown {
+    top: 61%;
+  }
+}
+
+/* Seven die lines, shared front/back. Hinges rotate around real fold axes. */
+.env {
+  background: none;
+  isolation: isolate;
+  aspect-ratio: 1.5625;
+  color: #523f30;
+  box-shadow: none;
+}
+.env .art {
+  position: absolute;
+  width: 25%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.env .die,
+.env .trim,
+.wing,
+.tucked,
+.closure {
+  position: absolute;
+  inset: 0;
+}
+.env .die {
+  clip-path: var(--die);
+  background: var(--surface, var(--env)) url(../assets/fibre.webp);
+  background-blend-mode: soft-light;
+}
+.env .trim {
+  width: 100%;
+  height: 100%;
+  color: #7f522a85;
+  pointer-events: none;
+}
+.env .postCorner {
+  z-index: 4;
+  mix-blend-mode: normal;
+  filter: drop-shadow(1px 2px 2px #38291547);
+  width: 12%;
+}
+.env .postCorner .stamp {
+  mix-blend-mode: normal;
+}
+.env .postCorner .mark {
+  top: 24%;
+}
+.env .addr {
+  position: absolute;
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  align-content: center;
+  left: 22%;
+  width: 56%;
+  top: 30%;
+  height: 49%;
+  color: #453728;
+  padding: 0 2%;
+  overflow: hidden;
+}
+.addr em {
+  font: 6.4cqw/1 Pinyon;
+  color: #92423b;
+}
+.dest {
+  display: block;
+  font: var(--toSize)/1.2 var(--hand);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  margin: 1.5% 0 2%;
+}
+.returnName {
+  padding-top: 2%;
+  border-top: 1px solid #906b4f96;
+  font: 3.4cqw/1.25 var(--hand);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.design0 .faceCard,
+.design0 .wing .die {
+  background:
+    repeating-conic-gradient(
+      from -90deg at 50% 96%,
+      #c3725055,
+      #eeaf7b2b 3deg,
+      #fff6d993 8deg,
+      #9a5a4239 8.7deg
+    ),
+    var(--env);
+}
+.design0 .addr {
+  background: radial-gradient(ellipse, #fff7e7 27%, #fff5e4e8 52%, #ffdfb200 72%);
+  left: 14%;
+  width: 72%;
+  top: 22%;
+  height: 55%;
+}
+.design0 .faceCard > .art {
+  width: 17%;
+  left: 41.5%;
+  bottom: 3%;
+  mix-blend-mode: normal;
+}
+.design0 .postCorner {
+  top: 18%;
+  right: 13%;
+}
+.fanLine {
+  position: absolute;
+  top: 9%;
+  width: 100%;
+  font: 2.6cqw Typewriter;
+  text-align: center;
+  letter-spacing: 0.12em;
+}
+.design1 .die {
+  background:
+    linear-gradient(90deg, #f9efdc55 50%, transparent 50%) 0 0/5cqw 5cqw,
+    linear-gradient(#f9efdc55 50%, transparent 50%) 0 0/5cqw 5cqw,
+    var(--env);
+}
+.design1 .faceCard .art {
+  width: 36%;
+  left: 3%;
+  top: 11%;
+  transform: rotate(-12deg);
+}
+.design1 .faceCard .art:nth-child(2) {
+  top: 44%;
+  left: 12%;
+  width: 33%;
+}
+.design1 .faceCard .art:nth-child(3) {
+  top: 43%;
+  left: 68%;
+  width: 29%;
+  transform: scaleX(-1) rotate(-9deg);
+}
+.design1 .addr,
+.design1 .petalOval {
+  position: absolute;
+  inset: 20% 21%;
+  width: auto;
+  height: auto;
+  background: #fff4de;
+  border-radius: 50%;
+  border: 3px double #b9615773;
+  outline: 1px dashed #91404077;
+  outline-offset: -2.2cqw;
+}
+.design1 .petalOval {
+  inset: 17% 19%;
+  outline: none;
+  background: #fdf5eabc;
+  border: 1.6cqw dotted #fff6e3;
+}
+.design1 .postCorner {
+  top: 16%;
+  right: 20%;
+}
+.design2 .faceCard > .illustration,
+.design2 .wing .illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: 100% auto;
+  background-position: 50% 43%;
+  mix-blend-mode: luminosity;
+  opacity: 0.95;
+}
+.design2 .trim {
+  color: #ebca82cc;
+}
+.design2 .addr {
+  top: 61%;
+  height: 35%;
+  width: 92%;
+  left: 4%;
+  color: #fff3cd;
+  background: color-mix(in srgb, var(--env), #08172c 61%);
+  border-block: 3px double #e1bd78;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.design2 .addr em {
+  color: #f2d79f;
+  font-size: 7.2cqw;
+}
+.design2 .returnName {
+  grid-column: 1/-1;
+  padding-top: 0;
+  border: 0;
+  color: #ead6b3;
+}
+.design2 .postCorner {
+  top: 23%;
+  right: 10%;
+}
+.design2 .mark {
+  color: white;
+}
+.design3 .die {
+  background:
+    linear-gradient(90deg, #7438291a 0 22%, transparent 22%), url(../assets/fibre.webp), var(--env);
+  background-blend-mode: normal, soft-light, normal;
+}
+.hole {
+  position: absolute;
+  left: 7%;
+  top: 41%;
+  height: 16%;
+  aspect-ratio: 1;
+  border: 1.9cqw double #8f6c38;
+  box-shadow: 0 0 0 0.7cqw #785b34;
+  border-radius: 50%;
+  background: #302a21;
+}
+.baggage {
+  position: absolute;
+  inset: 14% auto 14% 21%;
+  background: #fff3d4;
+  width: 28%;
+  padding: 2%;
+  transform: rotate(-6deg);
+  text-align: center;
+  box-shadow: 1px 4px 5px #54291046;
+}
+.baggage .scrap {
+  width: 100%;
+  height: 79%;
+  background-size: cover;
+}
+.baggage span,
+.nomen,
+.lineRail,
+.coupon,
+.rip {
+  font: 3.5cqw/1.3 Typewriter;
+  letter-spacing: 0.05em;
+}
+.design3 .addr {
+  left: 49%;
+  width: 46%;
+  top: 36%;
+  height: 50%;
+}
+.design3 .addr em {
+  font: 3cqw Typewriter;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.design4 .die {
+  background: repeating-linear-gradient(0deg, transparent 0 5.9cqw, #83805940 6cqw 6.1cqw), var(--env);
+}
+.design4 .addr {
+  left: 39%;
+  width: 57%;
+  top: 42%;
+  background: #fff9e1db;
+  border: 1px solid #90794f;
+}
+.design4 .postCorner {
+  top: 17%;
+  right: 7%;
+}
+.press .art {
+  width: 37%;
+  top: 26%;
+  left: 4%;
+  transform: rotate(-20deg);
+}
+.press .art + .art {
+  width: 26%;
+  left: 18%;
+  top: 43%;
+  transform: rotate(21deg);
+}
+.nomen {
+  position: absolute;
+  top: 5.5%;
+  left: 11%;
+  font-size: 2.45cqw;
+}
+.design5 .die {
+  background:
+    repeating-linear-gradient(110deg, #ab4d3d12 0 0.4cqw, transparent 0.45cqw 1cqw), var(--env);
+}
+.coupon {
+  position: absolute;
+  inset: 9% 73% 9.2% 0;
+  padding: 11% 4%;
+  border-right: 1px dashed #55312f;
+  text-align: center;
+  color: #793c32;
+}
+.coupon b {
+  display: block;
+  font: 12cqw Bodoni;
+}
+.lineRail {
+  position: absolute;
+  left: 30%;
+  top: 14%;
+  color: #7e392f;
+  font: 600 3.9cqw Cormorant;
+}
+.design5 .faceCard .scrap {
+  position: absolute;
+  left: 30%;
+  top: 28%;
+  height: 55%;
+  width: 22%;
+  background-size: cover;
+  mix-blend-mode: multiply;
+}
+.design5 .addr {
+  left: 52%;
+  width: 41%;
+  top: 38%;
+}
+.design5 .postCorner {
+  top: 11%;
+  right: 9%;
+  width: 10%;
+}
+.design6 .scrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.88;
+  mix-blend-mode: luminosity;
+}
+.triangle {
+  position: absolute;
+  inset: 0;
+  background: var(--env);
+  clip-path: polygon(0 10%, 50% 75%, 50% 100%, 0 100%);
+}
+.starboard {
+  transform: scaleX(-1);
+}
+.design6 .addr {
+  background: #fff5dbde;
+  top: 35%;
+  border: 3px double #795b42c4;
+}
+.design6 .postCorner {
+  top: 24%;
+  right: 10%;
+  width: 10%;
+}
+.design6 .faceCard > .art {
+  top: 29%;
+  left: 7%;
+  width: 20%;
+}
+/* reverse */
+.rotor > div {
+  box-shadow: none;
+}
+.env {
+  filter: drop-shadow(0 3px 2px #251c1330) drop-shadow(0 12px 10px #361d112b);
+}
+.piece,
+.cab .standing .item {
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.piece:after {
+  display: none;
+}
+.cab .standing .item {
+  filter: none;
+}
+.piece {
+  filter: brightness(calc(1 - var(--shade, 0)));
+}
+.env .lining {
+  --surface: color-mix(in srgb, var(--env), #492e18 32%);
+}
+.env .pouch {
+  z-index: 4;
+  mask-image: linear-gradient(transparent 42%, #000 42.2%);
+}
+.pouch > .art {
+  bottom: 5%;
+  left: 7%;
+  width: 24%;
+}
+.whisper {
+  position: absolute;
+  bottom: 17%;
+  width: 100%;
+  font: 3.6cqw var(--hand);
+  text-align: center;
+  letter-spacing: 0.15em;
+}
+.wing {
+  z-index: 5;
+  filter: drop-shadow(1px 2px 2px #41260c59);
+  transition:
+    transform 0.6s 0.32s cubic-bezier(0.45, 0.04, 0.23, 1),
+    z-index 0s 0.61s;
+  transform-origin: 50% 10%;
+}
+.wing .die {
+  --surface: color-mix(in srgb, var(--env), ivory 11%);
+}
+.lid {
+  clip-path: polygon(0 0, 100% 0, 100% 31%, 50% 59%, 0 31%);
+}
+.lid .art {
+  left: 39%;
+  top: 6%;
+  width: 22%;
+}
+.closure {
+  pointer-events: none;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 0.31s,
+    transform 0.42s;
+}
+.disk {
+  width: 19%;
+  position: relative;
+  aspect-ratio: 1;
+  background: #f4dfb8;
+  outline: 1px solid #9b7656;
+  outline-offset: -1.2cqw;
+  border-radius: 50%;
+  filter: drop-shadow(0 0.8cqw 0.5cqw #35170b64);
+}
+.disk .art {
+  width: 74%;
+  left: 13%;
+  top: 13%;
+}
+.design0 .lid {
+  clip-path: ellipse(53% 57% at 50% 5%);
+  transform-origin: 50% 13%;
+}
+.design0 .pouch > .art {
+  left: 19%;
+  width: 16%;
+  bottom: 20%;
+}
+.design0 .disk {
+  width: 25%;
+  background: none;
+  outline: none;
+}
+.design0 .disk .art {
+  mix-blend-mode: normal;
+  width: 95%;
+  left: 2.5%;
+  top: 4%;
+}
+.portWing {
+  clip-path: polygon(0 0, 53% 0, 53% 100%, 0 100%);
+  transform-origin: 9% 50%;
+}
+.starWing {
+  clip-path: polygon(49% 0, 100% 0, 100% 100%, 49% 100%);
+  transform-origin: 91% 50%;
+}
+.portWing .art,
+.starWing .art {
+  width: 31%;
+  left: 10%;
+  top: 22%;
+}
+.starWing .art {
+  left: auto;
+  right: 9%;
+  transform: scaleX(-1);
+}
+.design1 .portWing {
+  clip-path: ellipse(47% 50% at 6% 50%);
+}
+.design1 .starWing {
+  clip-path: ellipse(45% 50% at 94% 50%);
+}
+.design1 .lid {
+  clip-path: ellipse(31% 54% at 50% 3%);
+}
+.design1 .disk {
+  outline: none;
+  background: none;
+  width: 29%;
+}
+.design1 .disk .art {
+  mix-blend-mode: normal;
+}
+.design1 .portWing,
+.design1 .starWing,
+.design6 .portWing,
+.design6 .starWing {
+  transition-delay: 0.46s, 0.78s;
+}
+.design2 .starWing {
+  border-left: 1px solid #fff;
+}
+.design2 .portWing {
+  clip-path: inset(0 50.2% 0 0);
+}
+.design2 .starWing {
+  clip-path: inset(0 0 0 50.25%);
+}
+.design2 .whisper {
+  color: #fff5da;
+  bottom: 8%;
+}
+.design3 .lid {
+  clip-path: polygon(0 0, 100% 0, 100% 37%, 88% 48%, 12% 48%, 0 37%);
+  transform-origin: 50% 2%;
+}
+.design3 .lid > .die > .art {
+  left: 12%;
+  width: 16%;
+  top: 15%;
+}
+.design3 .whisper {
+  bottom: 8%;
+}
+.design4 .lid {
+  clip-path: polygon(0 0, 46% 0, 64% 100%, 0 100%);
+  transform-origin: 4% 50%;
+}
+.design4 .lid .art {
+  left: 9%;
+  top: 28%;
+  width: 32%;
+}
+.design4 .pouch {
+  mask-image: none;
+  clip-path: polygon(45% 14%, 98% 14%, 98% 98%, 45% 98%);
+}
+.design4 .whisper {
+  left: 24%;
+}
+.design4 .disk {
+  transform: translateX(28%);
+}
+.design5 .lid {
+  clip-path: inset(0 0 47%);
+  transform-origin: 50% 9%;
+}
+.design5 .rip {
+  position: absolute;
+  writing-mode: vertical-rl;
+  left: 14%;
+  top: 9%;
+  height: 82%;
+  text-align: center;
+  border-right: 2px dashed #743e2d;
+  background: #dcb779;
+  padding: 0 4%;
+  color: #683527;
+}
+.design5 .pouch > .art {
+  left: 27%;
+  width: 16%;
+  bottom: 11%;
+}
+.design5 .whisper {
+  left: 12%;
+  bottom: 20%;
+}
+.design6 .lid {
+  clip-path: polygon(0 0, 100% 0, 50% 62%);
+  transform-origin: 50% 18%;
+}
+.design6 .portWing {
+  clip-path: polygon(0 12%, 50% 52%, 0 91%);
+}
+.design6 .starWing {
+  clip-path: polygon(100% 12%, 50% 52%, 100% 91%);
+}
+.design6 .pouch > .art {
+  left: 22%;
+  width: 17%;
+  bottom: 14%;
+}
+.design6 .lid .art {
+  top: 14%;
+}
+.released .design5 .closure {
+  transform: translateY(-70%) rotate(-10deg);
+}
+.released .design3 .closure {
+  transform: rotate(95deg);
+  transition-duration: 0.37s;
+}
+.released .lid {
+  transform: perspective(1350px) rotateX(179.5deg);
+  z-index: 1;
+}
+.released .portWing,
+.released .design4 .lid {
+  transform: perspective(1100px) rotateY(-165deg);
+  z-index: 1;
+}
+.released .starWing {
+  transform: perspective(1100px) rotateY(165deg);
+  z-index: 1;
+}
+.tucked {
+  inset: 11% 12% 10%;
+}
+.drawing .tucked {
+  transform: translateY(-116%);
+}
+.env .binding .art {
+  width: 19%;
+  position: static;
+}
+.released .design4 .pouch {
+  mask-image: linear-gradient(transparent 41%, #000 41.2%);
+}
+.released .design4 .tucked {
+  z-index: 4;
+}
+.design2 .pouch .art {
+  display: none;
+}
+.released .design0 .pouch,
+.released .design1 .pouch,
+.released .design6 .pouch {
+  mask-image: linear-gradient(transparent 42%, #000 42.2%);
+}

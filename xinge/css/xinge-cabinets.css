@@ -1,0 +1,587 @@
+@font-face {
+  font-family: Pinyon;
+  src: url(../assets/fonts/pinyon-script.woff2);
+}
+@font-face {
+  font-family: Bodoni;
+  src: url(../assets/fonts/bodoni-moda.woff2);
+}
+@font-face {
+  font-family: Typewriter;
+  src: url(../assets/fonts/special-elite.woff2);
+}
+@font-face {
+  font-family: Cormorant;
+  src: url(../assets/fonts/cormorant-garamond.woff2);
+}
+.cab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  font-size: 14px;
+}
+.cab .empty {
+  margin: auto;
+}
+
+.silkHeader,
+.cabTitle,
+.cabTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  position: relative;
+  z-index: 2;
+  transition: opacity 0.34s;
+  gap: 0;
+}
+.silkHeader {
+  padding: 4.8cqw 6cqw 0 3.5cqw;
+  height: 23cqw;
+}
+.silkHeader > div:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-left: 2cqw;
+}
+.silkHeader em {
+  font: 12.3cqw/0.87 Pinyon;
+  letter-spacing: -0.03em;
+  transform: skewX(-12deg);
+  padding-left: 0.06em;
+}
+.silkHeader span {
+  font-size: 3.1cqw;
+  letter-spacing: 0.075em;
+  opacity: 0.8;
+}
+.silkHeader > div:last-child {
+  text-align: right;
+}
+.silkHeader small {
+  display: block;
+  font: 3.3cqw/1 Cormorant;
+  letter-spacing: 0.21em;
+  color: inherit;
+}
+.silkHeader > div .ico {
+  height: 30px;
+  width: 34px;
+  opacity: 0.8;
+}
+.silkHeader .ico svg {
+  width: 18px;
+}
+.cabTools {
+  margin: 0 auto;
+  height: 55px;
+  width: 89%;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.cabTools button {
+  gap: 5px;
+  padding: 8px 0;
+  color: inherit;
+  font-size: 13px;
+}
+.cabTitle {
+  height: 54px;
+  padding: 0 15px;
+  letter-spacing: 0.18em;
+  font-size: 16px;
+}
+.cabTools #pager {
+  font: 15px Cormorant;
+  letter-spacing: 0.1em;
+}
+.cab .rack {
+  margin: 0;
+  box-shadow: none;
+  mask-image: none;
+  border-radius: 0;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  min-height: 0;
+  background: none;
+}
+.cab .folds {
+  position: absolute;
+  inset: 0;
+  perspective: none;
+  transform-style: flat;
+}
+.cab .item {
+  transform-origin: 50% 0;
+  display: block;
+  position: absolute;
+  left: 50%;
+  margin-left: -36.667%;
+  top: 0;
+  width: 73.334%;
+  height: auto;
+  aspect-ratio: 528/344;
+  border-radius: 1px;
+  box-shadow: none;
+  filter: none;
+  transition:
+    opacity 0.39s ease,
+    translate 0.45s;
+  will-change: transform;
+  touch-action: none;
+  text-align: left;
+}
+.cab .item:active {
+  opacity: 1;
+}
+.cab .fav {
+  position: absolute;
+  top: 1%;
+  right: 1%;
+  font: 17px Georgia;
+  color: #955565;
+}
+.cab .pinned {
+  font: 10px SerifCN;
+  color: var(--paper);
+  z-index: 5;
+}
+.cab .leaf {
+  box-shadow: none;
+  isolation: isolate;
+  position: relative;
+  background: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  display: block;
+  border: 0;
+  container-type: inline-size;
+  --leaf: #fcf7f2;
+  color: #593942;
+  line-height: 1.2;
+}
+.cab .item .leaf,
+.revisit .whole {
+  filter: drop-shadow(0 1px 1.5px #60314039) drop-shadow(0px 6px 6px #57323c24);
+}
+.leaf:before,
+.underFold:before {
+  content: '';
+  position: absolute;
+  inset: -0.6% -0.25%;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(127 71 87 / var(--shade, 0)), rgb(112 65 80 / var(--shade, 0))),
+    url(../assets/fibre.webp), var(--leaf);
+  background-blend-mode: normal, soft-light, normal;
+  clip-path: var(--tear);
+}
+.cab {
+  --tear: polygon(
+    0.3% 0.6%,
+    2% 0.3%,
+    5% 0.5%,
+    7% 0.32%,
+    10% 0.62%,
+    13% 0.5%,
+    15% 0.12%,
+    18% 0.53%,
+    21% 0.22%,
+    26% 0.46%,
+    29% 0.14%,
+    32% 0.5%,
+    36% 0.3%,
+    40% 0.51%,
+    45% 0.13%,
+    50% 0.62%,
+    54% 0.1%,
+    58% 0.5%,
+    60% 0.2%,
+    64% 0.56%,
+    67% 0.2%,
+    72% 0.58%,
+    75% 0.18%,
+    78% 0.4%,
+    82% 0.15%,
+    86% 0.5%,
+    90% 0.3%,
+    94% 0.52%,
+    97% 0.15%,
+    99.6% 0.36%,
+    99.8% 6%,
+    99.63% 10%,
+    99.9% 16%,
+    99.7% 22%,
+    99.9% 32%,
+    99.75% 42%,
+    99.92% 52%,
+    99.5% 62%,
+    99.89% 72%,
+    99.74% 80%,
+    99.9% 87%,
+    99.55% 91%,
+    99.8% 96%,
+    99.55% 99.45%,
+    97% 99.8%,
+    93% 99.46%,
+    89% 99.8%,
+    85% 99.4%,
+    82% 99.85%,
+    78% 99.51%,
+    73% 99.76%,
+    70% 99.42%,
+    68% 99.88%,
+    65% 99.36%,
+    61% 99.77%,
+    58% 99.48%,
+    55% 99.8%,
+    52% 99.54%,
+    48% 99.8%,
+    46% 99.38%,
+    41% 99.85%,
+    37% 99.46%,
+    33% 99.79%,
+    28% 99.55%,
+    25% 99.84%,
+    21% 99.56%,
+    19% 99.98%,
+    16% 99.5%,
+    13% 99.74%,
+    10% 99.46%,
+    6% 99.78%,
+    3% 99.45%,
+    0.35% 99.75%,
+    0.12% 93%,
+    0.3% 86%,
+    0.04% 80%,
+    0.4% 74%,
+    0.16% 64%,
+    0.5% 55%,
+    0.12% 45%,
+    0.36% 40%,
+    0.08% 32%,
+    0.31% 26%,
+    0.12% 22%,
+    0.45% 15%,
+    0.08% 8%
+  );
+}
+.leafHead {
+  position: absolute;
+  left: 6.7%;
+  top: 10%;
+  width: 87%;
+  height: 39%;
+  display: flex;
+  gap: 8%;
+  border-bottom: 1px dashed #6c444746;
+  align-items: flex-start;
+}
+.postDate {
+  color: #5e2737;
+  font: 14.3cqw/0.95 Bodoni;
+  width: 16%;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
+}
+.postDate span {
+  display: block;
+  font: 3.6cqw/1.8 Bodoni;
+  letter-spacing: 0.17em;
+}
+.postDate:after {
+  display: block;
+  content: '';
+  width: 45%;
+  height: 1px;
+  background: #896270;
+  margin-top: 6%;
+}
+.leafOrigin {
+  width: 47%;
+}
+.leafOrigin > div {
+  margin-top: 3%;
+  white-space: nowrap;
+  font: 8.5cqw/1.17 Pinyon;
+  letter-spacing: -0.035em;
+  color: #542332;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.leafOrigin .han {
+  font: 5.9cqw var(--hand);
+  letter-spacing: 0.04em;
+}
+.leafOrigin small {
+  display: block;
+  font: 3.45cqw/1.48 var(--hand);
+  color: #70454a;
+  letter-spacing: 0.05em;
+  margin-top: 6%;
+}
+.postalWave {
+  position: absolute;
+  width: 36%;
+  top: 11%;
+  right: -1.5%;
+  color: #a37677;
+  opacity: 0.85;
+}
+.leaf .leafOpening {
+  position: absolute;
+  top: 53%;
+  left: 7%;
+  right: 6%;
+  font: 4cqw/1.79 var(--hand);
+  overflow: hidden;
+  max-height: 3.58em;
+  word-break: break-all;
+}
+.reread {
+  position: absolute;
+  bottom: 5.8%;
+  right: 8%;
+  transform: rotate(-4deg);
+  padding: 0.2% 2%;
+  font: 3.25cqw/1.43 SerifCN;
+  letter-spacing: 0.12em;
+  border: 1px solid;
+  outline: 1px solid;
+  outline-offset: 1px;
+  color: #8e4656;
+  opacity: var(--cta, 1);
+}
+.revealed .silkHeader,
+.revealed .cabTools {
+  opacity: 0.28;
+  pointer-events: none;
+}
+.revealed .item:not(.absent) {
+  opacity: 0 !important;
+  translate: 0 34cqw;
+}
+.cab .absent {
+  visibility: hidden !important;
+}
+.revisit {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+}
+.revisitTools {
+  position: absolute;
+  display: flex;
+  top: 7px;
+  right: 8px;
+  align-items: center;
+  gap: 14px;
+  z-index: 2;
+  color: #6d4147;
+  font-size: 13px;
+  animation: inkIn 0.4s 0.22s both;
+}
+.closing .revisitTools {
+  opacity: 0;
+  animation: none;
+}
+.longScroll {
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 12cqw;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, #222 7%, #222 97%, transparent);
+}
+.longScroll.free {
+  overflow: auto;
+}
+.whole {
+  position: relative;
+  margin-inline: auto;
+  --leaf: #fcf7f2;
+  --shade: 0;
+}
+.whole .leaf {
+  height: auto;
+  z-index: 3;
+}
+.underFold {
+  position: relative;
+  transform-origin: 50% 0;
+  isolation: isolate;
+  margin-top: -2px;
+  z-index: 1;
+  padding: 0 7% 10%;
+  font: var(--fs)/var(--lh) var(--hand);
+  color: #58383e;
+  overflow-wrap: anywhere;
+}
+.underFold:after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  background: linear-gradient(#7849511a, transparent);
+}
+.underFold .restText + .restText {
+  margin-top: 1em;
+  text-indent: 2em;
+}
+.underFold .secret {
+  margin-top: 32px;
+  border-top: 1px dashed #ad8a84;
+  padding-top: 16px;
+}
+.underFold .secret summary {
+  background: none;
+  box-shadow: none;
+  font: 15px var(--hand);
+  color: #845866;
+}
+.underFold .paper {
+  font-size: 15px;
+  padding: 14px;
+}
+@keyframes inkIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.linen {
+  background: #e4e2da;
+  color: #494640;
+}
+.standing {
+  background: linear-gradient(
+    90deg,
+    #77766f 0%,
+    #86847d 7.8%,
+    #96938b 8.1%,
+    #b0aca4 14%,
+    #d7d4cb 36%,
+    #e5e3db 83%,
+    #d9d5cc 91.4%,
+    #e4e1d7 91.6%,
+    #c5c1b7 100%
+  ) !important;
+}
+.standing:before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  box-shadow:
+    inset 0 7px 16px #493f3130,
+    inset 0 -5px 12px #493f3126;
+}
+.standing .item {
+  margin-left: -41.6667%;
+  width: 83.3334%;
+  aspect-ratio: 600/384;
+  box-shadow:
+    0 12px 27px -8px #251f1963,
+    1px 1px 3px #382e2230;
+}
+.standing .item[aria-current='true'] {
+  box-shadow: 0 12px 26px -8px #352e2447;
+}
+.standing .item:not([aria-current='true']) {
+  filter: blur(0.31px);
+}
+.piece {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #edece7;
+}
+.piece .env {
+  height: 100%;
+}
+.piece:after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#f5f5ed38 0 3%, transparent 5% 80%, #33302e1a), rgb(48 47 40 / var(--shade, 0));
+  box-shadow: inset 0 4px 3px #fffef380;
+}
+.item[aria-current='true'] .piece:after {
+  opacity: 0.12;
+}
+.piece.bottomPiece,
+.showBack .piece:first-child {
+  display: none;
+}
+.showBack .bottomPiece {
+  display: block;
+}
+.focusing .item:not(.absent) {
+  opacity: 0.29 !important;
+}
+.focusing .cabTools {
+  opacity: 0;
+  pointer-events: none;
+}
+.focusing .cabTitle {
+  opacity: 0.1;
+  pointer-events: none;
+}
+.focusMail {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  touch-action: none;
+}
+.focusMail .edgeControls {
+  position: absolute;
+  inset: 6px 10px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+.focusMail .mailActions {
+  position: absolute;
+  bottom: 1.5%;
+  left: 4%;
+  width: 92%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.focusMail .mailActions button {
+  padding: 9px 13px;
+  background: #e9e6dc;
+  border: 1px solid #a7a08f96;
+  border-radius: 3px;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+}
+.focusMail .mailActions .primary {
+  background: #555a60;
+  color: #f5efe4;
+}
+.focusMail .mailActions span {
+  font-size: 12px;
+}
+.focusMail .mailActions button:only-child {
+  padding-inline: 22px;
+}

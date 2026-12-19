@@ -68,15 +68,13 @@ core: 引导模型深度思考，而非机械禁用。从源头上避免八股�
 `
 
 // ===== 页面清理工具 =====
-// cloneNode(true) 会剥离所有事件监听器，防止内存泄漏
+// 先通知子模块，再直接移除页面，避免透明的登录页副本继续拦截桌面点击。
 function disposePage(el) {
   if (!el) return
   try {
     // 触发自定义清理事件，让子模块有机会清理定时器等
     el.dispatchEvent(new CustomEvent('pageDispose', { bubbles: false }))
   } catch (_) {}
-  // 克隆并替换：剥离所有事件监听器
-  try { el.replaceWith(el.cloneNode(true)) } catch (_) {}
   try { el.remove() } catch (_) {}
 }
 
