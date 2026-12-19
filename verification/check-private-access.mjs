@@ -54,7 +54,17 @@ try {
   assert.equal(admin.status, 200)
   assert.equal((await call('me', null, admin.cookie)).user.owner, true)
   assert.equal((await call('send', register(guest, invite))).status, 400)
-  const second = (await call('issue', {}, admin.cookie)).code
+  const batch = Array.from({ length: 100 }, (_, i) => 'YY-AAAA-BBBB-CCCC-DDDD-EEEE-' + String(i).padStart(4, '0'))
+  const importCodes = (values, cookie = admin.cookie) => call('import', { codes: values }, cookie)
+  assert.equal((await importCodes(batch, '')).status, 403)
+  assert.equal((await importCodes([batch[0], 'broken'])).status, 400)
+  assert.equal((await importCodes([...batch, batch[0]])).status, 400)
+  assert.equal((await importCodes(batch)).added, 100)
+  assert.equal((await importCodes(batch)).skipped, 100)
+  const invites = (await call('list', null, admin.cookie)).invites
+  assert.equal(invites.length, 101)
+  assert.equal(invites.filter((v) => v.expires === null).length, 100)
+  const second = batch[0]
   assert.equal((await call('send', register(guest, second))).status, 200)
   const other = 'guest@example.test'
   assert.equal((await call('send', register(other, second))).status, 200)
@@ -62,6 +72,8 @@ try {
     [guest, other].map((address) => call('register', register(address, second))),
   )
   assert.deepEqual(race.map((x) => x.status).sort(), [200, 409])
+  assert.equal((await importCodes(batch)).added, 0)
+  assert.equal((await call('send', register('again@example.test', second))).status, 400)
   const player = race.find((r) => r.status === 200).cookie
   for (const path of ['/_owner_check', '/api/music-cookie', '/api/memory/enhanced-search']) {
     assert.equal((await fetch(base + path, { headers: { cookie: player } })).status, 403)
@@ -69,6 +81,10 @@ try {
   }
   const uid = (await call('me', null, player)).user.id
   assert.equal((await call('issue', {}, player)).status, 403)
+  assert.equal((await importCodes(batch, player)).status, 403)
+  await call('revoke', { id: invites[0].id }, admin.cookie)
+  assert.equal((await importCodes(batch)).added, 0)
+  assert.equal((await call('send', register('revoked@example.test', batch.at(-1)))).status, 400)
   assert.equal((await call('member', { id: uid, disabled: true }, admin.cookie)).status, 200)
   assert.equal((await call('me', null, player)).user, null)
   assert.equal((await call('member', { id: uid, disabled: false }, admin.cookie)).status, 200)
@@ -87,6 +103,11 @@ try {
   guard.close()
   guard = start()
   assert.equal((await call('me', null, admin.cookie)).user.owner, true)
+  assert.equal((await importCodes(batch)).skipped, 100)
+  const unspent = (await call('list', null, admin.cookie)).invites.filter(
+    (v) => !v.used && !v.revoked && v.expires === null,
+  )
+  assert.equal(unspent.length, 98)
   store.run('DELETE FROM limits')
   await call('send', { address: host, purpose: 'reset' })
   const newPass = 'another synthetic password'
@@ -99,7 +120,7 @@ try {
   await call('logout', {}, newSession.cookie)
   assert.equal((await call('me', null, newSession.cookie)).user, null)
   console.log(
-    'PASS 私人账号邀请、邮件与短信模拟验证、过期、重置、单次并发核销、撤销、停用、会话持久化及退出',
+    'PASS 批量永久邀请、重复导入、私人账号邀请、邮件与短信模拟验证、过期、重置、单次并发核销、撤销、停用、会话持久化及退出',
   )
 } finally {
   guard?.close()

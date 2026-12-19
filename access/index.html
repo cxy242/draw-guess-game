@@ -71,12 +71,19 @@
         <button id="logout">退出账号</button>
         <div id="manager" hidden>
           <h2>邀请簿</h2>
-          <p>每枚邀请码限用一次，七天有效。生成后请及时复制。</p>
-          <button id="issue" class="primary">生成邀请码</button>
+          <p>每枚邀请码仅限一人注册。批量导入的码永久有效，单独生成的码七天有效。</p>
+          <button id="issue" class="primary">生成七日邀请码</button>
           <div id="ticket" hidden>
             <input aria-label="新邀请码" id="token" readonly /><button id="copy">复制</button>
           </div>
-          <div id="invitations"></div>
+          <button id="importCodes">导入永久邀请码 · TXT</button>
+          <input type="file" id="inviteFile" accept=".txt,text/plain" hidden />
+          <output id="importStatus" role="status"></output>
+          <label>查找邀请码<input type="search" id="findInvite" placeholder="输入末四位" maxlength="4" autocomplete="off" /></label>
+          <details id="invitationDetails">
+            <summary id="inviteCount">查看邀请码</summary>
+            <div id="invitations"></div>
+          </details>
           <h2>来访者</h2>
           <div id="members"></div>
         </div>

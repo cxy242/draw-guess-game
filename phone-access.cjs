@@ -146,7 +146,7 @@ function makeAccess(env = process.env, send = providers(env)) {
   const info = (u) => (u ? { id: u.id, name: mask(u.address), owner: u.address === owner } : null)
   const activeInvite = (hash) =>
     get(
-      'SELECT id FROM invites WHERE hash=? AND used IS NULL AND revoked=0 AND expires>?',
+      'SELECT id FROM invites WHERE hash=? AND used IS NULL AND revoked=0 AND (expires IS NULL OR expires>?)',
       hash,
       Date.now(),
     )
@@ -202,7 +202,7 @@ function makeAccess(env = process.env, send = providers(env)) {
       return reply({
         invites: db
           .prepare(
-            'SELECT id,hint,expires,revoked,used IS NOT NULL AS used FROM invites ORDER BY id DESC LIMIT 100',
+            'SELECT id,hint,expires,revoked,used IS NOT NULL AS used FROM invites ORDER BY id DESC',
           )
           .all(),
         members: db
@@ -221,9 +221,27 @@ function makeAccess(env = process.env, send = providers(env)) {
     const ip =
       env.WW_PROXY === '1' ? req.headers['x-real-ip'] || req.socket.remoteAddress : req.socket.remoteAddress
     limit('all:' + ip, 100, minute)
-    if (['issue', 'revoke', 'member'].includes(endpoint)) {
+    if (['issue', 'import', 'revoke', 'member'].includes(endpoint)) {
       if (u?.address !== owner || user(req)?.address !== owner) fail(403, '仅站主可操作')
       if (endpoint === 'issue') return reply(issue())
+      if (endpoint === 'import') {
+        const codes = body.codes
+        if (
+          !Array.isArray(codes) || !codes.length || codes.length > 100 ||
+          codes.some((code) => typeof code !== 'string' || !/^YY(?:-[0-9A-F]{4}){6}$/.test(code))
+        ) fail(400, '请选择 1 至 100 枚完整的月月邀请码')
+        const expires = null // Imported invitations never expire.
+        const added = transaction(() => {
+          // Never replace an earlier redemption, revocation or expiry.
+          const insert = db.prepare(
+            'INSERT INTO invites(hash,hint,expires) VALUES (?,?,?) ON CONFLICT(hash) DO NOTHING',
+          )
+          let count = 0
+          for (const code of codes) count += insert.run(digest(code), code.slice(-4), expires).changes
+          return count
+        })
+        return reply({ added, skipped: codes.length - added, expires })
+      }
       if (endpoint === 'revoke')
         run('UPDATE invites SET revoked=1 WHERE id=? AND used IS NULL', Number(body.id))
       if (endpoint === 'member')
@@ -331,7 +349,7 @@ function makeAccess(env = process.env, send = providers(env)) {
         const uid = crypto.randomUUID()
         if (
           !run(
-            'UPDATE invites SET used=? WHERE hash=? AND used IS NULL AND revoked=0 AND expires>?',
+            'UPDATE invites SET used=? WHERE hash=? AND used IS NULL AND revoked=0 AND (expires IS NULL OR expires>?)',
             uid,
             invite,
             Date.now(),

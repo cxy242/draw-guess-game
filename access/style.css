@@ -206,3 +206,19 @@ footer {
     margin-bottom: 10px;
   }
 }
+
+#importCodes {
+  border: 1px solid #b0c8e2;
+  border-radius: 3px;
+  width: 100%;
+  margin-top: 8px;
+}
+#inviteCount {
+  padding: 10px 0;
+  cursor: pointer;
+  border-bottom: 1px solid #d4dfeb;
+}
+#importStatus {
+  margin: 8px 0;
+  color: #244d80;
+}

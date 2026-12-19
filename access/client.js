@@ -119,15 +119,55 @@ function line(parent, text, label, handler) {
   }
   $(parent).append(el)
 }
+const isActive = (inv) =>
+  !inv.used && !inv.revoked && (inv.expires === null || inv.expires > Date.now())
+function filterInvites() {
+  const term = $('findInvite').value.trim().toUpperCase()
+  const rows = Array.from($('invitations').children)
+  let count = 0
+  for (const row of rows) {
+    row.hidden = !row.dataset.hint.includes(term)
+    if (!row.hidden) count++
+  }
+  if (term) $('invitationDetails').open = true
+  $('inviteCount').textContent = term
+    ? '找到 ' + count + ' 枚邀请码'
+    : '邀请码 ' + rows.length + ' 枚 · 可用 ' + $('invitations').dataset.active + ' 枚'
+}
+$('findInvite').oninput = filterInvites
+$('importCodes').onclick = () => $('inviteFile').click()
+$('inviteFile').onchange = async (event) => {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file) return
+  const output = $('importStatus')
+  $('importCodes').disabled = true
+  try {
+    if (file.size > 8192) throw Error('请使用每行一枚邀请码的 TXT 文件，最多 100 枚。')
+    const codes = (await file.text()).toUpperCase().split(/\s+/).filter(Boolean)
+    if (!codes.length || codes.length > 100 || codes.some((s) => !/^YY(?:-[0-9A-F]{4}){6}$/.test(s)))
+      throw Error('请检查 TXT 文件，每行放一枚完整邀请码，最多 100 枚。')
+    if (!confirm('导入 ' + codes.length + ' 枚永久邀请码？重复项会自动跳过。')) return
+    output.textContent = '正在导入…'
+    const result = await request('import', { codes })
+    output.textContent = '已新增 ' + result.added + ' 枚，跳过重复 ' + result.skipped + ' 枚。'
+    $('findInvite').value = ''
+    await loadList()
+  } catch (error) {
+    output.textContent = error instanceof TypeError ? '连接中断，请重新导入。同一枚码只会生效一次。' : error.message
+  } finally {
+    $('importCodes').disabled = false
+  }
+}
 async function loadList() {
   const data = await request('list')
   $('invitations').replaceChildren()
   $('members').replaceChildren()
   for (const inv of data.invites) {
-    const status = inv.used ? '已使用' : inv.revoked ? '已撤销' : inv.expires < Date.now() ? '已过期' : ''
+    const status = inv.used ? '已使用' : inv.revoked ? '已撤销' : !isActive(inv) ? '已过期' : ''
     line(
       'invitations',
-      '尾号 ' + inv.hint + ' · ' + (status || new Date(inv.expires).toLocaleDateString() + ' 到期'),
+      '尾号 ' + inv.hint + ' · ' + (status || (inv.expires === null ? '永久有效' : new Date(inv.expires).toLocaleDateString() + ' 到期')),
       status ? '' : '撤销',
       async () => {
         if (!confirm('撤销这枚邀请码？')) return
@@ -139,7 +179,10 @@ async function loadList() {
         await loadList()
       },
     )
+    $('invitations').lastElementChild.dataset.hint = inv.hint
   }
+  $('invitations').dataset.active = data.invites.filter(isActive).length
+  filterInvites()
   if (!data.members.length) line('members', '暂时还没有来访者')
   for (const member of data.members) {
     const label = member.disabled ? '恢复' : '停用'
