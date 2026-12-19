@@ -81,7 +81,11 @@ function validAdmin(req){
   return a.length>=24&&a.length===b.length&&crypto.timingSafeEqual(a,b);
 }
 
-const server = http.createServer((req, res) => {
+const access = process.env.WW_ORIGIN || process.env.WW_PRIVATE === '1' || process.env.NODE_ENV === 'production' || fs.existsSync(path.join(ROOT,'PRIVATE_ONLY'))
+  ? require('./phone-access.cjs').makeAccess() : null
+const sessionBootstrap = access ? fs.readFileSync(path.join(ROOT, 'phone-session.js'), 'utf8') : ''
+const server = http.createServer((req,res) => access ? access.gate(req,res,serve) : serve(req,res))
+function serve(req, res) {
   // Reject cross-origin writes, including credential replacement.
   if(req.method==='POST'&&req.headers.origin){try{if(new URL(req.headers.origin).host!==req.headers.host){res.writeHead(403);res.end('Forbidden origin');return;}}catch(e){res.writeHead(403);res.end();return;}}
   if(req.method==='POST'&&(req.url==='/api/music-cookie'||req.url.startsWith('/api/memory/'))&&!validAdmin(req)){res.writeHead(401,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:false,msg:'请填写服务器管理令牌后再保存音乐登录信息'}));return;}
@@ -199,6 +203,14 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(filePath).pipe(res);
       return;
     }
+    if (req.wwAccount && ext==='.html') {
+      const source=fs.readFileSync(filePath,'utf8')
+      const inject='<script data-id="'+req.wwAccount.id+'" data-owner="'+Number(req.wwAccount.owner)+'">'+sessionBootstrap+'</script>'
+      const content=source.replace(/<head(?:\s[^>]*)?>/i,tag=>tag+inject)
+      res.writeHead(200,{'Content-Type':mime+'; charset=utf-8'})
+      res.end(req.method==='HEAD'?undefined:content)
+      return
+    }
     const payload=staticPayload(filePath,relative,ext,mime,req);
     res.writeHead(payload.status,payload.headers);
     res.end(req.method==='HEAD'?undefined:payload.data);
@@ -206,8 +218,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(404);
     res.end('Not Found');
   }
-});
+}
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.WW_BIND || undefined, () => {
   console.log('WanWan server running on port ' + PORT);
 });

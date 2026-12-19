@@ -3787,7 +3787,7 @@ async function openPrivateChat(wechatPage, charId, chatId) {
                 var d = new Date(ts)
                 var h = d.getHours()
                 var period = h < 6 ? '凌晨' : h < 11 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : h < 22 ? '晚上' : '深夜'
-                var dateStr = d.getFullYear() + 年 + (d.getMonth()+1) + '月' + d.getDate() + '日'
+                var dateStr = d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日'
                 var timeStr = period + h + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes()
                 // 检测事件模式
                 var eventPatterns = /(?:去了|到了|在|吃了|买了|看了|做了|玩了|学了|写了|画了|唱了|跑了|打了|修了|搬了|回来了|出发了|到达了|开始了|结束了|完成了|考了|面试了|见了|遇到|碰到了|约了|订了|去医院|上学|上班|下课|下班|出门|回家|起床|睡觉|\u804a\u4e86|\u8c08\u4e86|\u8bf4\u4e86|\u544a\u8bc9|\u95ee\u4e86|\u7b54\u5e94|\u62d2\u7edd|\u5f00\u5fc3|\u96be\u8fc7|\u751f\u6c14|\u60f3\u5ff5|\u9053\u6b49|\u5e26\u7740|\u9001\u4e86|\u6536\u5230|\u53d1\u73b0|\u51b3\u5b9a|\u8ba8\u8bba|\u5546\u91cf|\u89e3\u51b3)/
@@ -5975,9 +5975,20 @@ function bindMsgLongPress(container, charId) {
     // 长按 = 查看心声
     let longPressTimer = null
     let didLongPress = false
-    wrap.addEventListener('pointerdown', () => {
+    let point
+    const cancelThought = () => { clearTimeout(longPressTimer); point = null }
+    wrap.addEventListener('contextmenu', e => e.preventDefault())
+    wrap.addEventListener('pointermove', e => {
+      if (point && Math.hypot(e.clientX-point.x,e.clientY-point.y)>10) cancelThought()
+    })
+    wrap.addEventListener('pointercancel', cancelThought)
+    wrap.addEventListener('pointerdown', e => {
+      cancelThought()
+      if (!e.isPrimary || e.button !== 0) return
+      point = {x:e.clientX, y:e.clientY}
       didLongPress = false
       longPressTimer = setTimeout(() => {
+        if (!wrap.isConnected) return
         didLongPress = true
         const cw = container.closest('.chat-window-page') || document.getElementById('chat-window')
         const chatId = cw ? parseInt(cw.dataset.chatId) : null
@@ -10501,18 +10512,39 @@ function renderThoughtForStorage(rawThought, templateConfig, charName, char) {
   }
 }
 
-function buildThoughtCardHTML(msg, templateConfig, charName, char) {
-  if (!msg) {
-    return `<div class="thought-card-empty">还没有心声记录<br><span>下次回复时会自动生成</span></div>`
+function seaThoughtBody(msg, templateConfig, charName, char) {
+  if (!msg) return `<div class="sea-empty">${templateConfig.enabled?'还没有留下心声。下一次回复后，再来听听。':'这个会话的心声已关闭。'}<button data-sea-options>心声设置</button></div>`
+  if (!window.ChillThought?.hasData(msg)) return buildThoughtDisplayHTML(msg, templateConfig, charName, char)
+  const d = msg.chill
+  const para = value => value ? `<p>${wcEscHtml(String(value))}</p>` : ''
+  const section = (label, fields) => {
+    const body = fields.map(key => para(d[key])).join('')
+    return body ? `<details><summary>${label}</summary>${body}</details>` : ''
   }
-  return `
-    <div class="thought-card-frame" data-msg-id="${msg.id}">
-      <div class="thought-card-meta">${formatThoughtTime(msg.thoughtAt || msg.createdAt)}</div>
+  const { nightTimeline, nightReport, draft, accounts, hidden } = window.ChillThought.SECTIONS
+  const quote = d.result_quote || msg.thought
+  const visible = [d.run_result_summary,d.actual_behavior_log].filter(x=>x && x!==quote)
+  const html = `<article class="sea-sections">${quote ? '<blockquote>'+wcEscHtml(String(quote))+'</blockquote>':''}
+    ${visible.map(para).join('')}
+    ${section('夜里，潮水来过',nightTimeline.fields)}
+    ${section('天亮以前',[...nightReport.fields,nightReport.summary,nightReport.quote])}
+    ${section('没发出去的话',draft.fields)}
+    ${section('生活的侧影',accounts.fields)}
+    ${section('藏起来的片段',hidden.fields)}
+  </article>`
+  return html
+}
+
+function buildThoughtCardHTML(msg, templateConfig, charName, char) {
+  const time = msg ? formatThoughtTime(msg.thoughtAt || msg.createdAt) : ''
+  return `<div class="thought-card-frame" data-msg-id="${wcEscHtml(String(msg?.id ?? ''))}">
       <div class="thought-card-scroll">
-        ${buildThoughtDisplayHTML(msg, templateConfig, charName, char)}
+        <div class="sea-sky"><div><small>心　声</small><strong>潮声未寄</strong><em>Unspoken</em></div></div>
+        <div class="sea-person"><span>${buildThoughtTemplateAvatarHTML(char,charName)}</span><b>${wcEscHtml(charName)}</b><i></i><time>${time}</time></div>
+        <div class="sea-prose">${seaThoughtBody(msg,templateConfig,charName,char)}</div>
+        <div class="sea-fin" aria-hidden="true">✧　✦　✧</div>
       </div>
-    </div>
-  `
+    </div>`
 }
 
 async function clearThoughtMessage(msgId, chatId) {
@@ -10580,23 +10612,32 @@ async function toggleThoughtFavorite(msg, charName, char, templateConfig) {
 
 // 角色心声：点击 AI 头像打开当前心声卡，可切到历史卡片
 async function showCharThoughtsHistory(charId, chatId) {
+  if (document.querySelector('.thoughts-card-modal')) return
+  const owner = window._wechatUid
+  const chat = await db.chats.get(chatId)
+  if (!chat || owner == null || String(chat.ownerUid)!==String(owner) || String(chat.charId)!==String(charId)) return
   const char = await getWechatDisplayCharacter(charId)
   if (!char) return
   const charName = getWechatDisplayName(char)
   const templateConfig = await getChatThoughtTemplateConfig(chatId)
   const thoughts = (await db.messages.where('chatId').equals(chatId).sortBy('createdAt'))
-    .filter(m => m.role === 'assistant' && (m.thought || (m.chill && window.ChillThought && window.ChillThought.hasData(m))))
+    .filter(m => m.role === 'assistant' && !m.deleted && !m.recalled && !m.isRecalled && (m.ownerUid==null || String(m.ownerUid)===String(owner)) && (m.charId==null || String(m.charId)===String(charId)) && (m.thought || (m.chill && window.ChillThought && window.ChillThought.hasData(m))))
     .sort((a, b) => (b.thoughtAt || b.createdAt) - (a.thoughtAt || a.createdAt))
   const currentThought = thoughts[0] || null
   let historyThoughts = thoughts.slice(1)
   let historyIndex = 0
   const overlay = document.createElement('div')
-  overlay.className = 'sheet-overlay'
+  overlay.className = 'sheet-overlay sea-veil'
   overlay.style.zIndex = '300'
   const sheet = document.createElement('div')
   sheet.className = 'center-modal wc-center-modal thoughts-history-modal thoughts-card-modal'
   sheet.style.zIndex = '301'
+  sheet.setAttribute('role','dialog')
+  sheet.setAttribute('aria-label',charName+'的心声')
+  const escape = e => { if (e.key==='Escape') close() }
   const close = () => {
+    document.removeEventListener('keydown',escape)
+    document.removeEventListener('wanwan-wechat-identity-changed',close)
     overlay.classList.remove('show'); sheet.classList.remove('show')
     setTimeout(() => { overlay.remove(); sheet.remove() }, 300)
   }
@@ -10612,6 +10653,7 @@ async function showCharThoughtsHistory(charId, chatId) {
         </div>
       </div>
     `
+    sheet.querySelector('[data-sea-options]')?.addEventListener('click',()=>openThoughtTemplateSettingsFromCard(chatId,charId,close))
     const favBtn = sheet.querySelector('#btn-thought-fav')
     if (favBtn) {
       favBtn.addEventListener('click', async () => {
@@ -10643,6 +10685,7 @@ async function showCharThoughtsHistory(charId, chatId) {
     `
     const slider = sheet.querySelector('.thought-history-slider')
     if (slider) {
+      if (historyIndex) slider.scrollLeft = -historyIndex * slider.clientWidth
       slider.addEventListener('scroll', async () => {
         const width = slider.clientWidth || 1
         const newIndex = Math.max(0, Math.min(historyThoughts.length - 1, Math.round(Math.abs(slider.scrollLeft) / width)))
@@ -10677,7 +10720,10 @@ async function showCharThoughtsHistory(charId, chatId) {
       renderHistory()
     })
   }
-  renderCurrent()
+  await renderCurrent()
+  if (String(window._wechatUid)!==String(owner) || document.querySelector('.thoughts-card-modal')) return
+  document.addEventListener('keydown',escape)
+  document.addEventListener('wanwan-wechat-identity-changed',close)
   document.getElementById('app').appendChild(overlay)
   document.getElementById('app').appendChild(sheet)
   requestAnimationFrame(() => { overlay.classList.add('show'); sheet.classList.add('show') })

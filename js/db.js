@@ -4,7 +4,7 @@
 // 初始化Dexie数据库
 function initDB() {
   // 主数据库：存储所有应用数据
-  window.db = new Dexie('WanWanDB')
+  window.db = new Dexie(window.WWPrivate?.database || 'WanWanDB')
   db.version(1).stores({
     config:            'key',                           // 键值配置（API设置、开关状态等）
     characters:        '++id, type, name',              // 角色档案（type: char/npc/user）

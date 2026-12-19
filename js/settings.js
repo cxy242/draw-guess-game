@@ -351,6 +351,15 @@ function buildSettingsPage() {
   page.id = 'settings-page'
   page.className = 'full-page'
   page.innerHTML = SETTINGS_HTML
+  if (window.WWPrivate) {
+    const row=document.createElement('a')
+    row.href='/access/'
+    row.className='setting-section'
+    row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:16px;color:inherit;text-decoration:none'
+    row.textContent=window.WWPrivate.owner?'小手机账号 · 邀请管理':'小手机账号 · 登录与退出'
+    row.insertAdjacentHTML('beforeend','<i class="fa fa-angle-right row-chevron"></i>')
+    page.querySelector('#account-card').after(row)
+  }
   const styleLabel = page.querySelector('[data-literary-name]')
   if (styleLabel && window.NarrativeStyle) styleLabel.textContent = window.NarrativeStyle.current()?.name || '跟随原有设定'
   return page

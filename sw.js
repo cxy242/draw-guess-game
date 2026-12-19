@@ -10,7 +10,7 @@ self.addEventListener('activate',function(event){
  event.waitUntil((async function(){
   const keys=await caches.keys();
   await Promise.all(keys.filter(k=>/^(wanwan-static-|wanwan-media-)/.test(k)).map(async function(key){
-   if(key!==STATIC_CACHE&&key!==IMAGE_CACHE)return caches.delete(key);
+   if(self.wwPrivate || (key!==STATIC_CACHE&&key!==IMAGE_CACHE))return caches.delete(key);
    try{
     const cache=await caches.open(key);
     const requests=await cache.keys();
@@ -28,6 +28,7 @@ async function handleBackgroundFetch(data,client){
  catch(error){client.postMessage({type:'background-fetch-result',requestId:data.requestId,ok:false,error:error.message});}
 }
 function cacheKind(req,url){
+ if(self.wwPrivate)return '';
  if(isRetiredAppAsset(url.pathname))return'';
  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('authorization')||req.headers.has('range'))return'';
  var scope = self.registration?.scope;

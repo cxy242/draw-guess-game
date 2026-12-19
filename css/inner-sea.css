@@ -1,0 +1,257 @@
+@font-face {
+  font-family: SeaInk;
+  src: url(../xinge/assets/fonts/LXGWWenKai-Regular.woff2);
+  font-display: swap;
+}
+@font-face {
+  font-family: SeaPen;
+  src: url(../xinge/assets/fonts/pinyon-script.woff2);
+  font-display: swap;
+}
+@font-face {
+  font-family: SeaSong;
+  src: url(../xinge/assets/fonts/serif.woff2);
+  font-display: swap;
+}
+.msg-avatar-wrap[data-action='thoughts'] {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.msg-avatar-wrap[data-action='thoughts'] img {
+  -webkit-user-drag: none;
+}
+.sheet-overlay.sea-veil {
+  background: rgba(13, 37, 69, 0.42);
+  backdrop-filter: blur(6px);
+}
+#app .thoughts-card-modal {
+  --sea: #173e76;
+  --mist: #bfcee1;
+  padding: 0;
+  max-width: 411px;
+  width: 90vw;
+  max-height: 92dvh;
+  background: #fffefa;
+  color: var(--sea);
+  border-radius: 5px;
+  box-shadow:
+    0 24px 70px #071d3a50,
+    0 2px 0 #eee9dc,
+    0 5px 0 -2px #fff,
+    0 7px 0 -3px #dae1e8;
+  touch-action: pan-y pan-x;
+  scrollbar-width: none;
+}
+.thoughts-card-modal :is(.thought-card-panel, .thought-history-panel) {
+  padding: 0;
+}
+.thoughts-card-modal .thought-card-scroll {
+  max-height: min(74dvh, 660px);
+  scrollbar-width: thin;
+  scrollbar-color: #c0cede transparent;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.sea-sky {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.5;
+  background: #fff url(../assets/blue-margin.png) center/cover;
+  mask-image: linear-gradient(black 79%, transparent);
+}
+.sea-sky > div {
+  position: absolute;
+  left: 34%;
+  width: 34%;
+  top: 16%;
+  text-align: center;
+  color: #163e75;
+  animation: sea-arrive 0.62s ease-out;
+}
+.sea-sky small {
+  font: 11px SeaSong;
+  letter-spacing: 2px;
+}
+.sea-sky strong {
+  display: block;
+  font: normal clamp(17px, 5.6vw, 25px)/1.7 SeaSong;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.sea-sky em {
+  display: block;
+  font: clamp(21px, 6.8vw, 32px)/1.2 SeaPen;
+  color: #456797;
+  transform: rotate(-6deg);
+}
+@keyframes sea-arrive {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.sea-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  margin: -13px 7% 0;
+  font: 16px SeaSong;
+}
+.sea-person > span {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #e8eff7;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--mist);
+}
+.sea-person img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sea-person b {
+  max-width: 48%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+}
+.sea-person i {
+  height: 1px;
+  flex: 1;
+  background: var(--mist);
+}
+.sea-person time {
+  white-space: nowrap;
+  font: italic 13px Georgia;
+  color: #567194;
+}
+.sea-prose {
+  margin: 18px 7% 0;
+  font:
+    17px/1.92 SeaInk,
+    serif;
+  color: #203f66;
+  letter-spacing: 0.03em;
+}
+.sea-prose .thought-card {
+  display: block;
+  background: none;
+  padding: 0;
+  border: 0;
+}
+.sea-prose .thought-card :is(.thought-card-top, .thought-card-divider) {
+  display: none;
+}
+.sea-prose .thought-card-body,
+.sea-sections p,
+.sea-sections blockquote {
+  white-space: pre-wrap;
+  font: inherit;
+  color: inherit;
+  margin: 0 0 0.7em;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.sea-sections blockquote {
+  font: 18px/1.78 SeaSong;
+  color: #163e75;
+  padding-left: 16px;
+  border-left: 2px solid #8bb2dc;
+}
+.sea-sections details {
+  border-top: 1px solid #c7d4e5;
+}
+.sea-sections summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font: 15px/3.3 SeaSong;
+  list-style: none;
+}
+.sea-sections summary::-webkit-details-marker {
+  display: none;
+}
+.sea-sections summary:after {
+  content: '＋';
+  color: #47719d;
+}
+.sea-sections details[open] summary:after {
+  content: '−';
+}
+.sea-empty,
+.sea-fin,
+.thoughts-card-modal .thought-history-empty {
+  text-align: center;
+  color: #4d6e97;
+}
+.sea-empty button {
+  display: block;
+  margin: 12px auto;
+  background: none;
+  color: var(--sea);
+  border: 0;
+  border-bottom: 1px solid var(--mist);
+  font: 15px/2 SeaInk;
+}
+.sea-fin {
+  padding: 5px 0 22px;
+  font-size: 12px;
+}
+.thoughts-card-modal :is(.thought-card-actions, .thought-history-actions) {
+  border-top: 1px solid #d1dce8;
+  margin: 0 7%;
+  padding: 7px 0;
+  gap: 0;
+  justify-content: space-around;
+}
+.thoughts-card-modal .thought-round-btn {
+  width: auto;
+  min-width: 24%;
+  color: var(--sea);
+  gap: 7px;
+  border: none;
+  background: none;
+  font: 15px SeaInk;
+  white-space: nowrap;
+}
+.thoughts-card-modal .thought-round-btn i {
+  font-size: 13px;
+}
+.thoughts-card-modal .thought-round-btn:after {
+  content: attr(title);
+}
+.thoughts-card-modal [id*='thought'][id*='fav']:after {
+  content: '收藏';
+}
+.thoughts-card-modal .thought-fav-active:after {
+  content: '已收藏' !important;
+}
+.thoughts-card-modal .thought-fav-active {
+  color: #966327;
+}
+.thoughts-card-modal .thought-round-btn-danger {
+  color: #96554f;
+}
+.thoughts-card-modal .thought-history-empty {
+  padding: 55px 10px;
+  font: 17px SeaInk;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sea-sky > div {
+    animation: none;
+  }
+}
